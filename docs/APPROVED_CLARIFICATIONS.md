@@ -1,0 +1,21 @@
+# Approved product and database clarifications
+
+Approved on 26 November 2026 during the Phase 0 review. These decisions supplement the existing design documents.
+
+## Invitation event eligibility
+
+An event with `INVITED_GUESTS` visibility can appear in a personalized invitation even when the wedding website has never been published. Evaluate the event's status and visibility within the wedding and the guest's invited event IDs. Scheduled or completed events are eligible when guest-visible and within the invitation scope. Draft and cancelled events are ineligible for new invitations. Apply the existing credential and lifecycle checks alongside these rules.
+
+See [database design §6.7](DATABASE_DESIGN.md#67-events--ceremonies) and [API specification §6.10](API_SPECIFICATION.md#610-digital-invitations-and-guest-rsvp-m13-m14).
+
+## Checklist deduplication
+
+Add optional `tasks.checklistItemKey` and `tasks.checklistDedupKey` fields for tasks created from templates. Derive the deduplication key deterministically from the template item identity (including its template) and the event identity, using a consistent no-event value for unlinked tasks. Add a partial unique index on `{ weddingId: 1, checklistDedupKey: 1 }` that covers documents with a string deduplication key. Reapplying a template returns the existing task for the same wedding, template item, and event.
+
+See [database design §6.8](DATABASE_DESIGN.md#68-tasks--wedding-tasks) and [API specification §6.6](API_SPECIFICATION.md#66-tasks-and-checklist-templates-m07).
+
+## Invitation message
+
+Add an optional plain-text `guests.invitationMessage` field, capped at 2,000 characters per the API specification. It belongs to the guest record and may be used for that group's invitations.
+
+See [database design §6.11](DATABASE_DESIGN.md#611-guests--invitation-groups-and-embedded-rsvp) and [API specification §6.10](API_SPECIFICATION.md#610-digital-invitations-and-guest-rsvp-m13-m14).

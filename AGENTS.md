@@ -1,0 +1,9 @@
+# Make My Marriage repository guidance
+
+- Consult the [design documents](docs/) and [approved clarifications](docs/APPROVED_CLARIFICATIONS.md) for product rules. Discuss conflicting requirements before implementing a change.
+- Keep a single npm-managed Next.js App Router application. Keep Route Handlers thin and put business rules in feature services. Add dependencies and directories when code uses them.
+- For framework-specific behavior, consult the Next.js documentation for the installed version. Use the bundled guides in `node_modules/next/dist/docs/` when available.
+- Default to Server Components. Keep integrations, credentials, persistence, and authorization server-only. Use explicit DTOs and validation at input boundaries.
+- Derive wedding scope from trusted access context. Check current session and membership or the relevant guest credential, and apply the resulting wedding scope to reads, writes, aggregates, and relationship checks. Preserve the last-Admin and one-active-membership invariants.
+- Use kebab-case filenames, relative imports within a feature, and `@/` across directories. Keep the interface light-only and use the semantic brand tokens in `src/app/globals.css`.
+- Keep `package-lock.json` synchronized. Before handing off a change, run the relevant validation commands from the README.

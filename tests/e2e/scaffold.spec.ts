@@ -5,11 +5,31 @@ test("shows the branded home", async ({ page }) => {
 
   await expect(page).toHaveTitle("Make My Marriage");
   await expect(
-    page.getByRole("heading", { name: "Make My Marriage", level: 1 }),
+    page.getByRole("heading", {
+      name: "Your wedding. Everything in place.",
+      level: 1,
+    }),
   ).toBeVisible();
   await expect(
-    page.getByText("Plan together. Celebrate together."),
+    page.getByRole("main").getByText("Plan together. Celebrate together."),
   ).toBeVisible();
+
+  await page.getByRole("link", { name: "See a sample wedding" }).press("Enter");
+  await expect(page).toHaveURL(/#sample-wedding$/);
+  const workspace = page.getByRole("region", { name: "Aarav & Meera" });
+  await expect(workspace).toBeFocused();
+  await expect(workspace).toContainText("Sample wedding workspace");
+  await expect(workspace.getByText("Mehendi", { exact: true })).toBeVisible();
+  await expect(workspace.getByText("Finalize catering menu")).toBeVisible();
+  await expect(
+    workspace.getByRole("heading", { name: "Guest responses" }),
+  ).toBeVisible();
+  const figures = page.getByRole("figure", {
+    name: "Illustrative figures · example values for this preview",
+  });
+  await expect(figures).toContainText("4,200");
+  await expect(figures).toContainText("4.9/5");
+  await expect(figures).toContainText("99.9%");
 });
 
 test("fits a narrow screen and keeps the light palette", async ({ page }) => {
@@ -27,6 +47,91 @@ test("fits a narrow screen and keeps the light palette", async ({ page }) => {
   ).toBeLessThanOrEqual(320);
 });
 
+test("uses the mobile menu to reach the template previews", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+
+  const menu = page.locator("summary").filter({ hasText: "Menu" });
+  const navigation = page.getByRole("navigation", {
+    name: "Mobile navigation",
+  });
+  await menu.press("Enter");
+  await navigation.getByRole("link", { name: "Templates" }).click();
+  await expect(page).toHaveURL(/#templates$/);
+  await expect(navigation).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "Royal Traditional" }),
+  ).toBeVisible();
+  const preview = page.getByRole("button", {
+    name: "Preview Royal Traditional",
+  });
+  await preview.press("Enter");
+  const dialog = page.getByRole("dialog", {
+    name: "Royal Traditional preview",
+  });
+  await expect(
+    dialog.getByText("Wedding ceremony · 14 January, 7:00 PM"),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(preview).toBeFocused();
+});
+
+test("tries a sample RSVP and reads a guest FAQ", async ({ page }) => {
+  await page.goto("/");
+
+  await page
+    .getByRole("button", { name: "Remove an additional guest" })
+    .click();
+  await page.getByRole("button", { name: "Try sample RSVP" }).click();
+  await expect(
+    page.getByText("Sample response: 2 attendees in total."),
+  ).toBeVisible();
+  await page.getByRole("radio", { name: "Decline" }).check();
+  await expect(
+    page.getByRole("group", { name: "Additional guests" }),
+  ).toBeHidden();
+  await page.getByRole("button", { name: "Try sample RSVP" }).click();
+  await expect(
+    page.getByText("Sample response: unable to attend."),
+  ).toBeVisible();
+
+  await page
+    .locator("summary")
+    .filter({ hasText: "Do guests need an account?" })
+    .press("Enter");
+  await expect(
+    page.getByText(
+      "Guests will be able to open a personalized invitation and RSVP without creating an account.",
+    ),
+  ).toBeVisible();
+});
+
+test("keeps FAQ keyboard focus below the sticky header", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+
+  await page
+    .locator("summary")
+    .filter({ hasText: "Does it work on a phone?" })
+    .focus();
+  for (let step = 0; step < 5; step++) {
+    await page.keyboard.press("Shift+Tab");
+  }
+
+  const question = page
+    .locator("summary")
+    .filter({ hasText: "Do guests need an account?" });
+  await expect(question).toBeFocused();
+  const header = await page.getByRole("banner").boundingBox();
+  if (!header) throw new Error("Expected the sticky header to be visible");
+  const target = await question.boundingBox();
+  expect(target?.y).toBeGreaterThanOrEqual(header.y + header.height);
+});
+
 test("offers a route home from a missing page", async ({ page }) => {
   const response = await page.goto("/missing-page");
 
@@ -36,7 +141,7 @@ test("offers a route home from a missing page", async ({ page }) => {
   ).toBeVisible();
   await page.getByRole("link", { name: "Back to home" }).click();
   await expect(
-    page.getByRole("heading", { name: "Make My Marriage" }),
+    page.getByRole("heading", { name: "Your wedding. Everything in place." }),
   ).toBeVisible();
 });
 
@@ -103,7 +208,7 @@ test("reloads the page after a transient root render error", async ({
   await page.keyboard.press("Enter");
 
   await expect(
-    page.getByRole("heading", { name: "Make My Marriage" }),
+    page.getByRole("heading", { name: "Your wedding. Everything in place." }),
   ).toBeVisible();
   expect(documentRequests).toBe(2);
 });

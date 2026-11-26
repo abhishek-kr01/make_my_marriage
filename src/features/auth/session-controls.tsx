@@ -1,51 +1,116 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  clearRefreshAttempt,
+  deferRefreshAttempt,
+  rememberRefreshAttempt,
+  withSessionRefreshLock,
+} from "./session-lock";
 
 let restoring: Promise<boolean> | undefined;
+const signOutEventKey = "mmm-sign-out";
+
+class RefreshRateLimited extends Error {
+  constructor() {
+    super("Too many session checks. Please wait and try again.");
+  }
+}
+
+async function readSession() {
+  const me = await fetch("/api/v1/auth/me", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (me.ok) return "signed-in";
+  if (me.status !== 401) throw new Error("Account access is unavailable.");
+  const { error } = await me.json();
+  return error?.code === "ACCESS_EXPIRED" ? "expired" : "signed-out";
+}
+
+async function refreshIfNeeded() {
+  const status = await readSession();
+  if (status !== "expired") return status === "signed-in";
+
+  return withSessionRefreshLock(async () => {
+    const current = await readSession();
+    if (current !== "expired") return current === "signed-in";
+    const attempt = rememberRefreshAttempt();
+    if (attempt === "deferred") throw new RefreshRateLimited();
+    if (attempt === "uncertain") return false;
+
+    let response: Response;
+    try {
+      response = await fetch("/api/v1/auth/refresh", {
+        method: "POST",
+        signal: AbortSignal.timeout(20_000),
+      });
+    } catch {
+      // Keep the marker so another tab won't replay a possibly consumed cookie.
+      return false;
+    }
+    if (response.ok || response.status === 401) clearRefreshAttempt();
+    if (response.status === 429) {
+      const payload = await response.json().catch(() => null);
+      if (payload?.error?.code === "RATE_LIMITED") {
+        deferRefreshAttempt(response.headers.get("Retry-After"));
+        throw new RefreshRateLimited();
+      }
+    }
+    return response.ok;
+  });
+}
 
 async function restore(): Promise<boolean> {
   if (!restoring) {
-    const perform = async () => {
-      const me = await fetch("/api/v1/auth/me", { cache: "no-store" });
-      if (me.ok) return true;
-      if (me.status !== 401) throw new Error("Account access is unavailable.");
-      const response = await fetch("/api/v1/auth/refresh", { method: "POST" });
-      if (response.status === 401) return false;
-      if (!response.ok) throw new Error("Session refresh failed.");
-      return true;
-    };
-    const run = async () =>
-      navigator.locks
-        ? await navigator.locks.request("mmm-session-refresh", perform)
-        : await perform();
-    restoring = run().finally(() => {
+    restoring = refreshIfNeeded().finally(() => {
       restoring = undefined;
     });
   }
   return restoring;
 }
 
-export function RestoreSession() {
+export function RestoreSession({ guestForm }: { guestForm?: ReactNode } = {}) {
   const [attempt, setAttempt] = useState(0);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState("");
+  const [signedOut, setSignedOut] = useState(false);
+  const checkingGuest = guestForm != null;
 
   useEffect(() => {
     let active = true;
-    void restore().then(
-      (signedIn) => {
-        if (active) window.location.replace(signedIn ? "/welcome" : "/login");
-      },
-      () => {
-        if (active) setFailed(true);
-      },
-    );
+    function verify() {
+      void restore().then(
+        (signedIn) => {
+          if (!active) return;
+          if (signedIn) window.location.replace("/welcome");
+          else if (checkingGuest) {
+            setFailure("");
+            setSignedOut(true);
+          } else window.location.replace("/login");
+        },
+        (error: unknown) => {
+          if (!active) return;
+          setFailure(
+            error instanceof RefreshRateLimited
+              ? error.message
+              : "We couldn’t check your session. Please try again.",
+          );
+        },
+      );
+    }
+    function checkRestoredPage(event: PageTransitionEvent) {
+      if (event.persisted) verify();
+    }
+    verify();
+    if (checkingGuest) window.addEventListener("pageshow", checkRestoredPage);
     return () => {
       active = false;
+      window.removeEventListener("pageshow", checkRestoredPage);
     };
-  }, [attempt]);
+  }, [attempt, checkingGuest]);
 
-  if (!failed) {
+  if (checkingGuest && signedOut) return guestForm;
+  if (!failure) {
     return (
       <p role="status" className="mt-4 text-sm text-muted-foreground">
         Checking your session…
@@ -54,12 +119,12 @@ export function RestoreSession() {
   }
   return (
     <div className="mt-4 space-y-3 text-sm">
-      <p role="alert">We couldn’t check your session. Please try again.</p>
+      <p role="alert">{failure}</p>
       <button
         type="button"
         className="min-h-11 cursor-pointer rounded-md border px-4 font-semibold text-primary"
         onClick={() => {
-          setFailed(false);
+          setFailure("");
           setAttempt(attempt + 1);
         }}
       >
@@ -67,6 +132,51 @@ export function RestoreSession() {
       </button>
     </div>
   );
+}
+
+export function ProtectedSession({ children }: { children: ReactNode }) {
+  const [signedOut, setSignedOut] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    function leaveProtectedPage() {
+      if (!active) return;
+      active = false;
+      setSignedOut(true);
+      window.location.replace("/login");
+    }
+    function checkStorage(event: StorageEvent) {
+      if (event.key === signOutEventKey && event.newValue) leaveProtectedPage();
+    }
+    function verify() {
+      void restore()
+        .then((signedIn) => {
+          if (!signedIn) leaveProtectedPage();
+        })
+        .catch(() => {
+          // A temporary request failure does not mean the session was revoked.
+        });
+    }
+    function checkVisibility() {
+      if (document.visibilityState === "visible") verify();
+    }
+    function checkRestoredPage(event: PageTransitionEvent) {
+      if (event.persisted) verify();
+    }
+
+    window.addEventListener("storage", checkStorage);
+    window.addEventListener("pageshow", checkRestoredPage);
+    document.addEventListener("visibilitychange", checkVisibility);
+    verify();
+    return () => {
+      active = false;
+      window.removeEventListener("storage", checkStorage);
+      window.removeEventListener("pageshow", checkRestoredPage);
+      document.removeEventListener("visibilitychange", checkVisibility);
+    };
+  }, []);
+
+  return signedOut ? null : children;
 }
 
 export function SignOutButton() {
@@ -79,6 +189,13 @@ export function SignOutButton() {
     try {
       const response = await fetch("/api/v1/auth/logout", { method: "POST" });
       if (response.ok) {
+        clearRefreshAttempt();
+        try {
+          // Signal other tabs without storing account data or credentials.
+          window.localStorage.setItem(signOutEventKey, crypto.randomUUID());
+        } catch {
+          // Tabs still recheck their session when made visible.
+        }
         window.location.replace("/login");
         return;
       }

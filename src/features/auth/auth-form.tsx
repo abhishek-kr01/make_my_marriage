@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { accountInputClass, PasswordInput } from "./auth-fields";
+import { clearRefreshAttempt } from "./session-lock";
 import {
   maximumPasswordLength,
   minimumPasswordLength,
   passwordLengthHint,
-} from "./password-policy";
+} from "@/shared/contracts/password-policy";
 
 const recoveryLinkClass =
   "rounded text-sm font-semibold text-primary underline underline-offset-2";
@@ -65,6 +66,7 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
         body: JSON.stringify(Object.fromEntries(fields)),
       });
       if (response.ok) {
+        clearRefreshAttempt();
         window.location.replace("/welcome");
         return;
       }

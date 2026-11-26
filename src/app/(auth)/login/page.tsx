@@ -1,5 +1,8 @@
+import { redirect } from "next/navigation";
 import { AuthEntry, AuthHeading } from "@/features/auth/auth-entry";
 import { AuthForm } from "@/features/auth/auth-form";
+import { pageAccount } from "@/server/auth/page-account";
+import { RestoreSession } from "@/features/auth/session-controls";
 
 export const metadata = { title: "Sign in | Make My Marriage" };
 
@@ -8,6 +11,7 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ reset?: string | string[] }>;
 }) {
+  if (await pageAccount()) redirect("/welcome");
   const { reset } = await searchParams;
   return (
     <AuthEntry>
@@ -23,7 +27,7 @@ export default async function LoginPage({
           Password updated. Sign in with your new password.
         </p>
       )}
-      <AuthForm mode="login" />
+      <RestoreSession guestForm={<AuthForm mode="login" />} />
     </AuthEntry>
   );
 }

@@ -1,6 +1,11 @@
 import "server-only";
-import mongoose, { Schema, type InferSchemaType, type Types } from "mongoose";
-import { authUnavailable } from "./auth-errors";
+import { Schema, type InferSchemaType, type Types } from "mongoose";
+import { authUnavailable } from "@/server/auth/auth-errors";
+import {
+  discardMongoConnection,
+  mongoConnection,
+} from "@/server/database/connection";
+import { organizerAccountsMigration } from "@/server/database/migrations/001-organizer-accounts.mjs";
 
 const userSchema = new Schema(
   {
@@ -128,14 +133,16 @@ const database = globalThis as typeof globalThis & {
   authStore?: ReturnType<typeof connect>;
 };
 
-async function connect(uri: string) {
-  const connection = mongoose.createConnection(uri, {
-    serverSelectionTimeoutMS: 5_000,
-    autoIndex: true,
-    autoCreate: true,
-  });
+async function connect() {
   try {
-    await connection.asPromise();
+    const connection = await mongoConnection();
+    if (process.env.NODE_ENV === "production") {
+      const migration = await connection.db
+        ?.collection<{ _id: string }>("schema_migrations")
+        .findOne({ _id: organizerAccountsMigration.id });
+      if (!migration)
+        throw new Error("Organizer account indexes have not been migrated");
+    }
     const users = connection.model<User>("User", userSchema);
     const sessions = connection.model<Session>("Session", sessionSchema);
     const rateLimits = connection.model<RateLimit>(
@@ -154,16 +161,23 @@ async function connect(uri: string) {
       "ProviderWebhookEvent",
       emailEventSchema,
     );
-    await Promise.all(
-      [
-        users,
-        sessions,
-        rateLimits,
-        resetTokens,
-        resetDeliveries,
-        emailEvents,
-      ].map((model) => model.init()),
-    );
+    if (process.env.NODE_ENV !== "production") {
+      try {
+        await Promise.all(
+          [
+            users,
+            sessions,
+            rateLimits,
+            resetTokens,
+            resetDeliveries,
+            emailEvents,
+          ].map((model) => model.init()),
+        );
+      } catch (error) {
+        await discardMongoConnection(connection).catch(() => {});
+        throw error;
+      }
+    }
     return {
       connection,
       users,
@@ -174,7 +188,6 @@ async function connect(uri: string) {
       emailEvents,
     };
   } catch (error) {
-    await connection.close().catch(() => {});
     console.error("Account database initialization failed", {
       error: error instanceof Error ? error.name : "UnknownError",
     });
@@ -183,17 +196,9 @@ async function connect(uri: string) {
 }
 
 export function authStore() {
-  const uri = process.env.MONGODB_URI;
-  if (!uri) throw authUnavailable();
-  database.authStore ??= connect(uri).catch((error) => {
+  database.authStore ??= connect().catch((error) => {
     delete database.authStore;
     throw error;
   });
   return database.authStore;
-}
-
-export function isDuplicateKey(error: unknown) {
-  return (
-    error instanceof mongoose.mongo.MongoServerError && error.code === 11000
-  );
 }

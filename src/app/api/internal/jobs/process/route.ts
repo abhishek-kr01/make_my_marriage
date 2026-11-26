@@ -1,3 +1,3 @@
-export { processJobs as GET } from "@/features/auth/auth-http";
+export { processJobs as GET } from "@/server/http/auth-http";
 
 export const maxDuration = 30;

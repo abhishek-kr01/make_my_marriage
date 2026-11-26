@@ -1,14 +1,14 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { Types } from "mongoose";
-import { authConfig } from "./auth-config";
-import { AuthError } from "./auth-errors";
+import { authConfig } from "@/config/auth-config";
+import { AuthError } from "@/server/auth/auth-errors";
 import { limitRecoveryRequest, limitResetAttempt } from "./auth-rate-limit";
 import { hashPassword } from "./auth-service";
 import { authStore } from "./auth-store";
-import { tokenDigest } from "./auth-tokens";
-import { recoveryConfig } from "./recovery-config";
-import { encryptRecoveryToken } from "./recovery-secret";
+import { tokenDigest } from "@/server/auth/auth-tokens";
+import { recoveryConfig } from "@/config/recovery-config";
+import { encryptRecoveryToken } from "@/server/auth/recovery-secret";
 
 const minute = 60_000;
 const tokenLifetime = 15 * minute;

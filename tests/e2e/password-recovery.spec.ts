@@ -18,12 +18,12 @@ test("recovers an organizer account using the emailed link once", async ({
 }) => {
   const origin = baseURL ?? "";
   const email = `recovery-${randomUUID()}@example.com`;
-  const signup = await page.request.post(`${api}/signup`, {
+  const signup = await request.post(`${api}/signup`, {
     headers: { Origin: origin },
     data: { name: "Recovery Organizer", email, password: oldPassword },
   });
   expect(signup.status()).toBe(201);
-  const oldAccess = (await page.context().cookies()).find(
+  const oldAccess = (await request.storageState()).cookies.find(
     ({ name }) => name === "mmm_access",
   );
   expect(oldAccess).toBeDefined();

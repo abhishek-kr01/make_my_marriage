@@ -1,1 +1,1 @@
-export { signup as POST } from "@/features/auth/auth-http";
+export { signup as POST } from "@/server/http/auth-http";

@@ -1,5 +1,5 @@
 import "server-only";
-import { authUnavailable } from "./auth-errors";
+import { authUnavailable } from "@/server/auth/auth-errors";
 
 export function recoveryConfig() {
   const { RESEND_API_KEY, RECOVERY_EMAIL_FROM, RECOVERY_EMAIL_KEY } =

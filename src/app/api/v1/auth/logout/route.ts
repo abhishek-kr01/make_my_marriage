@@ -1,1 +1,1 @@
-export { logout as POST } from "@/features/auth/auth-http";
+export { logout as POST } from "@/server/http/auth-http";

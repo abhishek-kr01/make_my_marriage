@@ -1,14 +1,12 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { Types } from "mongoose";
-import { render } from "@react-email/render";
-import { Resend } from "resend";
-import { AuthError } from "./auth-errors";
-import { reserveRecoverySend } from "./auth-rate-limit";
-import { authStore } from "./auth-store";
-import { recoveryConfig } from "./recovery-config";
-import { RecoveryEmail } from "./recovery-email";
-import { decryptRecoveryToken } from "./recovery-secret";
+import { AuthError } from "@/server/auth/auth-errors";
+import { reserveRecoverySend } from "@/server/modules/auth/auth-rate-limit";
+import { authStore } from "@/server/modules/auth/auth-store";
+import { recoveryConfig } from "@/config/recovery-config";
+import { sendRecoveryEmail } from "@/server/integrations/resend/resend-client";
+import { decryptRecoveryToken } from "@/server/auth/recovery-secret";
 
 const maxAttempts = 3;
 
@@ -82,8 +80,6 @@ export async function processRecoveryDelivery(id?: Types.ObjectId) {
     return finish("FAILED");
   }
 
-  const html = await render(RecoveryEmail({ link: link.toString() }));
-  const text = `Reset your Make My Marriage password: ${link}\n\nThis link expires 15 minutes after your request. Ignore this email if you didn’t request a password reset.`;
   try {
     await reserveRecoverySend(config.dailyLimit);
   } catch (error) {
@@ -95,19 +91,13 @@ export async function processRecoveryDelivery(id?: Types.ObjectId) {
 
   let result;
   try {
-    result = await new Resend(config.apiKey).emails.send(
-      {
-        from: job.sender,
-        to: job.recipient,
-        subject: "Reset your Make My Marriage password",
-        html,
-        text,
-      },
-      {
-        idempotencyKey: `password-reset/${job._id}`,
-        signal: AbortSignal.timeout(5000),
-      },
-    );
+    result = await sendRecoveryEmail({
+      apiKey: config.apiKey,
+      from: job.sender,
+      to: job.recipient,
+      link: link.toString(),
+      deliveryId: job._id.toString(),
+    });
   } catch {
     // A timeout can occur after acceptance. Retries reuse the same payload and key.
   }

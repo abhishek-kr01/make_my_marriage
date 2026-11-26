@@ -1,8 +1,9 @@
 import "server-only";
 import { createHmac } from "node:crypto";
-import { authConfig } from "./auth-config";
-import { AuthError } from "./auth-errors";
-import { authStore, isDuplicateKey } from "./auth-store";
+import { authConfig } from "@/config/auth-config";
+import { AuthError } from "@/server/auth/auth-errors";
+import { isDuplicateKey } from "@/server/database/connection";
+import { authStore } from "./auth-store";
 
 const windowMs = 60_000;
 

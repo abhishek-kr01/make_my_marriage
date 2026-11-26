@@ -1,17 +1,23 @@
 import "server-only";
 import { hash, verify } from "@node-rs/argon2";
 import { Types } from "mongoose";
-import { sessionLifetime } from "./auth-config";
-import { AuthError, sessionRequired, sessionRevoked } from "./auth-errors";
-import type { LoginInput, SignupInput } from "./auth-input";
+import { sessionLifetime } from "@/config/auth-config";
+import {
+  AuthError,
+  sessionRequired,
+  sessionRevoked,
+} from "@/server/auth/auth-errors";
+import { isDuplicateKey } from "@/server/database/connection";
+import type { LoginInput, SignupInput } from "@/shared/contracts/auth-input";
+import type { MeDTO } from "@/shared/contracts/account-dto";
 import { limitCredentials, limitRefresh } from "./auth-rate-limit";
-import { authStore, isDuplicateKey, type AuthUser } from "./auth-store";
+import { authStore, type AuthUser } from "./auth-store";
 import {
   readToken,
   signSession,
   tokenDigest,
   type SessionIdentity,
-} from "./auth-tokens";
+} from "@/server/auth/auth-tokens";
 
 const passwordOptions = {
   // The library defaults to Argon2id.
@@ -27,7 +33,7 @@ export function hashPassword(password: string) {
 const dummyHash =
   "$argon2id$v=19$m=19456,t=2,p=1$e5WWUBQqvGsnTimfdlmWJw$MZLieKORr1dFKc25zdvkuNr0GSyHtnz0/XPUniWLYlY";
 
-function meDto(user: AuthUser) {
+function meDto(user: AuthUser): MeDTO {
   return {
     user: {
       id: user._id.toString(),

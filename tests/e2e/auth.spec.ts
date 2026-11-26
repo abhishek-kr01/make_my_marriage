@@ -46,12 +46,22 @@ test("registers from the homepage, restores a session, and signs out", async ({
   await page.reload();
   await expect(welcome).toBeVisible();
 
+  await page.goto("/login");
+  await expect(page).toHaveURL(/\/welcome$/);
+  await expect(page.getByRole("button", { name: "Log in" })).toHaveCount(0);
+  await page.goto("/signup");
+  await expect(page).toHaveURL(/\/welcome$/);
+  await expect(
+    page.getByRole("button", { name: "Create account" }),
+  ).toHaveCount(0);
+
   await page.context().clearCookies({ name: "mmm_access" });
   const refresh = page.waitForResponse(
     (response) => new URL(response.url()).pathname === `${api}/refresh`,
   );
-  await page.reload();
+  await page.goto("/login");
   expect((await refresh).status()).toBe(200);
+  await expect(page).toHaveURL(/\/welcome$/);
   await expect(welcome).toBeVisible();
 
   const cookies = await page.context().cookies();
@@ -69,8 +79,49 @@ test("registers from the homepage, restores a session, and signs out", async ({
     path: api,
   });
 
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("about:blank");
+  const context = page.context();
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "locks", { value: undefined });
+  });
+  const otherTab = await context.newPage();
+  try {
+    let expiredChecks = 0;
+    let refreshRequests = 0;
+    const bothTabsExpired = Promise.withResolvers<void>();
+    await context.route(
+      `**${api}/me`,
+      async (route) => {
+        const response = await route.fetch();
+        expect(response.status()).toBe(401);
+        if (++expiredChecks === 2) bothTabsExpired.resolve();
+        await bothTabsExpired.promise;
+        await route.fulfill({ response });
+      },
+      { times: 2 },
+    );
+    context.on("request", (request) => {
+      if (new URL(request.url()).pathname === `${api}/refresh`) {
+        refreshRequests++;
+      }
+    });
+    await context.clearCookies({ name: "mmm_access" });
+    await Promise.all([page.goto("/welcome"), otherTab.goto("/welcome")]);
+    await expect(welcome).toBeVisible();
+    await expect(
+      otherTab.getByRole("heading", { name: "Welcome, Test Organizer" }),
+    ).toBeVisible();
+    expect(expiredChecks).toBe(2);
+    expect(refreshRequests).toBe(1);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(otherTab).toHaveURL(/\/login$/);
+    await expect(
+      otherTab.getByRole("heading", { name: "Welcome, Test Organizer" }),
+    ).toHaveCount(0);
+  } finally {
+    await otherTab.close();
+  }
   const oldSession = await request.get(`${api}/me`, {
     headers: { Cookie: `mmm_access=${access?.value}` },
   });
@@ -110,6 +161,141 @@ test("registers from the homepage, restores a session, and signs out", async ({
   await passwordInput.fill(password);
   await logIn.click();
   await expect(welcome).toBeVisible();
+});
+
+test("bounds a stalled refresh without replaying the cookie", async ({
+  baseURL,
+  page,
+  request,
+}) => {
+  const origin = baseURL ?? "";
+  const email = `organizer-${randomUUID()}@example.com`;
+  const signup = await page.request.post(`${api}/signup`, {
+    headers: { Origin: origin },
+    data: { name: "Refresh Organizer", email, password },
+  });
+  expect(signup.status()).toBe(201);
+
+  const context = page.context();
+  await context.addInitScript(() => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = (ms) => timeout(ms === 20_000 ? 1_000 : ms);
+  });
+  const cookies = await context.cookies();
+  const access = cookies.find(({ name }) => name === "mmm_access");
+  const refresh = cookies.find(({ name }) => name === "mmm_refresh");
+  if (!access || !refresh) throw new Error("Expected session cookies");
+
+  let refreshRequests = 0;
+  const serverRotated = Promise.withResolvers<void>();
+  context.on("request", (browserRequest) => {
+    if (new URL(browserRequest.url()).pathname === `${api}/refresh`) {
+      refreshRequests++;
+    }
+  });
+  await context.route(
+    `**${api}/refresh`,
+    async () => {
+      // Rotate on the server and leave the browser request stalled.
+      const rotated = await request.post(`${api}/refresh`, {
+        headers: { Origin: origin, Cookie: `mmm_refresh=${refresh.value}` },
+      });
+      expect(rotated.status()).toBe(200);
+      serverRotated.resolve();
+    },
+    { times: 1 },
+  );
+  await context.clearCookies({ name: "mmm_access" });
+  const otherTab = await context.newPage();
+  try {
+    await Promise.all([page.goto("/welcome"), otherTab.goto("/welcome")]);
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(otherTab).toHaveURL(/\/login$/);
+    await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
+    await expect(
+      otherTab.getByRole("button", { name: "Log in" }),
+    ).toBeVisible();
+    expect(refreshRequests).toBe(1);
+    await serverRotated.promise;
+    const priorAccess = await request.get(`${api}/me`, {
+      headers: { Cookie: `mmm_access=${access.value}` },
+    });
+    expect(priorAccess.status()).toBe(200);
+  } finally {
+    await otherTab.close();
+  }
+
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/welcome$/);
+  await context.clearCookies({ name: "mmm_access" });
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Welcome, Refresh Organizer" }),
+  ).toBeVisible();
+  expect(refreshRequests).toBe(2);
+});
+
+test("honors the refresh rate limit without requiring sign-in", async ({
+  baseURL,
+  page,
+}) => {
+  const signup = await page.request.post(`${api}/signup`, {
+    headers: { Origin: baseURL ?? "" },
+    data: {
+      name: "Rate Limit Organizer",
+      email: `organizer-${randomUUID()}@example.com`,
+      password,
+    },
+  });
+  expect(signup.status()).toBe(201);
+  await page.clock.install();
+
+  let refreshRequests = 0;
+  const context = page.context();
+  context.on("request", (request) => {
+    if (new URL(request.url()).pathname === `${api}/refresh`) refreshRequests++;
+  });
+  await context.route(
+    `**${api}/refresh`,
+    (route) =>
+      route.fulfill({
+        status: 429,
+        headers: { "Retry-After": "30" },
+        json: { error: { code: "RATE_LIMITED" } },
+      }),
+    { times: 1 },
+  );
+  await context.clearCookies({ name: "mmm_access" });
+  await page.goto("/welcome");
+
+  const warning = page.getByRole("main").getByRole("alert");
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(warning).toHaveText(
+    "Too many session checks. Please wait and try again.",
+  );
+  expect(refreshRequests).toBe(1);
+
+  const otherTab = await context.newPage();
+  try {
+    await otherTab.goto("/welcome");
+    await expect(otherTab.getByRole("main").getByRole("alert")).toHaveText(
+      "Too many session checks. Please wait and try again.",
+    );
+    await retry.click();
+    await expect(warning).toBeVisible();
+    expect(refreshRequests).toBe(1);
+  } finally {
+    await otherTab.close();
+  }
+
+  await page.clock.fastForward(30_000);
+  await retry.click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome, Rate Limit Organizer" }),
+  ).toBeVisible();
+  expect(refreshRequests).toBe(2);
 });
 
 test("validates auth boundaries and revokes reused refresh sessions", async ({

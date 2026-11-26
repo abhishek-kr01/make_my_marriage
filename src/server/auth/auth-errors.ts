@@ -19,6 +19,10 @@ export function sessionRevoked() {
   return new AuthError(401, "SESSION_REVOKED", "Please sign in again.");
 }
 
+export function sessionExpired() {
+  return new AuthError(401, "ACCESS_EXPIRED", "Your session needs refreshing.");
+}
+
 export function authUnavailable() {
   return new AuthError(
     503,

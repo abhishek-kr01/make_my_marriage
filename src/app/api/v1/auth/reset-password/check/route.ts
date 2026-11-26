@@ -1,1 +1,1 @@
-export { verifyResetLink as POST } from "@/features/auth/auth-http";
+export { verifyResetLink as POST } from "@/server/http/auth-http";

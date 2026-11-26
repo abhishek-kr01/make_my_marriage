@@ -1,1 +1,1 @@
-export { resendWebhook as POST } from "@/features/auth/auth-http";
+export { resendWebhook as POST } from "@/server/http/auth-http";

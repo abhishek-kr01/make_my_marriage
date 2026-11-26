@@ -8,7 +8,7 @@ import {
   maximumPasswordLength,
   minimumPasswordLength,
   passwordLengthHint,
-} from "./password-policy";
+} from "@/shared/contracts/password-policy";
 
 const actionClass =
   "inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:cursor-wait disabled:opacity-60 lg:min-h-11";

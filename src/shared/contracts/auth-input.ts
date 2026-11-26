@@ -1,4 +1,3 @@
-import "server-only";
 import { z } from "zod";
 import {
   maximumPasswordLength,
@@ -19,7 +18,7 @@ const password = z
     (value) =>
       value.isWellFormed() &&
       Array.from(value).length <= maximumPasswordLength &&
-      Buffer.byteLength(value) <= maximumPasswordLength * 4,
+      new TextEncoder().encode(value).byteLength <= maximumPasswordLength * 4,
     `Use valid text with at most ${maximumPasswordLength} characters.`,
   );
 

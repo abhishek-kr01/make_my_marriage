@@ -1,1 +1,1 @@
-export { refresh as POST } from "@/features/auth/auth-http";
+export { refresh as POST } from "@/server/http/auth-http";

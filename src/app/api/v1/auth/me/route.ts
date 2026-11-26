@@ -1,1 +1,1 @@
-export { me as GET } from "@/features/auth/auth-http";
+export { me as GET } from "@/server/http/auth-http";

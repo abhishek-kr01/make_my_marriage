@@ -30,6 +30,12 @@ The Phase 0 scaffold, public homepage, and core organizer account flows are impl
 - Implemented the Stitch desktop and mobile recovery screens, including email entry, inbox confirmation, password reset, and invalid-link states.
 - Added encrypted queued email delivery, short-lived single-use reset links, and session revocation when the password changes.
 - Production email activation still needs a verified Resend sender, webhook configuration, and a recurring job processor invocation. Public signup remains pending those deployment checks.
+- Recovery currently uses an account-only delivery collection. The shared `email_deliveries` and `jobs` schemas remain to be implemented for organizer and guest email, including compatibility for existing recovery records.
+
+### 27 November 2026 — Repository layout and account indexes
+
+- Aligned account code with the documented layout. Auth UI stays in `src/features`, with services, persistence, jobs, and the Resend adapter under `src/server`.
+- Added a versioned migration for production account indexes. Apply it to the target database before enabling account access there.
 
 ## Next milestone
 

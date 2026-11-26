@@ -1,8 +1,8 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { errors, jwtVerify, SignJWT } from "jose";
-import { accessLifetime, authConfig } from "./auth-config";
-import { AuthError, sessionRequired } from "./auth-errors";
+import { accessLifetime, authConfig } from "@/config/auth-config";
+import { sessionExpired, sessionRequired } from "./auth-errors";
 
 type TokenPurpose = "access" | "refresh";
 const objectIdPattern = /^[a-f0-9]{24}$/;
@@ -84,11 +84,7 @@ export async function readToken(
     options,
   ).catch((error: unknown) => {
     if (purpose === "access" && error instanceof errors.JWTExpired) {
-      throw new AuthError(
-        401,
-        "ACCESS_EXPIRED",
-        "Your session needs refreshing.",
-      );
+      throw sessionExpired();
     }
     if (error instanceof errors.JOSEError) throw sessionRequired();
     throw error;

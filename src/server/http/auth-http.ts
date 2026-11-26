@@ -8,36 +8,40 @@ import {
   authApiPath,
   authConfig,
   refreshCookie,
-} from "./auth-config";
-import { AuthError, authUnavailable } from "./auth-errors";
+} from "@/config/auth-config";
+import {
+  AuthError,
+  authUnavailable,
+  sessionExpired,
+} from "@/server/auth/auth-errors";
 import {
   checkPasswordResetInput,
   forgotPasswordInput,
   loginInput,
   resetPasswordInput,
   signupInput,
-} from "./auth-input";
+} from "@/shared/contracts/auth-input";
 import {
   currentAccount,
   logIn,
   logOut,
   refreshSession,
   signUp,
-} from "./auth-service";
-import type { SessionTokens } from "./auth-tokens";
+} from "@/server/modules/auth/auth-service";
+import type { SessionTokens } from "@/server/auth/auth-tokens";
 import {
   checkPasswordReset,
   requestPasswordReset,
   resetPassword,
-} from "./password-recovery";
+} from "@/server/modules/auth/password-recovery";
 import {
   discardExpiredRecoveryDeliveries,
   processRecoveryDelivery,
-} from "./recovery-delivery";
+} from "@/server/jobs/recovery-delivery";
 import {
   reconcileRecoveryEvents,
   recordRecoveryEvent,
-} from "./recovery-webhook";
+} from "@/server/jobs/recovery-webhook";
 
 const maxBodyBytes = 8192;
 
@@ -205,10 +209,20 @@ export const logout = endpoint(async (request) => {
 });
 
 export const me = endpoint(
-  async (request) =>
-    NextResponse.json(
-      await currentAccount(request.cookies.get(accessCookie)?.value),
-    ),
+  async (request) => {
+    const access = request.cookies.get(accessCookie)?.value;
+    const account = await currentAccount(access).catch((error: unknown) => {
+      if (
+        error instanceof AuthError &&
+        error.code === "AUTH_REQUIRED" &&
+        request.cookies.has(refreshCookie)
+      ) {
+        throw sessionExpired();
+      }
+      throw error;
+    });
+    return NextResponse.json(account);
+  },
   { mutation: false },
 );
 

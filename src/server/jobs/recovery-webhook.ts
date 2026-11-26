@@ -1,8 +1,7 @@
 import "server-only";
-import { Resend } from "resend";
 import { z } from "zod";
-import { AuthError, authUnavailable } from "./auth-errors";
-import { authStore } from "./auth-store";
+import { verifyResendWebhook } from "@/server/integrations/resend/resend-client";
+import { authStore } from "@/server/modules/auth/auth-store";
 
 const eventSchema = z.object({
   type: z.enum([
@@ -17,25 +16,7 @@ const eventSchema = z.object({
 });
 
 export async function recordRecoveryEvent(payload: string, headers: Headers) {
-  const webhookSecret = process.env.RESEND_WEBHOOK_SECRET;
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!webhookSecret || !apiKey) throw authUnavailable();
-  const id = headers.get("svix-id");
-  const timestamp = headers.get("svix-timestamp");
-  const signature = headers.get("svix-signature");
-  if (!id || !timestamp || !signature)
-    throw new AuthError(401, "INVALID_SIGNATURE", "Invalid webhook signature.");
-
-  let webhook: unknown;
-  try {
-    webhook = new Resend(apiKey).webhooks.verify({
-      payload,
-      headers: { id, timestamp, signature },
-      webhookSecret,
-    });
-  } catch {
-    throw new AuthError(401, "INVALID_SIGNATURE", "Invalid webhook signature.");
-  }
+  const { id, event: webhook } = verifyResendWebhook(payload, headers);
   const event = eventSchema.safeParse(webhook);
   if (!event.success) return;
   const providerEmailId = event.data.data.email_id;

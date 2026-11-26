@@ -4,6 +4,7 @@
 - Check the Make My Marriage Stitch project for relevant desktop and mobile designs before building or changing any UI or UX.
 - Update [Project status](docs/PROJECT_STATUS.md) in the same change whenever you complete a major feature or milestone. Record the date, what shipped, and any remaining work that affects its status. Update an existing entry when its status changes.
 - Keep a single npm-managed Next.js App Router application. Keep Route Handlers thin and put business rules in feature services. Add dependencies and directories when code uses them.
+- Follow the folder responsibilities in [System design §4.3](docs/SYSTEM_DESIGN.md#43-proposed-repository-layout) and use versioned [database migrations](docs/DATABASE_DESIGN.md#122-index-and-migration-workflow) for production indexes.
 - For framework-specific behavior, consult the Next.js documentation for the installed version. Use the bundled guides in `node_modules/next/dist/docs/` when available.
 - Default to Server Components. Keep integrations, credentials, persistence, and authorization server-only. Use explicit DTOs and validation at input boundaries.
 - Derive wedding scope from trusted access context. Check current session and membership or the relevant guest credential, and apply the resulting wedding scope to reads, writes, aggregates, and relationship checks. Preserve the last-Admin and one-active-membership invariants.

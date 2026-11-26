@@ -1,5 +1,5 @@
 import "server-only";
-import { authUnavailable } from "./auth-errors";
+import { authUnavailable } from "@/server/auth/auth-errors";
 
 export const accessLifetime = 15 * 60;
 export const sessionLifetime = 7 * 24 * 60 * 60;

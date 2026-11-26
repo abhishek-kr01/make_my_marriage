@@ -1,0 +1,199 @@
+import "server-only";
+import mongoose, { Schema, type InferSchemaType, type Types } from "mongoose";
+import { authUnavailable } from "./auth-errors";
+
+const userSchema = new Schema(
+  {
+    name: { type: String, required: true },
+    email: { type: String, required: true },
+    normalizedEmail: { type: String, required: true, unique: true },
+    passwordHash: { type: String, required: true, select: false },
+    status: {
+      type: String,
+      enum: ["ACTIVE", "SUSPENDED", "DELETING"],
+      default: "ACTIVE",
+      required: true,
+    },
+    platformRole: {
+      type: String,
+      enum: ["NONE", "OPERATOR"],
+      default: "NONE",
+      required: true,
+    },
+    authVersion: { type: Number, default: 0, required: true },
+    lastLoginAt: Date,
+    passwordResetRequestedAt: Date,
+    passwordChangedAt: Date,
+    emailOwnershipProvenAt: Date,
+  },
+  { collection: "users", timestamps: true },
+);
+
+const sessionSchema = new Schema(
+  {
+    userId: { type: Schema.Types.ObjectId, required: true },
+    refreshDigest: { type: String, required: true },
+    generation: { type: Number, required: true },
+    authVersion: { type: Number, required: true },
+    expiresAt: { type: Date, required: true, expires: 0 },
+    lastUsedAt: { type: Date, required: true },
+    revokedAt: Date,
+    revokeReason: String,
+  },
+  { collection: "sessions" },
+);
+sessionSchema.index({ userId: 1, revokedAt: 1 });
+
+const resetTokenSchema = new Schema(
+  {
+    userId: { type: Schema.Types.ObjectId, required: true },
+    authVersion: { type: Number, required: true },
+    tokenDigest: { type: String, required: true, unique: true },
+    expiresAt: { type: Date, required: true, expires: 0 },
+    consumedAt: Date,
+    revokedAt: Date,
+  },
+  { collection: "password_reset_tokens", timestamps: true },
+);
+resetTokenSchema.index({ userId: 1, createdAt: -1 });
+
+const resetDeliverySchema = new Schema(
+  {
+    _id: { type: Schema.Types.ObjectId, required: true },
+    recipient: { type: String, required: true },
+    sender: { type: String, required: true },
+    origin: { type: String, required: true },
+    encryptedToken: String,
+    state: {
+      type: String,
+      enum: [
+        "PENDING",
+        "PROCESSING",
+        "ACCEPTED",
+        "FAILED",
+        "SKIPPED",
+        "NEEDS_REVIEW",
+      ],
+      required: true,
+    },
+    attempts: { type: Number, required: true },
+    expiresAt: { type: Date, required: true },
+    purgeAt: { type: Date, required: true, expires: 0 },
+    nextAttemptAt: { type: Date, required: true },
+    leaseUntil: Date,
+    leaseId: String,
+    providerEmailId: String,
+    deliveryStatus: String,
+    deliveryEventAt: Date,
+  },
+  { collection: "password_reset_deliveries" },
+);
+resetDeliverySchema.index({ state: 1, nextAttemptAt: 1 });
+resetDeliverySchema.index(
+  { providerEmailId: 1 },
+  { unique: true, sparse: true },
+);
+
+const emailEventSchema = new Schema(
+  {
+    _id: { type: String, required: true },
+    providerEmailId: { type: String, required: true },
+    status: { type: String, required: true },
+    eventAt: { type: Date, required: true },
+    purgeAt: { type: Date, required: true, expires: 0 },
+    applied: { type: Boolean, default: false, required: true },
+  },
+  { collection: "provider_webhook_events" },
+);
+emailEventSchema.index({ applied: 1, providerEmailId: 1 });
+
+const rateLimitSchema = new Schema(
+  {
+    _id: { type: String, required: true },
+    count: { type: Number, required: true },
+    expiresAt: { type: Date, required: true, expires: 0 },
+  },
+  { collection: "rate_limits" },
+);
+
+type User = InferSchemaType<typeof userSchema>;
+type Session = InferSchemaType<typeof sessionSchema>;
+type RateLimit = InferSchemaType<typeof rateLimitSchema>;
+type ResetToken = InferSchemaType<typeof resetTokenSchema>;
+type ResetDelivery = InferSchemaType<typeof resetDeliverySchema>;
+type EmailEvent = InferSchemaType<typeof emailEventSchema>;
+export type AuthUser = User & { _id: Types.ObjectId };
+
+const database = globalThis as typeof globalThis & {
+  authStore?: ReturnType<typeof connect>;
+};
+
+async function connect(uri: string) {
+  const connection = mongoose.createConnection(uri, {
+    serverSelectionTimeoutMS: 5_000,
+    autoIndex: true,
+    autoCreate: true,
+  });
+  try {
+    await connection.asPromise();
+    const users = connection.model<User>("User", userSchema);
+    const sessions = connection.model<Session>("Session", sessionSchema);
+    const rateLimits = connection.model<RateLimit>(
+      "RateLimit",
+      rateLimitSchema,
+    );
+    const resetTokens = connection.model<ResetToken>(
+      "PasswordResetToken",
+      resetTokenSchema,
+    );
+    const resetDeliveries = connection.model<ResetDelivery>(
+      "PasswordResetDelivery",
+      resetDeliverySchema,
+    );
+    const emailEvents = connection.model<EmailEvent>(
+      "ProviderWebhookEvent",
+      emailEventSchema,
+    );
+    await Promise.all(
+      [
+        users,
+        sessions,
+        rateLimits,
+        resetTokens,
+        resetDeliveries,
+        emailEvents,
+      ].map((model) => model.init()),
+    );
+    return {
+      connection,
+      users,
+      sessions,
+      rateLimits,
+      resetTokens,
+      resetDeliveries,
+      emailEvents,
+    };
+  } catch (error) {
+    await connection.close().catch(() => {});
+    console.error("Account database initialization failed", {
+      error: error instanceof Error ? error.name : "UnknownError",
+    });
+    throw authUnavailable();
+  }
+}
+
+export function authStore() {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) throw authUnavailable();
+  database.authStore ??= connect(uri).catch((error) => {
+    delete database.authStore;
+    throw error;
+  });
+  return database.authStore;
+}
+
+export function isDuplicateKey(error: unknown) {
+  return (
+    error instanceof mongoose.mongo.MongoServerError && error.code === 11000
+  );
+}

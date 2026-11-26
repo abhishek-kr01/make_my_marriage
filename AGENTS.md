@@ -1,6 +1,7 @@
 # Make My Marriage repository guidance
 
 - Consult the [design documents](docs/) and [approved clarifications](docs/APPROVED_CLARIFICATIONS.md) for product rules. Discuss conflicting requirements before implementing a change.
+- Check the Make My Marriage Stitch project for relevant desktop and mobile designs before building or changing any UI or UX.
 - Update [Project status](docs/PROJECT_STATUS.md) in the same change whenever you complete a major feature or milestone. Record the date, what shipped, and any remaining work that affects its status. Update an existing entry when its status changes.
 - Keep a single npm-managed Next.js App Router application. Keep Route Handlers thin and put business rules in feature services. Add dependencies and directories when code uses them.
 - For framework-specific behavior, consult the Next.js documentation for the installed version. Use the bundled guides in `node_modules/next/dist/docs/` when available.

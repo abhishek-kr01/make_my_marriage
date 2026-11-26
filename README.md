@@ -2,7 +2,7 @@
 
 A wedding planning and collaboration workspace for couples and their families.
 
-Phase 0 provides a minimal branded home and a process liveness endpoint at `GET /api/health`. The scaffold runs without credentials or external services.
+The public homepage and process liveness endpoint at `GET /api/health` run without credentials or external services. Organizer accounts use MongoDB.
 
 ## Local development
 
@@ -14,6 +14,10 @@ npm run dev
 ```
 
 Open [localhost:3000](http://localhost:3000). `.env.example` documents environment values as features introduce them. Store local credentials in the ignored `.env.local`.
+
+For signup and sign-in, configure `MONGODB_URI` with a local MongoDB replica set or a separate Atlas development database. A replica set is required because signup creates the account and its initial session in one transaction. The app initializes the account indexes when it first connects. Set `APP_ORIGIN` to the exact origin you open in the browser, with no trailing slash. Generate separate random values for the two auth secrets using the command in `.env.example`.
+
+Configure the recovery values in `.env.example` to enable password reset email. Use a verified Resend sender with click tracking disabled, a separate encryption key for queued reset links, and a daily sending limit within the domain’s provider allowance. Subscribe `/api/v1/webhooks/resend` to delivered, bounced, complained, failed, and suppressed email events. Schedule a recurring GET to `/api/internal/jobs/process` with `Authorization: Bearer <CRON_SECRET>` at an interval short enough to retry within the 15-minute link lifetime. The app also attempts the first delivery after returning the confirmation response.
 
 ## Validation
 
@@ -28,6 +32,10 @@ npm run test:e2e
 ```
 
 Playwright starts the production build on port 3100. Run `npm run format` to apply Prettier formatting. GitHub Actions runs the same checks with Chromium on Linux.
+
+To include the organizer account browser tests, run the suite with `AUTH_E2E=1`, `APP_ORIGIN=http://127.0.0.1:3100`, and `MONGODB_URI` pointing at a disposable test database on a replica set. The tests create accounts and session records.
+
+Set `AUTH_RECOVERY_E2E=1` to include password recovery. Use the same isolated MongoDB setup and supply test values for `RECOVERY_EMAIL_FROM`, `RECOVERY_EMAIL_KEY`, `RECOVERY_EMAIL_DAILY_LIMIT`, `CRON_SECRET`, and `RESEND_WEBHOOK_SECRET` in the test process. The webhook secret must use the `whsec_` prefix followed by a base64 test key. Playwright uses a local email server and a test API key.
 
 ESLint 9 is end-of-life and is retained temporarily for the current Next.js preset. Several plugins in that preset still declare peer support only through ESLint 9. Revisit the upgrade when a supported configuration can pass strict peer resolution and preserve the existing lint coverage.
 

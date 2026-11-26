@@ -1,0 +1,282 @@
+import "server-only";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { after } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import type { ZodType } from "zod";
+import {
+  accessCookie,
+  authApiPath,
+  authConfig,
+  refreshCookie,
+} from "./auth-config";
+import { AuthError, authUnavailable } from "./auth-errors";
+import {
+  checkPasswordResetInput,
+  forgotPasswordInput,
+  loginInput,
+  resetPasswordInput,
+  signupInput,
+} from "./auth-input";
+import {
+  currentAccount,
+  logIn,
+  logOut,
+  refreshSession,
+  signUp,
+} from "./auth-service";
+import type { SessionTokens } from "./auth-tokens";
+import {
+  checkPasswordReset,
+  requestPasswordReset,
+  resetPassword,
+} from "./password-recovery";
+import {
+  discardExpiredRecoveryDeliveries,
+  processRecoveryDelivery,
+} from "./recovery-delivery";
+import {
+  reconcileRecoveryEvents,
+  recordRecoveryEvent,
+} from "./recovery-webhook";
+
+const maxBodyBytes = 8192;
+
+function sameOrigin(request: NextRequest) {
+  if (request.headers.get("origin") !== authConfig().origin) {
+    throw new AuthError(403, "FORBIDDEN", "This request is not allowed.");
+  }
+}
+
+async function readBody(request: NextRequest, limit: number) {
+  const reader = request.body?.getReader();
+  const malformed = new AuthError(
+    400,
+    "BAD_REQUEST",
+    "The request could not be read.",
+  );
+  if (!reader) throw malformed;
+  const data = new Uint8Array(limit);
+  let used = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (used + value.length > limit) {
+        await reader.cancel().catch(() => {});
+        throw new AuthError(
+          413,
+          "PAYLOAD_TOO_LARGE",
+          "The request is too large.",
+        );
+      }
+      data.set(value, used);
+      used += value.length;
+    }
+    return new TextDecoder("utf-8", { fatal: true }).decode(
+      data.subarray(0, used),
+    );
+  } catch (error) {
+    if (error instanceof AuthError) throw error;
+    throw malformed;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+async function parseInput<T>(request: NextRequest, schema: ZodType<T>) {
+  if (
+    request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
+    "application/json"
+  ) {
+    throw new AuthError(
+      415,
+      "UNSUPPORTED_MEDIA_TYPE",
+      "Send the request as JSON.",
+    );
+  }
+  const payload = await readBody(request, maxBodyBytes);
+  let input: unknown;
+  try {
+    input = JSON.parse(payload);
+  } catch {
+    throw new AuthError(400, "BAD_REQUEST", "The request could not be read.");
+  }
+  const result = schema.safeParse(input);
+  if (!result.success) {
+    throw new AuthError(
+      422,
+      "VALIDATION_ERROR",
+      "Check the details you entered and try again.",
+    );
+  }
+  return result.data;
+}
+
+function setSessionCookies(response: NextResponse, tokens?: SessionTokens) {
+  const options = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+  };
+  const expired = new Date(0);
+  response.cookies.set(accessCookie, tokens?.accessToken ?? "", {
+    ...options,
+    path: "/",
+    expires: tokens?.accessExpiresAt ?? expired,
+  });
+  response.cookies.set(refreshCookie, tokens?.refreshToken ?? "", {
+    ...options,
+    path: authApiPath,
+    expires: tokens?.expiresAt ?? expired,
+  });
+  return response;
+}
+
+function endpoint(
+  handler: (request: NextRequest) => Promise<NextResponse>,
+  { mutation = true, clearUnauthorized = false } = {},
+) {
+  return async (request: NextRequest) => {
+    const requestId = randomUUID();
+    let response: NextResponse;
+    try {
+      if (mutation) sameOrigin(request);
+      response = await handler(request);
+    } catch (error) {
+      let failure: AuthError;
+      if (error instanceof AuthError) {
+        failure = error;
+      } else {
+        const name = error instanceof Error ? error.name : "UnknownError";
+        console.error("Account request failed", { requestId, error: name });
+        failure =
+          /^(MongoNetwork|MongoServerSelection|MongooseServerSelection)/.test(
+            name,
+          )
+            ? authUnavailable()
+            : new AuthError(
+                500,
+                "INTERNAL_ERROR",
+                "Something went wrong. Please try again.",
+              );
+      }
+      response = NextResponse.json(
+        { error: { code: failure.code, message: failure.message, requestId } },
+        { status: failure.status },
+      );
+      if (failure.retryAfter)
+        response.headers.set("Retry-After", String(failure.retryAfter));
+      if (clearUnauthorized && failure.status === 401)
+        setSessionCookies(response);
+    }
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("X-Request-Id", requestId);
+    return response;
+  };
+}
+
+export const signup = endpoint(async (request) => {
+  const { me, tokens } = await signUp(await parseInput(request, signupInput));
+  return setSessionCookies(NextResponse.json(me, { status: 201 }), tokens);
+});
+
+export const login = endpoint(async (request) => {
+  const { me, tokens } = await logIn(await parseInput(request, loginInput));
+  return setSessionCookies(NextResponse.json(me), tokens);
+});
+
+export const refresh = endpoint(
+  async (request) => {
+    const { me, tokens } = await refreshSession(
+      request.cookies.get(refreshCookie)?.value,
+    );
+    return setSessionCookies(NextResponse.json(me), tokens);
+  },
+  { clearUnauthorized: true },
+);
+
+export const logout = endpoint(async (request) => {
+  await logOut(
+    request.cookies.get(accessCookie)?.value,
+    request.cookies.get(refreshCookie)?.value,
+  );
+  return setSessionCookies(new NextResponse(null, { status: 204 }));
+});
+
+export const me = endpoint(
+  async (request) =>
+    NextResponse.json(
+      await currentAccount(request.cookies.get(accessCookie)?.value),
+    ),
+  { mutation: false },
+);
+
+export const forgotPassword = endpoint(async (request) => {
+  const { email } = await parseInput(request, forgotPasswordInput);
+  const deliveryId = await requestPasswordReset(email);
+  if (deliveryId)
+    after(async () => {
+      try {
+        await processRecoveryDelivery(deliveryId);
+      } catch (error) {
+        console.error("Password recovery delivery deferred", {
+          error: error instanceof Error ? error.name : "UnknownError",
+        });
+      }
+    });
+  return NextResponse.json({ accepted: true }, { status: 202 });
+});
+
+export const verifyResetLink = endpoint(async (request) => {
+  const { token } = await parseInput(request, checkPasswordResetInput);
+  await checkPasswordReset(token);
+  return new NextResponse(null, { status: 204 });
+});
+
+export const submitPasswordReset = endpoint(async (request) => {
+  const { token, newPassword } = await parseInput(request, resetPasswordInput);
+  await resetPassword(token, newPassword);
+  return setSessionCookies(new NextResponse(null, { status: 204 }));
+});
+
+export const processJobs = endpoint(
+  async (request) => {
+    const { CRON_SECRET } = process.env;
+    if (!CRON_SECRET) throw authUnavailable();
+    const digest = (value: string) =>
+      createHash("sha256").update(value).digest();
+    const provided = request.headers.get("authorization") ?? "";
+    if (!timingSafeEqual(digest(provided), digest(`Bearer ${CRON_SECRET}`))) {
+      throw new AuthError(
+        401,
+        "AUTH_REQUIRED",
+        "This request requires authorization.",
+      );
+    }
+    await discardExpiredRecoveryDeliveries();
+    await reconcileRecoveryEvents();
+    const counts = { claimed: 0, completed: 0, deferred: 0, failed: 0 };
+    for (let i = 0; i < 3; i++) {
+      const state = await processRecoveryDelivery();
+      if (!state) break;
+      counts.claimed++;
+      if (state === "ACCEPTED" || state === "SKIPPED") counts.completed++;
+      else if (state === "PENDING") counts.deferred++;
+      else counts.failed++;
+    }
+    return NextResponse.json(counts);
+  },
+  { mutation: false },
+);
+
+export const resendWebhook = endpoint(
+  async (request) => {
+    await recordRecoveryEvent(
+      await readBody(request, 64 * 1024),
+      request.headers,
+    );
+    return new NextResponse(null, { status: 204 });
+  },
+  { mutation: false },
+);

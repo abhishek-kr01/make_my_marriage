@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 
 import { HomeBrand } from "./home-brand";
 import { RsvpPreview } from "./rsvp-preview";
@@ -962,10 +963,18 @@ export function HomeFooter() {
               Wedding website templates
             </a>
           </nav>
-          <div className="grid content-start gap-2 text-sm text-muted-foreground">
+          <nav
+            aria-label="Account"
+            className="grid content-start gap-2 text-sm text-muted-foreground"
+          >
             <p className="font-semibold text-foreground">Account</p>
-            <p>Signup and login are planned for the free beta.</p>
-          </div>
+            <Link href="/signup" className="rounded hover:text-primary">
+              Start Planning for Free
+            </Link>
+            <Link href="/login" className="rounded hover:text-primary">
+              Sign in
+            </Link>
+          </nav>
           <nav
             aria-label="Company and help"
             className="grid content-start gap-2 text-sm text-muted-foreground"

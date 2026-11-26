@@ -214,7 +214,7 @@ Reject mass assignment of `weddingId`, role, `createdByUserId`, internal status,
 
 ### 4.2 Session contract
 
-Proposed cookie names: `mmm_access` and `mmm_refresh`. Access JWT lifetime 15 minutes; refresh/session absolute lifetime 7 days. Both host-only HttpOnly cookies; Secure in production; SameSite=Lax or stricter. Access cookie Path=/; refresh cookie Path=/api/v1/auth (allows refresh and logout). Sign distinct token types with jose, verify issuer/audience/algorithm/expiry/type and session/account authVersion. Use Argon2id for password hashing; benchmark settings on Node runtime. Proposed password policy: 15–128 characters, allow spaces and passphrases, no silent truncation, cap bytes before hashing. Secrets never returned in JSON. Logout clears both cookies using matching path/domain flags.
+Proposed cookie names: `mmm_access` and `mmm_refresh`. Access JWT lifetime 15 minutes; refresh/session absolute lifetime 7 days. Both host-only HttpOnly cookies; Secure in production; SameSite=Lax or stricter. Access cookie Path=/; refresh cookie Path=/api/v1/auth (allows refresh and logout). Sign distinct token types with jose, verify issuer/audience/algorithm/expiry/type and session/account authVersion. Use Argon2id for password hashing; benchmark settings on Node runtime. Password policy: 8–128 characters, allow spaces and passphrases, no silent truncation, cap bytes before hashing. Secrets never returned in JSON. Logout clears both cookies using matching path/domain flags.
 
 Refresh performs compare-and-swap on stored refresh digest and generation; old valid token reuse revokes family and requires login. Client uses single-flight refresh (including cross-tab coordination where practical). A 401 `ACCESS_EXPIRED` triggers one refresh and one safe retry; `SESSION_REVOKED` clears cache and redirects. Never automatically replay a non-idempotent request after an ambiguous network failure. Access checks validate current session/account/membership; suspension, logout and removal do not wait for token expiry.
 
@@ -291,6 +291,7 @@ type ProfilePatch = { name?: string; profileAssetId?: Id | null };
 | POST | `/auth/refresh` | refresh cookie | — | 200 MeDTO + rotated cookies |
 | POST | `/auth/logout` | session cookie if present | — | 204 clear cookies and revoke current session if resolvable |
 | POST | `/auth/forgot-password` | PUB | `{email}` | 202 Ack |
+| POST | `/auth/reset-password/check` | PUB | `{token}` | 204 for a usable link, 404 otherwise. Read-only and rate-limited. |
 | POST | `/auth/reset-password` | PUB | `{token,newPassword}` | 204 |
 | POST | `/auth/change-password` | U | `{currentPassword,newPassword}` | 204, clears sessions/cookies |
 | GET | `/auth/me` | U | — | 200 MeDTO |

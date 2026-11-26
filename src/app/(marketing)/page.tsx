@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { HomeBrand } from "./home-brand";
 import { HomeNavigation } from "./home-navigation";
 import { HomeFooter, HomepageSections } from "./homepage-sections";
@@ -82,21 +83,27 @@ export default function HomePage() {
             workspace.
           </p>
           <div className="flex w-full flex-col gap-2 pt-1 sm:w-auto sm:flex-row sm:gap-4">
+            <Link
+              href="/signup"
+              className="inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
+            >
+              Start Planning for Free
+            </Link>
             <a
               href="#sample-wedding"
-              className="inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
+              className="inline-flex min-h-12 items-center justify-center rounded-md border bg-card px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-secondary"
             >
               See a sample wedding
             </a>
-            <a
-              href="#how-it-works"
-              className="inline-flex min-h-12 items-center justify-center rounded-md border bg-card px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-secondary"
-            >
-              See how it works
-            </a>
           </div>
           <p className="text-sm text-muted-foreground">
-            Free beta planned. Built for couples and their families.
+            Already have an account?{" "}
+            <Link
+              href="/login"
+              className="rounded font-semibold text-primary underline"
+            >
+              Sign in
+            </Link>
           </p>
         </section>
 

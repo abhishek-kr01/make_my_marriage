@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef } from "react";
 
 const links = [
@@ -12,11 +13,15 @@ const links = [
 export function HomeNavigation() {
   const mobileMenu = useRef<HTMLDetailsElement>(null);
 
+  function closeMenu() {
+    if (mobileMenu.current) mobileMenu.current.open = false;
+  }
+
   return (
     <>
       <nav
         aria-label="Main navigation"
-        className="hidden items-center gap-5 md:flex lg:gap-8"
+        className="hidden items-center gap-5 lg:flex xl:gap-8"
       >
         {links.map(({ href, label }) => (
           <a
@@ -29,17 +34,21 @@ export function HomeNavigation() {
         ))}
       </nav>
       <div className="flex shrink-0 items-center gap-2">
-        <a
-          href="#sample-wedding"
-          aria-label="Sample wedding"
-          className="inline-flex min-h-10 items-center rounded-md bg-primary px-2.5 text-xs font-semibold whitespace-nowrap text-primary-foreground hover:bg-primary-hover md:min-h-11 md:px-5 md:text-sm"
+        <Link
+          href="/login"
+          className="inline-flex min-h-11 items-center rounded-md px-2.5 text-sm font-semibold whitespace-nowrap text-primary hover:bg-primary-tint sm:px-4"
         >
-          <span className="md:hidden">Sample</span>
-          <span className="hidden md:inline">Sample wedding</span>
-        </a>
+          Sign in
+        </Link>
+        <Link
+          href="/signup"
+          className="hidden min-h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold whitespace-nowrap text-primary-foreground hover:bg-primary-hover sm:inline-flex"
+        >
+          Start Planning for Free
+        </Link>
         <details
           ref={mobileMenu}
-          className="md:hidden"
+          className="lg:hidden"
           onKeyDown={(event) => {
             if (event.key === "Escape" && mobileMenu.current?.open) {
               mobileMenu.current.open = false;
@@ -65,6 +74,13 @@ export function HomeNavigation() {
             aria-label="Mobile navigation"
             className="absolute inset-x-0 top-full grid gap-1 border-b bg-background p-4 shadow-sm"
           >
+            <Link
+              href="/signup"
+              onClick={closeMenu}
+              className="flex min-h-11 items-center rounded px-3 text-sm font-semibold text-primary hover:bg-secondary sm:hidden"
+            >
+              Start Planning for Free
+            </Link>
             {[
               ...links,
               { href: "#sample-wedding", label: "Sample wedding" },
@@ -73,9 +89,7 @@ export function HomeNavigation() {
                 key={href}
                 href={href}
                 className="flex min-h-11 items-center rounded px-3 text-sm font-medium text-foreground hover:bg-secondary"
-                onClick={() => {
-                  if (mobileMenu.current) mobileMenu.current.open = false;
-                }}
+                onClick={closeMenu}
               >
                 {label}
               </a>

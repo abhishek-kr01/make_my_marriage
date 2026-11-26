@@ -1,6 +1,6 @@
 # Project status
 
-The Phase 0 scaffold and the public homepage are implemented. Milestone 1 still needs the account and wedding workspace flows described in the [implementation sequence](SYSTEM_DESIGN.md#16-implementation-sequence).
+The Phase 0 scaffold, public homepage, and core organizer account flows are implemented. Milestone 1 is in progress.
 
 ## Delivered
 
@@ -15,9 +15,22 @@ The Phase 0 scaffold and the public homepage are implemented. Milestone 1 still 
 
 - Built the responsive homepage from the desktop and mobile Stitch designs using the approved V1 scope.
 - Added the sample wedding workspace, planning feature previews, Royal Traditional, Modern Minimal and Floral Romance theme previews, a sample RSVP, a private gallery mockup, and FAQs.
-- The homepage uses illustrative figures and links to the sample workspace. Signup, login, support contact, and legal pages are pending.
+- The homepage uses illustrative figures and links to the sample workspace. Support contact and legal pages are pending.
 - Commit `e349806`.
+
+### 26 November 2026 — Organizer accounts and sessions
+
+- Added organizer signup, sign-in, sign-out, and a protected welcome page. The homepage links to signup and sign-in.
+- Adapted the Stitch desktop and mobile sign-in designs, including validation, invalid credentials, and loading states. Signup shares the same responsive account layout and form styling.
+- Added MongoDB-backed users, sessions, and rate limits. Authentication uses Argon2id passwords and rotating HTTP-only session cookies.
+- Wedding creation and onboarding, organizer invitations, role-based access, and the dashboard foundation are pending.
+
+### 26 November 2026 — Organizer password recovery
+
+- Implemented the Stitch desktop and mobile recovery screens, including email entry, inbox confirmation, password reset, and invalid-link states.
+- Added encrypted queued email delivery, short-lived single-use reset links, and session revocation when the password changes.
+- Production email activation still needs a verified Resend sender, webhook configuration, and a recurring job processor invocation. Public signup remains pending those deployment checks.
 
 ## Next milestone
 
-Milestone 1 covers MongoDB setup, accounts and sessions, account recovery, wedding creation and onboarding, organizer invitations, role-based access, and the dashboard foundation. The exit criterion is that two authenticated organizers can securely share one wedding workspace.
+The [Milestone 1](SYSTEM_DESIGN.md#16-implementation-sequence) exit criterion is that two authenticated organizers can securely share one wedding workspace.

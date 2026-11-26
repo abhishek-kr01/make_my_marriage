@@ -47,6 +47,65 @@ test("fits a narrow screen and keeps the light palette", async ({ page }) => {
   ).toBeLessThanOrEqual(320);
 });
 
+test("reaches matching account screens from the home navigation", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  await header.getByRole("link", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(
+    page.getByRole("heading", { name: "Welcome back." }),
+  ).toBeVisible();
+  const invitation = page.getByRole("complementary", {
+    name: "Sample wedding invitation",
+  });
+  await expect(invitation).toBeHidden();
+
+  await page.getByRole("link", { name: "Back to home" }).click();
+  await page.locator("summary").filter({ hasText: "Menu" }).press("Enter");
+  await page
+    .getByRole("navigation", { name: "Mobile navigation" })
+    .getByRole("link", { name: "Start Planning for Free" })
+    .click();
+  await expect(page).toHaveURL(/\/signup$/);
+  await expect(
+    page.getByRole("heading", { name: "Create your account." }),
+  ).toBeVisible();
+  await expect(invitation).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Show password" }),
+  ).toBeVisible();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(invitation).toBeVisible();
+  await page.getByRole("link", { name: "Back to home" }).click();
+  await expect(header.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await header.getByRole("link", { name: "Start Planning for Free" }).click();
+  await expect(page).toHaveURL(/\/signup$/);
+  await expect(invitation).toBeVisible();
+});
+
+test("opens password recovery from sign-in and signup", async ({ page }) => {
+  for (const { path, viewport } of [
+    { path: "/login", viewport: { width: 1280, height: 800 } },
+    { path: "/signup", viewport: { width: 390, height: 844 } },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto(path);
+    const recovery = page.getByRole("link", { name: "Forgot password?" });
+    await expect(recovery).toBeVisible();
+    await recovery.press("Enter");
+    await expect(page).toHaveURL(/\/forgot-password$/);
+    await expect(
+      page.getByRole("heading", { name: "Forgot your password?" }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Back to sign in" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+  }
+});
+
 test("uses the mobile menu to reach the template previews", async ({
   page,
 }) => {

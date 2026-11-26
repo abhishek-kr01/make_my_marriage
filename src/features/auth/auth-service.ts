@@ -1,0 +1,220 @@
+import "server-only";
+import { hash, verify } from "@node-rs/argon2";
+import { Types } from "mongoose";
+import { sessionLifetime } from "./auth-config";
+import { AuthError, sessionRequired, sessionRevoked } from "./auth-errors";
+import type { LoginInput, SignupInput } from "./auth-input";
+import { limitCredentials, limitRefresh } from "./auth-rate-limit";
+import { authStore, isDuplicateKey, type AuthUser } from "./auth-store";
+import {
+  readToken,
+  signSession,
+  tokenDigest,
+  type SessionIdentity,
+} from "./auth-tokens";
+
+const passwordOptions = {
+  // The library defaults to Argon2id.
+  memoryCost: 19_456,
+  timeCost: 2,
+  parallelism: 1,
+};
+
+export function hashPassword(password: string) {
+  return hash(password, passwordOptions);
+}
+// A precomputed hash at the same cost keeps unknown-account login work comparable.
+const dummyHash =
+  "$argon2id$v=19$m=19456,t=2,p=1$e5WWUBQqvGsnTimfdlmWJw$MZLieKORr1dFKc25zdvkuNr0GSyHtnz0/XPUniWLYlY";
+
+function meDto(user: AuthUser) {
+  return {
+    user: {
+      id: user._id.toString(),
+      name: user.name,
+      email: user.email,
+      createdAt: user.createdAt.toISOString(),
+      updatedAt: user.updatedAt.toISOString(),
+    },
+    membership: null,
+    platformOperator: user.platformRole === "OPERATOR",
+  };
+}
+
+async function prepareSession(user: AuthUser) {
+  const _id = new Types.ObjectId();
+  const now = new Date();
+  const expiresAt = new Date(
+    (Math.floor(now.getTime() / 1000) + sessionLifetime) * 1000,
+  );
+  const tokens = await signSession(
+    {
+      userId: user._id.toString(),
+      sessionId: _id.toString(),
+      authVersion: user.authVersion,
+    },
+    0,
+    expiresAt,
+  );
+  return {
+    tokens,
+    session: {
+      _id,
+      userId: user._id,
+      refreshDigest: tokenDigest(tokens.refreshToken),
+      generation: 0,
+      authVersion: user.authVersion,
+      expiresAt,
+      lastUsedAt: now,
+    },
+  };
+}
+
+export async function signUp(input: SignupInput) {
+  await limitCredentials("signup", input.email);
+  const store = await authStore();
+  const user = new store.users({
+    name: input.name,
+    email: input.email,
+    normalizedEmail: input.email,
+    passwordHash: await hashPassword(input.password),
+    lastLoginAt: new Date(),
+  });
+  const { tokens, session } = await prepareSession(user);
+  try {
+    await store.connection.transaction(async (transaction) => {
+      await user.save({ session: transaction });
+      await new store.sessions(session).save({ session: transaction });
+    });
+  } catch (error) {
+    if (isDuplicateKey(error)) {
+      throw new AuthError(
+        409,
+        "CONFLICT",
+        "We couldn’t create an account with those details. Try signing in.",
+      );
+    }
+    throw error;
+  }
+  return { me: meDto(user), tokens };
+}
+
+export async function logIn(input: LoginInput) {
+  await limitCredentials("login", input.email);
+  const { users, sessions } = await authStore();
+  const candidate = await users
+    .findOne({ normalizedEmail: input.email })
+    .select("+passwordHash");
+  const valid = await verify(
+    candidate?.passwordHash ?? dummyHash,
+    input.password,
+  );
+  const invalidCredentials = new AuthError(
+    401,
+    "INVALID_CREDENTIALS",
+    "The email or password is incorrect.",
+  );
+  if (!candidate || candidate.status !== "ACTIVE" || !valid)
+    throw invalidCredentials;
+
+  const user = await users.findOneAndUpdate(
+    {
+      _id: candidate._id,
+      authVersion: candidate.authVersion,
+      status: "ACTIVE",
+    },
+    { $set: { lastLoginAt: new Date() } },
+    { returnDocument: "after" },
+  );
+  if (!user) throw invalidCredentials;
+
+  const { tokens, session } = await prepareSession(user);
+  await sessions.create(session);
+  return { me: meDto(user), tokens };
+}
+
+function activeSessionFilter(identity: SessionIdentity) {
+  return {
+    _id: identity.sessionId,
+    userId: identity.userId,
+    authVersion: identity.authVersion,
+    revokedAt: { $exists: false },
+    expiresAt: { $gt: new Date() },
+  };
+}
+
+async function requireActiveSession(identity: SessionIdentity) {
+  const { users, sessions } = await authStore();
+  const [user, session] = await Promise.all([
+    users.findOne({
+      _id: identity.userId,
+      authVersion: identity.authVersion,
+      status: "ACTIVE",
+    }),
+    sessions.findOne(activeSessionFilter(identity)),
+  ]);
+  if (!user || !session) throw sessionRevoked();
+  return { user, session };
+}
+
+export async function currentAccount(token: string | undefined) {
+  const identity = await readToken(token, "access");
+  const { user } = await requireActiveSession(identity);
+  return meDto(user);
+}
+
+export async function refreshSession(token: string | undefined) {
+  if (!token) throw sessionRequired();
+  const identity = await readToken(token, "refresh");
+  const generation = identity.generation;
+  if (typeof generation !== "number") throw sessionRevoked();
+  await limitRefresh(identity.sessionId);
+  const { user, session } = await requireActiveSession(identity);
+  const { sessions } = await authStore();
+  const tokens = await signSession(identity, generation + 1, session.expiresAt);
+  const rotated = await sessions.updateOne(
+    {
+      ...activeSessionFilter(identity),
+      generation,
+      refreshDigest: tokenDigest(token),
+    },
+    {
+      $inc: { generation: 1 },
+      $set: {
+        refreshDigest: tokenDigest(tokens.refreshToken),
+        lastUsedAt: new Date(),
+      },
+    },
+  );
+  if (!rotated.matchedCount) {
+    await sessions.updateOne(
+      { ...activeSessionFilter(identity), generation: { $gt: generation } },
+      { $set: { revokedAt: new Date(), revokeReason: "REUSE" } },
+    );
+    throw sessionRevoked();
+  }
+  return { me: meDto(user), tokens };
+}
+
+export async function logOut(
+  access: string | undefined,
+  refresh: string | undefined,
+) {
+  const parse = async (value: string, purpose: "access" | "refresh") => {
+    try {
+      return await readToken(value, purpose);
+    } catch (error) {
+      if (error instanceof AuthError && error.status === 401) return null;
+      throw error;
+    }
+  };
+  const identity =
+    (refresh && (await parse(refresh, "refresh"))) ||
+    (access && (await parse(access, "access")));
+  if (!identity) return;
+
+  const { sessions } = await authStore();
+  await sessions.updateOne(activeSessionFilter(identity), {
+    $set: { revokedAt: new Date(), revokeReason: "LOGOUT" },
+  });
+}

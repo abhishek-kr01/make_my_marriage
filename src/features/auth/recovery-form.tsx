@@ -46,10 +46,20 @@ export function ForgotPasswordForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [invalid, setInvalid] = useState(false);
+  const [retrySeconds, setRetrySeconds] = useState(0);
+
+  useEffect(() => {
+    if (retrySeconds <= 0) return;
+    const timer = window.setTimeout(
+      () => setRetrySeconds(retrySeconds - 1),
+      1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [retrySeconds]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || retrySeconds > 0) return;
     const form = event.currentTarget;
     const email = String(new FormData(form).get("email") ?? "").trim();
     const invalidEmail = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -63,8 +73,16 @@ export function ForgotPasswordForm() {
     setError("");
     try {
       const response = await recoveryRequest("forgot-password", { email });
-      if (response.ok) setAccepted(true);
-      else setError(await recoveryError(response));
+      if (response.ok) {
+        const { data } = await response.json();
+        if (data?.accepted === true) setAccepted(true);
+        else setError("Please try again.");
+      } else if (response.status === 429) {
+        const seconds = Number(response.headers.get("Retry-After"));
+        if (Number.isSafeInteger(seconds) && seconds > 0)
+          setRetrySeconds(seconds);
+        else setError(await recoveryError(response));
+      } else setError(await recoveryError(response));
     } catch {
       setError("We couldn’t send your request. Please try again.");
     } finally {
@@ -95,7 +113,7 @@ export function ForgotPasswordForm() {
         <div role="status">
           <AuthHeading
             title="Check your inbox"
-            description="If an account exists for that email address, you’ll receive a password reset link shortly."
+            description="If an account is eligible, we’ll send a password reset link."
           />
         </div>
         <Link className={actionClass} href="/login">
@@ -112,6 +130,17 @@ export function ForgotPasswordForm() {
         description="Enter the email address you use to sign in. We’ll send you a link to reset your password."
       />
       <form method="post" noValidate onSubmit={submit} className="space-y-4">
+        {retrySeconds > 0 && (
+          <div
+            role="alert"
+            className="space-y-1 rounded-md border border-destructive/20 bg-primary-tint p-3 text-sm"
+          >
+            <p className="font-semibold text-destructive">
+              Too many reset requests
+            </p>
+            <p>Please wait before requesting another reset link.</p>
+          </div>
+        )}
         <div>
           <label htmlFor="recovery-email" className="text-sm font-medium">
             Email address
@@ -139,8 +168,16 @@ export function ForgotPasswordForm() {
             </p>
           )}
         </div>
-        <button type="submit" className={actionClass} disabled={pending}>
-          {pending ? "Sending…" : "Send reset link"}
+        <button
+          type="submit"
+          className={actionClass}
+          disabled={pending || retrySeconds > 0}
+        >
+          {pending
+            ? "Sending…"
+            : retrySeconds > 0
+              ? `Retry in ${retrySeconds}s`
+              : "Send reset link"}
         </button>
       </form>
       <BackToSignIn />
@@ -149,7 +186,7 @@ export function ForgotPasswordForm() {
 }
 
 type LinkState =
-  | { kind: "checking" | "invalid" | "unavailable" }
+  | { kind: "checking" | "invalid" | "unavailable" | "updated" }
   | { kind: "valid"; token: string };
 
 export function ResetPasswordForm() {
@@ -207,14 +244,36 @@ export function ResetPasswordForm() {
         token: link.token,
         newPassword,
       });
-      if (response.ok) window.location.replace("/login?reset=success");
-      else if (response.status === 404) setLink({ kind: "invalid" });
+      if (response.ok) {
+        window.history.replaceState(
+          window.history.state,
+          "",
+          window.location.pathname + window.location.search,
+        );
+        setLink({ kind: "updated" });
+      } else if (response.status === 404) setLink({ kind: "invalid" });
       else setError(await recoveryError(response));
     } catch {
       setError("We couldn’t submit the reset. Please try again.");
     } finally {
       setPending(false);
     }
+  }
+
+  if (link.kind === "updated") {
+    return (
+      <>
+        <div role="status">
+          <AuthHeading
+            title="Password updated"
+            description="Your password has been changed and existing sessions have been signed out. Sign in with your new password to continue."
+          />
+        </div>
+        <Link href="/login" className={actionClass}>
+          Log in
+        </Link>
+      </>
+    );
   }
 
   if (link.kind === "invalid") {
@@ -236,7 +295,7 @@ export function ResetPasswordForm() {
     <>
       <AuthHeading
         title="Set a new password"
-        description="Choose a new password for your organizer account."
+        description="Choose a new password for your organizer account. Changing it signs out other active sessions."
       />
       {link.kind === "checking" && (
         <p role="status" className="text-sm text-muted-foreground">

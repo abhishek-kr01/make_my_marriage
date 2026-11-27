@@ -7,5 +7,10 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   prettier,
-  globalIgnores(["coverage/**", "playwright-report/**", "test-results/**"]),
+  globalIgnores([
+    "coverage/**",
+    "playwright-report/**",
+    "test-results/**",
+    "docs/design/**",
+  ]),
 ]);

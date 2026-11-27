@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { organizerAccountsMigration } from "../../src/server/database/migrations/001-organizer-accounts.mjs";
+import { migrations } from "../../src/server/database/migrations/index.mjs";
 
 const uri = process.env.MONGODB_URI;
 if (!uri) {
@@ -16,10 +16,11 @@ if (!uri) {
   try {
     await connection.asPromise();
     const ledger = connection.db.collection("schema_migrations");
-    const migration = organizerAccountsMigration;
-    if (await ledger.findOne({ _id: migration.id })) {
-      console.log(`Migration ${migration.id} already applied.`);
-    } else {
+    for (const migration of migrations) {
+      if (await ledger.findOne({ _id: migration.id })) {
+        console.log(`Migration ${migration.id} already applied.`);
+        continue;
+      }
       for (const [name, indexes] of Object.entries(migration.collections)) {
         await connection.db.collection(name).createIndexes(indexes);
       }

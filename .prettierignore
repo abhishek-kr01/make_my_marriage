@@ -1,5 +1,6 @@
 package-lock.json
 .next/
+/out/
 coverage/
 playwright-report/
 test-results/
@@ -8,3 +9,4 @@ docs/API_SPECIFICATION.md
 docs/DATABASE_DESIGN.md
 docs/PRD.md
 docs/SYSTEM_DESIGN.md
+docs/design/

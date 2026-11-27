@@ -1,6 +1,6 @@
 # Project status
 
-The Phase 0 scaffold, public homepage, and core organizer account flows are implemented. Milestone 1 is in progress.
+Phase 0 is complete and approved. The scaffold, public homepage, and core organizer account flows are implemented. Milestone 1A is the current implementation slice.
 
 ## Delivered
 
@@ -42,8 +42,17 @@ The Phase 0 scaffold, public homepage, and core organizer account flows are impl
 - Verified recovery from a development index initialization failure without a restart. All 21 browser tests passed against isolated MongoDB and local email services, along with lint, formatting, type checking, unit tests, and the production build.
 - Commit `c8588bc`.
 
+### 28 November 2026 — Phase 0 reconciliation and foundation verification
+
+- Protected the local design directory in Git and repository checks. Reconciled the V1 product decisions, API, database design and local prompts. Added the [implementation roadmap](IMPLEMENTATION_ROADMAP.md).
+- Aligned account and processor JSON success responses with the `data` envelope. Updated clients and tests. Matched the latest available Stitch account references for desktop form-left placement, the form-first mobile layout, signup and conflict actions, recovery timing, and the password-updated screen. Reviewed current desktop and mobile login renders and checked 54 route and viewport combinations for fit and account panel placement.
+- Added an ordered migration registry and kept migration `001` intact. Verified a fresh isolated run and an idempotent rerun with one ledger entry and 12 secondary indexes across six collections.
+- Made recovery quota reservations atomic with the delivery record. Same-window retries reuse the reservation. Recorded compatibility requirements for the shared email and job schemas. Those schemas and wedding membership workflows are future slices.
+- Lint, formatting, types, the health unit test, and all 24 Playwright tests passed. The latest account UI passed against a Webpack production build using an isolated MongoDB replica set, installed Chrome, and a local email fixture. The 22-case foundation suite also passed against the pinned default production build before the final Stitch UI update. CI now configures the full suite for `dev`, `main`, and pull requests. GitHub execution remains to be verified after review.
+- A clean strict-peer install under Node 24.22.3 and npm 11.18.0 passed, and the production dependency audit reported zero vulnerabilities. Revalidated the default Turbopack production build after the final Stitch UI update using those pinned versions in an isolated Windows copy without app credentials. Within the sandbox, its junction creation failed and the Webpack production build passed. Live Resend delivery, the hosted job schedule, and production rollout remain pending.
+
 ## Next milestone
 
 The [Milestone 1](SYSTEM_DESIGN.md#16-implementation-sequence) exit criterion is that two authenticated organizers can securely share one wedding workspace.
 
-The next feature to plan is wedding creation and onboarding.
+Implement wedding creation, onboarding, and the protected first-visit dashboard in Milestone 1A. Review ownership-conflict support procedures before enabling public workspace access or organizer invitation acceptance.

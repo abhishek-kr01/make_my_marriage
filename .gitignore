@@ -1,6 +1,7 @@
 /node_modules/
 /.next/
 /out/
+/docs/design/
 /.vercel/
 /coverage/
 /playwright-report/

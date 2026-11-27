@@ -71,7 +71,7 @@ test("reaches matching account screens from the home navigation", async ({
     .click();
   await expect(page).toHaveURL(/\/signup$/);
   await expect(
-    page.getByRole("heading", { name: "Create your account." }),
+    page.getByRole("heading", { name: "Start planning together." }),
   ).toBeVisible();
   await expect(invitation).toBeHidden();
   await expect(
@@ -104,6 +104,55 @@ test("opens password recovery from sign-in and signup", async ({ page }) => {
     await page.getByRole("link", { name: "Back to sign in" }).click();
     await expect(page).toHaveURL(/\/login$/);
   }
+});
+
+test("shows recovery retry timing from the server", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/v1/auth/forgot-password", (route) =>
+    route.fulfill({
+      status: 429,
+      headers: { "Retry-After": "2" },
+      json: { error: { code: "RATE_LIMITED", message: "Please wait." } },
+    }),
+  );
+  await page.goto("/forgot-password");
+  await page.getByLabel("Email address").fill("organizer@example.invalid");
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(
+    "Too many reset requests",
+  );
+  await expect(page.getByRole("button", { name: /Retry in/ })).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Send reset link" }),
+  ).toBeEnabled();
+});
+
+test("shows sign-in and recovery actions after a signup conflict", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/auth/signup", (route) =>
+    route.fulfill({
+      status: 409,
+      json: {
+        error: { code: "CONFLICT", message: "Could not create account." },
+      },
+    }),
+  );
+  await page.goto("/signup");
+  await page.getByLabel("Full name").fill("Example Organizer");
+  await page.getByLabel("Email address").fill("organizer@example.invalid");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("valid test passphrase");
+  await page.getByRole("button", { name: "Create account" }).click();
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert.getByRole("link", { name: "Log in" })).toHaveAttribute(
+    "href",
+    "/login",
+  );
+  await expect(
+    alert.getByRole("link", { name: "Forgot password?" }),
+  ).toHaveAttribute("href", "/forgot-password");
 });
 
 test("uses the mobile menu to reach the template previews", async ({

@@ -326,6 +326,7 @@ Platform administrators should not routinely access private wedding data or phot
 | Invite organizers           | Yes   | No      | No    |
 | Remove managers             | Yes   | No      | No    |
 | Manage organizer roles      | Yes   | No      | No    |
+| Mark wedding completed      | Yes   | No      | No    |
 | Delete wedding workspace    | Yes   | No      | No    |
 | View authorized invitation  | Yes   | Yes     | Yes   |
 | Submit personal RSVP        | N/A   | N/A     | Yes   |
@@ -438,7 +439,7 @@ Provide secure individual accounts for wedding organizers.
 | ID      | Requirement                                                       |
 | ------- | ----------------------------------------------------------------- |
 | AUTH-01 | Register using name, email and password.                          |
-| AUTH-02 | Verify registered email address.                                  |
+| AUTH-02 | Establish mailbox ownership during eligible recovery or organizer invitation acceptance. |
 | AUTH-03 | Log in using valid credentials.                                   |
 | AUTH-04 | Log out securely.                                                 |
 | AUTH-05 | Request password reset through email.                             |
@@ -456,7 +457,7 @@ Provide secure individual accounts for wedding organizers.
 - Email address.
 - Password credentials.
 - Profile photograph.
-- Email verification status.
+- Internal mailbox ownership evidence, when established.
 - Wedding membership.
 - Account status.
 - Account creation date.
@@ -464,15 +465,16 @@ Provide secure individual accounts for wedding organizers.
 ## Business Rules
 
 - Email addresses must be unique.
-- Organizers must have verified email addresses before accessing private wedding information.
+- Signup permits immediate wedding creation. Private workspace access requires an active, authorized membership. Apply the ownership-conflict hold described in the API specification.
+- Signup and password reset accept 8–128 characters, including spaces. Per-device session management is outside V1.
 - Password recovery responses must not unnecessarily disclose account existence.
-- Invalid or expired verification and recovery links must be rejected.
+- Invalid, expired, or revoked organizer invitation and recovery links must be rejected.
 - Guests do not use this authentication system.
 
 ## Acceptance Criteria
 
-- A new user can register, verify their email and log in.
-- An unverified organizer cannot access private wedding data.
+- A new user can register and log in without a separate mailbox verification step.
+- Recovery or organizer account claiming restricts access to a conflicting existing workspace until securely resolved.
 - A user can recover a forgotten password.
 - An authenticated organizer cannot access another wedding by modifying a URL.
 - Logging out invalidates the active session as applicable.
@@ -496,7 +498,7 @@ Allow couples to create and configure the central wedding workspace.
 | WED-05 | Configure the primary wedding location.                              |
 | WED-06 | Display wedding countdown.                                           |
 | WED-07 | Manage wedding lifecycle status.                                     |
-| WED-08 | Mark a wedding as completed.                                         |
+| WED-08 | Mark a wedding as completed as Admin.                                         |
 | WED-09 | Access completed wedding information.                                |
 | WED-10 | Delete a wedding with Admin authorization and explicit confirmation. |
 
@@ -519,12 +521,10 @@ Allow couples to create and configure the central wedding workspace.
 ## Onboarding Flow
 
 1. Register an account.
-2. Verify email.
-3. Choose to create a wedding or accept an existing invitation.
-4. Enter wedding information.
-5. Create the wedding workspace.
-6. Assign the creator the Admin role.
-7. Open the wedding dashboard.
+2. Choose to create a wedding or join through a valid emailed organizer invitation.
+3. Enter wedding information when creating a workspace.
+4. Create the wedding and its first Admin membership together.
+5. Open the wedding dashboard.
 
 ## Business Rules
 
@@ -537,7 +537,7 @@ Allow couples to create and configure the central wedding workspace.
 
 ## Acceptance Criteria
 
-- A verified organizer can successfully create one wedding.
+- An authenticated organizer without an active membership can create a wedding.
 - The creator receives Admin access.
 - The wedding appears consistently across all related modules.
 - An organizer cannot create a second wedding while belonging to an existing wedding.
@@ -595,11 +595,11 @@ The sum of all active expense records.
 
 **Expected attendees**
 
-The sum of confirmed recipient-group attendance counts.
+Sum confirmed attendees from eligible issued groups. An accepted group contributes one primary recipient plus its additional guests.
 
 **RSVP response rate**
 
-Invitations with an accepted or declined response divided by all currently issued, non-revoked invitations, multiplied by 100.
+Eligible issued invitations with an accepted or declined response divided by all eligible issued invitations, multiplied by 100. Display an empty state when no invitations are eligible.
 
 **Confirmed vendors**
 
@@ -909,7 +909,7 @@ The module is an expense tracker, not a budgeting system.
 | EXP-07 | Associate expenses with vendors.                            |
 | EXP-08 | Record who paid for an expense.                             |
 | EXP-09 | Record payment method.                                      |
-| EXP-10 | Upload supporting receipts or bills.                        |
+| EXP-10 | Upload supporting receipt or bill images.                        |
 | EXP-11 | Display total wedding spending.                             |
 | EXP-12 | Display category-wise, event-wise and vendor-wise spending. |
 | EXP-13 | Search and filter expenses.                                 |
@@ -1341,7 +1341,7 @@ Total confirmed attendees: 7.
 - Additional guest count cannot exceed the configured allowance.
 - Additional guests do not require approval.
 - Declined invitations contribute zero confirmed attendees.
-- Pending invitations contribute zero confirmed attendees.
+- Pending invitations contribute zero confirmed attendees. Draft, revoked, expired, and otherwise ineligible invitations are excluded from current attendance totals.
 - Repeated submissions update the existing response rather than creating duplicates.
 - Guests cannot modify responses after the configured deadline.
 - Organizers may update responses after the deadline.
@@ -1488,14 +1488,14 @@ Enable organizers and guests to collect, organize and share wedding photographs 
 | GAL-06 | Set album cover photographs.                  |
 | GAL-07 | Delete individual photographs.                |
 | GAL-08 | Download authorized photographs.              |
-| GAL-09 | Generate private gallery access links.        |
+| GAL-09 | Generate one shared private gallery link per wedding.        |
 | GAL-10 | Generate gallery QR codes.                    |
 | GAL-11 | Enable or disable guest photo uploads.        |
 | GAL-12 | Allow authorized guest uploads without login. |
-| GAL-13 | Review guest-uploaded photographs.            |
-| GAL-14 | Approve or reject guest photographs.          |
+| GAL-13 | Show guest uploads after technical validation. |
+| GAL-14 | Let organizers remove photos or disable uploads. |
 | GAL-15 | Display media storage usage.                  |
-| GAL-16 | Revoke or regenerate gallery access links.    |
+| GAL-16 | Revoke or rotate the shared gallery link.    |
 | GAL-17 | Enforce upload and storage limits.            |
 
 ## Album Information
@@ -1516,18 +1516,18 @@ Enable organizers and guests to collect, organize and share wedding photographs 
 - File type.
 - File size.
 - Upload source.
-- Moderation status.
+- Upload processing status.
 - Upload timestamp.
 
 ## Photo Status
 
-- Pending Review.
-- Approved.
-- Rejected.
+- Uploading.
+- Processing.
+- Available.
+- Failed.
+- Deleted.
 
-Organizer-uploaded photographs may be approved immediately.
-
-Guest-uploaded photographs require organizer approval before becoming visible to other guests.
+Photos become available after technical validation and processing. Organizers can remove available photos and disable guest uploads.
 
 ## Guest Photo Sharing Flow
 
@@ -1537,20 +1537,18 @@ Guest-uploaded photographs require organizer approval before becoming visible to
 4. Guest opens the link or scans the QR code.
 5. Guest views authorized photographs.
 6. Guest selects and uploads photographs.
-7. Photographs enter the moderation queue.
-8. An organizer reviews and approves photographs.
-9. Approved photographs become visible to authorized guests.
+7. Uploaded photos undergo technical validation and processing.
+8. Available photos appear automatically for authorized guests.
 
 ## Gallery Access Rules
 
 - Galleries are private by default.
 - Public wedding website access does not automatically grant gallery access.
-- Personalized invitation links may grant explicitly enabled gallery access.
-- Separate gallery links may grant viewing or viewing-and-uploading access.
+- The separate shared gallery link grants viewing or viewing and uploading according to current wedding and album settings.
 - Shared QR codes act as shareable access credentials.
 - Gallery access may be disabled or revoked.
 - Guests cannot manage albums or delete other users' photographs.
-- Pending or rejected photographs are not visible to ordinary guests.
+- Only available photographs are visible to guests.
 
 ## Upload Requirements
 
@@ -1577,7 +1575,7 @@ Guest-uploaded photographs require organizer approval before becoming visible to
 
 - Organizers can create albums and upload photographs.
 - Guests can upload authorized photographs without registration.
-- Guest uploads remain hidden until approved.
+- Guest uploads become visible only after technical validation and processing.
 - Guests cannot access private photographs using unauthorized links.
 - Revoking a gallery link prevents subsequent authorized access through that link.
 - Uploads exceeding permitted limits are rejected safely.
@@ -1643,7 +1641,6 @@ Support essential communication without introducing an in-app notification syste
 
 | Email                       | Recipient |
 | --------------------------- | --------- |
-| Email verification          | Organizer |
 | Password reset              | Organizer |
 | Organizer invitation        | Organizer |
 | Organizer invitation resend | Organizer |
@@ -1656,7 +1653,7 @@ Support essential communication without introducing an in-app notification syste
 
 | ID      | Requirement                                                 |
 | ------- | ----------------------------------------------------------- |
-| MAIL-01 | Send account verification emails.                           |
+| MAIL-01 | Send secure mailbox credentials for supported account and organizer invitation flows. |
 | MAIL-02 | Send password recovery emails.                              |
 | MAIL-03 | Send organizer invitations.                                 |
 | MAIL-04 | Send personalized wedding invitations.                      |
@@ -1680,7 +1677,7 @@ Support essential communication without introducing an in-app notification syste
 
 ## Acceptance Criteria
 
-- A registered organizer receives a verification email.
+- An eligible organizer can receive recovery email and an invited organizer can receive an emailed joining credential.
 - An organizer can send an invitation to a guest.
 - An organizer can send reminders to pending recipients.
 - Accepted or declined invitations are excluded from pending-recipient reminders.
@@ -1769,10 +1766,10 @@ Provide centralized controls for personal accounts, wedding preferences and gues
 
 ### Gallery Settings
 
-- Gallery access links.
+- Shared gallery link.
 - Guest upload permissions.
 - Storage usage.
-- Moderation settings.
+- Upload limits and the ability to disable guest uploads.
 
 ## Functional Requirements
 
@@ -1783,14 +1780,15 @@ Provide centralized controls for personal accounts, wedding preferences and gues
 | SET-03 | Manage guest access settings.         |
 | SET-04 | Manage website visibility.            |
 | SET-05 | Manage gallery access and uploads.    |
-| SET-06 | Manage wedding completion.            |
-| SET-07 | Export available wedding information. |
+| SET-06 | Allow an Admin to mark the wedding completed.            |
+| SET-07 | Provide approved individual report exports. |
 | SET-08 | Initiate authorized account deletion. |
 | SET-09 | Initiate authorized wedding deletion. |
 
 ## Business Rules
 
 - Personal account settings can only be changed by the account holder.
+- Per-device session management and a single aggregate wedding-data archive are outside V1. Individual reports and exports remain available.
 - Wedding-level destructive operations require Admin authorization.
 - Sensitive operations require explicit confirmation and appropriate reauthentication.
 - Deleting a wedding revokes its invitation and gallery access links.
@@ -1830,7 +1828,7 @@ Provide minimum operational controls required to run a publicly accessible produ
 - Wedding Admin permissions do not grant platform administration access.
 - Administrative actions must be restricted and traceable.
 - Internal operators should access private information only when necessary and authorized.
-- Suspended weddings must not continue sending invitations or accepting uploads.
+- Wedding suspension blocks new access, sends, and uploads. It invalidates outstanding organizer invitations, guest invitations, and the shared gallery credential. Restoring the wedding requires explicit reissue or rotation to reactivate those flows.
 - Minimal operational tooling is sufficient initially.
 
 An extensive business analytics or enterprise administration dashboard is not required.
@@ -1850,7 +1848,6 @@ An extensive business analytics or enterprise administration dashboard is not re
 - FAQ
 - Login
 - Register
-- Verify Email
 - Forgot Password
 - Reset Password
 - Privacy Policy
@@ -1915,13 +1912,10 @@ An extensive business analytics or enterprise administration dashboard is not re
 
 1. Visitor opens the public website.
 2. Visitor creates an organizer account.
-3. Organizer verifies their email.
-4. Organizer creates a wedding workspace.
-5. Organizer provides wedding information.
-6. Organizer receives Admin access.
-7. Organizer enters the dashboard.
-8. Organizer invites their partner and family members.
-9. Collaborative planning begins.
+3. Organizer creates a wedding workspace and provides wedding information.
+4. Organizer receives Admin access and enters the dashboard.
+5. Organizer invites their partner or family members.
+6. Collaborative planning begins.
 
 ## 11.2 Join an Existing Wedding
 
@@ -2006,13 +2000,13 @@ An extensive business analytics or enterprise administration dashboard is not re
 4. Guest scans the QR code.
 5. Guest selects photographs.
 6. Guest uploads photographs.
-7. Organizer reviews the uploaded photographs.
-8. Approved photographs appear in the gallery.
+7. The app validates and processes the uploaded photos.
+8. Available photos appear in the gallery automatically.
 
 ## 11.10 Complete the Wedding
 
 1. Organizer reviews remaining wedding activities.
-2. Organizer marks the wedding as completed.
+2. A wedding Admin marks it as completed.
 3. Completed status appears in the dashboard.
 4. Organizers retain access to wedding information.
 5. Organizers manage gallery access and retention.
@@ -2070,7 +2064,7 @@ This section defines the business concepts required by the product. It does not 
 - An Album has multiple Photos.
 - An Album may be associated with an Event.
 - An Event may have a configured Livestream.
-- A Wedding may have multiple Gallery Access Links.
+- A Wedding may have one current shared Gallery Access Link.
 
 ---
 
@@ -2137,7 +2131,7 @@ Examples:
 
 | Entity               | Supported Statuses                                      |
 | -------------------- | ------------------------------------------------------- |
-| Account              | Unverified, Active, Suspended, Deleted                  |
+| Account              | Active, Suspended, Deleting                  |
 | Wedding              | Planning, Completed                                     |
 | Organizer Invitation | Pending, Accepted, Expired, Cancelled                   |
 | Wedding Membership   | Active, Removed, Left                                   |
@@ -2381,7 +2375,7 @@ Make My Marriage handles potentially sensitive family information, financial rec
 - Provide appropriate data export mechanisms.
 - Provide a method for reporting abusive or unauthorized content.
 - Avoid exposing unnecessary photo metadata.
-- Protect private information in application logs and analytics.
+- Protect private information in application logs and operational metrics.
 - Conduct an applicable Indian data protection and legal compliance review before public launch.
 
 ## Shared Link Limitations
@@ -2464,52 +2458,11 @@ The objective is to protect infrastructure sustainability while preserving a use
 
 ---
 
-# 20. Product Analytics and Success Metrics
+# 20. Operational Metrics and Beta Evaluation
 
-Product analytics should measure adoption, usability and operational health without collecting unnecessary private information.
+Use basic application logs, built-in provider metrics, and qualitative beta feedback. Monitor application errors and availability, email outcomes, upload failures, storage use, provider costs, and support requests. Product analytics and individual behavioral tracking are outside V1.
 
-## 20.1 Acquisition Metrics
-
-- Landing page visitors.
-- Registration conversion rate.
-- Verified accounts.
-- Wedding workspaces created.
-
-## 20.2 Activation Metrics
-
-- Percentage of registered users creating or joining a wedding.
-- Percentage of weddings creating at least one event.
-- Percentage of weddings adding at least one task.
-- Percentage of weddings inviting another organizer.
-
-## 20.3 Engagement Metrics
-
-- Weekly active wedding workspaces.
-- Average events per active wedding.
-- Average completed tasks.
-- Average organizers per wedding.
-- Active use of expense and vendor management.
-
-## 20.4 Guest Experience Metrics
-
-- Invitations issued.
-- Invitations successfully delivered by email.
-- RSVP response rate.
-- Average confirmed attendees.
-- Wedding websites published.
-- Guest gallery participation.
-
-## 20.5 Operational Metrics
-
-- Email delivery failure rate.
-- Photo upload failure rate.
-- Storage consumption per wedding.
-- Vendor discovery cost per wedding.
-- Application error rate.
-- Application availability.
-- Support requests.
-
-## 20.6 Proposed Beta Success Criteria
+## 20.1 Proposed Beta Success Criteria
 
 | Metric                                       | Initial Validation Target                                    |
 | -------------------------------------------- | ------------------------------------------------------------ |
@@ -2572,7 +2525,7 @@ Potential paid entitlements may include:
 
 Must be available in the complete public beta:
 
-- Authentication and email verification.
+- Authentication, account recovery, and secure organizer invitation acceptance.
 - Wedding workspace.
 - Admin and Manager roles.
 - Organizer invitation management.
@@ -2588,7 +2541,7 @@ Must be available in the complete public beta:
 - Manual WhatsApp sharing.
 - Wedding website publishing.
 - Private photo galleries.
-- Guest uploads and moderation.
+- Guest uploads with technical validation and organizer removal controls.
 - Essential access and privacy controls.
 - Minimal platform operational controls.
 
@@ -2638,7 +2591,6 @@ Deliverables:
 
 - Public landing website.
 - Authentication.
-- Email verification.
 - Account recovery.
 - Wedding onboarding.
 - Wedding workspace.
@@ -2709,13 +2661,13 @@ Deliverables:
 - Private gallery access.
 - Guest photo uploads.
 - QR code generation.
-- Photo moderation.
+- Technical photo validation and automatic publication.
 - Photo downloads.
 - Storage limits.
 
 Exit Criteria:
 
-An invited guest can securely upload and access approved wedding photographs without creating an account.
+An invited guest can securely upload and access validated wedding photographs without creating an account.
 
 ## Milestone 6 — Public Beta Readiness
 
@@ -2778,7 +2730,7 @@ Critical test scenarios:
 | Revoked invitation link is reopened            | Access denied                  |
 | Invalid gallery token is submitted             | Access denied                  |
 | Guest attempts to approve a photo              | Denied                         |
-| Unverified user attempts private access        | Denied                         |
+| Ownership conflict attempts workspace access   | Denied pending secure resolution |
 | Wedding Admin attempts platform administration | Denied                         |
 | Last Admin attempts to leave                   | Blocked or requires resolution |
 
@@ -2816,7 +2768,7 @@ Critical test scenarios:
 - Multiple photograph uploads.
 - Interrupted uploads.
 - Storage quota enforcement.
-- Pending moderation visibility.
+- Visibility during upload processing and after validation.
 - Approved photograph visibility.
 - Gallery link revocation.
 - Authorized media downloads.
@@ -2950,11 +2902,11 @@ The following features will not be included in the first major release:
 | Low adoption                  | Weak product validation       | Test with actual couples and families           |
 | Limited recurring revenue     | Commercial sustainability     | Validate per-wedding pricing                    |
 | High photo storage costs      | Increased operating expenses  | Apply storage quotas and retention policies     |
-| Guest upload abuse            | Harmful or unwanted content   | Moderation, validation and rate limits          |
+| Guest upload abuse            | Harmful or unwanted content   | Technical validation, removal and rate limits          |
 | Forwarded private links       | Unauthorized viewing          | Revocation, scoped access and clear disclosures |
 | Cross-wedding data exposure   | Severe privacy impact         | Strict authorization and isolation testing      |
 | Email delivery problems       | Missed invitations            | Delivery tracking and manual sharing fallback   |
-| Email abuse                   | Service suspension            | Verification, sending limits and abuse controls |
+| Email abuse                   | Service suspension            | Mailbox ownership checks, sending limits and abuse controls |
 | Places API costs              | Unexpected operating expenses | Search quotas and usage monitoring              |
 | Third-party API restrictions  | Integration limitations       | Provider-compliant implementation               |
 | YouTube playback restrictions | Livestream unavailable        | External viewing fallback                       |
@@ -3014,7 +2966,6 @@ The following features will not be included in the first major release:
 
 - [ ] Beta participants are identified.
 - [ ] Feedback collection process is available.
-- [ ] Product analytics are configured responsibly.
 - [ ] Infrastructure cost monitoring is enabled.
 - [ ] Critical defects are resolved.
 - [ ] Known limitations are communicated.
@@ -3053,7 +3004,7 @@ The following implementation-level product defaults are adopted for planning pur
 | Default wedding timezone   | Asia/Kolkata                                  |
 | Wedding roles              | Admin and Manager                             |
 | Multiple Admins            | Supported                                     |
-| Organizer accounts         | Individual verified email accounts            |
+| Organizer accounts         | Individual accounts with mailbox proof for sensitive flows            |
 | Guest accounts             | Not required                                  |
 | Wedding membership         | One active wedding per organizer              |
 | RSVP model                 | One response per invitation group             |
@@ -3064,7 +3015,7 @@ The following implementation-level product defaults are adopted for planning pur
 | Wedding website themes     | Three                                         |
 | Website visibility         | Public or invitation-only                     |
 | Gallery visibility         | Private by default                            |
-| Guest photo moderation     | Approval required                             |
+| Guest photo publication    | Automatic after technical validation          |
 | Livestream provider        | YouTube                                       |
 | Completed weddings         | Remain accessible subject to retention policy |
 | Initial monetization       | Free beta                                     |

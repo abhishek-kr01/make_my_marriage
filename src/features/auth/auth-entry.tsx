@@ -82,7 +82,7 @@ export function AuthEntry({ children }: { children: ReactNode }) {
             <div aria-hidden="true" className="h-px w-10 bg-accent/60" />
             <div className="space-y-1 text-sm">
               <time dateTime="2027-01-14">14 January 2027</time>
-              <p className="text-muted-foreground">Udaipur, Rajasthan</p>
+              <p className="text-muted-foreground">Jaipur, Rajasthan</p>
             </div>
             <p className="rounded-full bg-primary-tint px-3 py-1 text-xs font-medium text-primary">
               48 days to go

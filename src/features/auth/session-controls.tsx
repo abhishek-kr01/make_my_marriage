@@ -22,7 +22,10 @@ async function readSession() {
     cache: "no-store",
     signal: AbortSignal.timeout(15_000),
   });
-  if (me.ok) return "signed-in";
+  if (me.ok) {
+    const { data } = await me.json();
+    if (data?.user) return "signed-in";
+  }
   if (me.status !== 401) throw new Error("Account access is unavailable.");
   const { error } = await me.json();
   return error?.code === "ACCESS_EXPIRED" ? "expired" : "signed-out";

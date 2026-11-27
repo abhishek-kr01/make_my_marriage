@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 
 const deliveries = new Map();
+const failedOnce = new Set();
 const server = createServer(async (request, response) => {
   const url = new URL(request.url, "http://127.0.0.1");
   response.setHeader("Content-Type", "application/json");
@@ -29,6 +30,16 @@ const server = createServer(async (request, response) => {
     try {
       const message = JSON.parse(Buffer.concat(chunks).toString());
       const to = Array.isArray(message.to) ? message.to : [message.to];
+      if (
+        to.some((email) => email.startsWith("recovery-retry-")) &&
+        !failedOnce.has(key)
+      ) {
+        failedOnce.add(key);
+        response
+          .writeHead(503)
+          .end(JSON.stringify({ message: "Temporary test failure" }));
+        return;
+      }
       const link = message.text?.match(
         /https?:\/\/[^\s]+\/reset-password#token=[A-Za-z0-9_-]{43}/,
       )?.[0];

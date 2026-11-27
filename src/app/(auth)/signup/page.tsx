@@ -11,8 +11,8 @@ export default async function SignupPage() {
   return (
     <AuthEntry>
       <AuthHeading
-        title="Create your account."
-        description="Start planning your wedding with the people who matter most."
+        title="Start planning together."
+        description="Create your organizer account to set up your wedding workspace."
       />
       <RestoreSession guestForm={<AuthForm mode="signup" />} />
     </AuthEntry>

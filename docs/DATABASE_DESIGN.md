@@ -313,7 +313,8 @@ Random high-entropy single-use token, proposed 15-minute expiry. A successful re
   completedAt?: Date;
   retentionUntil?: Date;
   membershipVersion: Int; // transaction guard for membership changes
-  accessVersion: Int; // lifecycle/guest policy generation
+  accessVersion: Int; // lifecycle and guest policy guard
+  credentialVersion: Int; // starts at 0, increments on suspension to invalidate wedding links
   settings: {
     currency: 'INR';
     rsvpDeadlineAt?: Date;
@@ -364,6 +365,7 @@ Root tenant ID is `_id`. No redundant `weddingId`. Ordinary business data shared
   relationshipLabel?: string;
   status: 'ACTIVE' | 'REMOVED' | 'LEFT';
   invitedByUserId?: Id;
+  accessHeldAt?: Date; // an unresolved ownership conflict blocks workspace access
   joinedAt: Date;
   endedAt?: Date;
   endedByUserId?: Id;
@@ -376,7 +378,7 @@ Root tenant ID is `_id`. No redundant `weddingId`. Ordinary business data shared
 | `{weddingId:1, status:1, role:1}` | Organizer list, Admin checks and guard |
 | `{weddingId:1, userId:1, createdAt:-1}` | Membership history |
 
-An active record can be found by user ID without accepting client-provided tenant IDs. Preserve inactive membership history; rejoining creates a new active membership. Task assignment references membership ID, not just user ID, preventing references to unrelated or former organizers. Membership create/remove/demotion/leave operations serialize on the wedding membershipVersion guard in a transaction. Never allow the final Admin to be removed or demoted. Managers have ordinary planning access but cannot manage organizers.
+An active record can be found by user ID without accepting client-provided tenant IDs. A membership with an ownership access hold still occupies the active unique slot. Authorization excludes it until a secure support resolution clears the hold. Preserve inactive membership history; rejoining creates a new active membership. Task assignment references membership ID, not just user ID, preventing references to unrelated or former organizers. Membership create/remove/demotion/leave operations serialize on the wedding membershipVersion guard in a transaction. Never allow the final Admin to be removed or demoted. Managers have ordinary planning access but cannot manage organizers.
 
 ### 6.6 `organizer_invitations` — Joining credentials
 
@@ -387,6 +389,7 @@ An active record can be found by user ID without accepting client-provided tenan
   normalizedRecipientEmail: string;
   role: 'ADMIN' | 'MANAGER';
   invitedByUserId: Id;
+  credentialVersion: Int; // wedding credential version at issuance
   tokenDigest: string;
   encryptedToken?: string;
   keyVersion?: string;
@@ -436,7 +439,7 @@ Proposed 7-day validity. Expired pending rows are marked EXPIRED before a replac
 | `{weddingId:1, localStartDate:1, startsAt:1, _id:1}` | Schedule and calendar ordering |
 | `{weddingId:1, status:1, localStartDate:1}` | Upcoming events |
 
-DRAFT may be undated; SCHEDULED requires localStartDate. If start/end instants exist they must correspond to local dates and end cannot precede start. Events may span days and overlap. Default visibility is ORGANIZERS_ONLY. Invitation issuance must reject unpublished/draft or organizer-only events; an organizer explicitly selects guest-visible events. Event deletion should usually become cancellation when already invited guests are affected. A hard-delete operation detaches linked tasks, expenses, vendors, albums, guest event arrays and livestreams deliberately; if an invitation would have no valid events, require organizer resolution or revoke it. Retain historical expense labels. Media cleanup runs separately. No separate calendar collection.
+DRAFT may be undated; SCHEDULED requires localStartDate. If start/end instants exist they must correspond to local dates and end cannot precede start. Events may span days and overlap. Default visibility is ORGANIZERS_ONLY. An organizer explicitly selects guest-visible events in the wedding. Scheduled and completed events can be eligible for invited guests, including `INVITED_GUESTS` events when no website has been published. Draft, cancelled and organizer-only events are ineligible for new issuance. Event deletion should usually become cancellation when already invited guests are affected. A hard-delete operation detaches linked tasks, expenses, vendors, albums, guest event arrays and livestreams deliberately; if an invitation would have no valid events, require organizer resolution or revoke it. Retain historical expense labels. Media cleanup runs separately. No separate calendar collection.
 
 ### 6.8 `tasks` — Wedding tasks
 
@@ -452,6 +455,8 @@ DRAFT may be undated; SCHEDULED requires localStartDate. If start/end instants e
   dueDate?: LocalDate;
   completedAt?: Date;
   checklistTemplateKey?: string;
+  checklistItemKey?: string;
+  checklistDedupKey?: string;
   createdByUserId: Id;
   revision: Int;
 }
@@ -462,8 +467,9 @@ DRAFT may be undated; SCHEDULED requires localStartDate. If start/end instants e
 | `{weddingId:1, status:1, dueDate:1, _id:1}` | Task board and overdue queries |
 | `{weddingId:1, assignedMembershipId:1, status:1, dueDate:1}` | My tasks |
 | `{weddingId:1, eventId:1}` | Event tasks and dependency lookup |
+| `{weddingId:1, checklistDedupKey:1}` U, P `{checklistDedupKey:{$type:'string'}}` | One generated task per wedding, template item and event |
 
-Completion timestamp set on transition to COMPLETED, cleared if reopened. Overdue is derived: non-completed and dueDate earlier than today's local date in wedding timezone. Missing date is not overdue. All organizers may edit tasks. When an organizer leaves, unassign their unfinished tasks; completed tasks retain historical association. Templates are code constants; applying template is an explicit selected-task operation with request-level idempotency. No subtasks, dependencies, comments or recurring task model.
+Completion timestamp set on transition to COMPLETED, cleared if reopened. Overdue is derived: non-completed and dueDate earlier than today's local date in wedding timezone. Missing date is not overdue. All organizers may edit tasks. When an organizer leaves, unassign their unfinished tasks; completed tasks retain historical association. Templates are code constants. Derive the deduplication key from the template identity, template item identity and event ID, using a stable no-event value for unlinked tasks. Reapplying returns the existing task for the same key. No subtasks, dependencies, comments or recurring task model.
 
 ### 6.9 `expenses` — Actual expenditure
 
@@ -546,6 +552,7 @@ Deduplicate event IDs and ensure all belong to wedding. A Place ID can support s
   invitedEventIds: Id[]; // [] until issuing
   maxAdditionalGuests: Int;
   notes?: string;
+  invitationMessage?: string; // optional plain text, maximum 2,000 characters
   remindersOptedOutAt?: Date;
   invitationState: 'DRAFT' | 'ISSUED' | 'REVOKED'; // DRAFT
   invitationGeneration: Int; // 0, increment on rotation/revoke
@@ -578,6 +585,7 @@ One primary recipient represents a family/group; no per-member records. Shared e
 {
   weddingId: Id;
   guestId: Id;
+  credentialVersion: Int; // wedding credential version at issuance
   tokenDigest: string;
   encryptedToken: string;
   keyVersion: string;
@@ -594,7 +602,7 @@ One primary recipient represents a family/group; no per-member records. Shared e
 | `{tokenDigest:1}` U | Global opaque credential lookup |
 | `{weddingId:1, guestId:1}` U | One current credential document per guest |
 
-Only issued guests have a credential; draft guests do not. Regeneration replaces digest and ciphertext on the current row and increments guest generation transactionally. Both rows must match on wedding, guest and generation. Raw token is never exposed in normal listing DTOs; an authorized share operation decrypts it. AES-GCM or equivalent authenticated encryption with server-only key, random nonce and contextual authenticated data; independent digest for lookup. Check optional expiry on every access; do not TTL-delete current credentials while associated guest state remains issued. RSVP deadline is independent of link expiry. No guest credentials are organizer JWTs.
+Only issued guests have a credential. Draft guests have no credential. Require its recorded wedding credential version to match the current wedding value. Regeneration replaces digest and ciphertext on the current row and increments guest generation transactionally. Both rows must match on wedding, guest and generation. Raw token is never exposed in normal listing DTOs; an authorized share operation decrypts it. AES-GCM or equivalent authenticated encryption with server-only key, random nonce and contextual authenticated data; independent digest for lookup. Check optional expiry on every access; do not TTL-delete current credentials while associated guest state remains issued. RSVP deadline is independent of link expiry. No guest credentials are organizer JWTs.
 
 ### 6.13 `wedding_websites` — Website configuration
 
@@ -713,6 +721,7 @@ Owner/purpose constraints: USER assets are PROFILE only, organizer source, no we
 ```ts
 {
   weddingId: Id;
+  credentialVersion: Int; // wedding credential version at issuance
   tokenDigest: string;
   encryptedToken: string;
   keyVersion: string;
@@ -872,8 +881,7 @@ Payload is a discriminated schema per type, not arbitrary executable data. The A
 
 ```ts
 {
-  key: string; // server-derived, namespaced/HMAC where sensitive
-  windowStart: Date;
+  _id: string; // HMAC of operation, normalized scope and fixed-window start
   count: Int;
   expiresAt: Date;
 }
@@ -881,10 +889,10 @@ Payload is a discriminated schema per type, not arbitrary executable data. The A
 
 | Index | Purpose |
 |---|---|
-| `{key:1, windowStart:1}` U | One counter per scope and fixed window |
+| Implicit `_id` uniqueness | One counter per operation, scope and fixed window |
 | `{expiresAt:1}` TTL | Remove obsolete windows |
 
-Use for signup/login/recovery, guest token requests/uploads, vendor searches, email sending limits and other abuse-sensitive operations. Scope by account, wedding, guest credential digest or appropriately derived IP key and operation. The service computes window identity and quota limit, not the client. Use a conditional atomic increment, with duplicate-key race handling on initial creation. Enforce both per-wedding and global email quota with a transaction for coupled counters. Reserve actual recipient count, not batch request count. A job's reservation is recorded atomically to avoid double reservation during retries; reconcile provider reset windows and uncertain attempts conservatively. TTL deletion lag never extends a quota window. Fixed-window limits permit bursts at boundaries; choose additional short windows where necessary.
+Use for signup/login/recovery, guest token requests/uploads, vendor searches, email sending limits and other abuse-sensitive operations. Scope by account, wedding, guest credential digest or appropriately derived IP key and operation. The service computes window identity and quota limit, not the client. Use a conditional atomic increment, with duplicate-key race handling on initial creation. Enforce both per-wedding and global email quota with a transaction for coupled counters. Reserve actual recipient count, not batch request count. Record each delivery reservation atomically to avoid double reservation on retries. Account-only password recovery stores `quotaWindowStart` on its existing delivery row and reuses it for retries in the same UTC day. Existing rows without the optional field reserve against the current window on their next eligible attempt. Keep uncertain sends conservative when reconciling with provider quota windows. TTL deletion lag never extends a quota window. Fixed-window limits permit bursts at boundaries; choose additional short windows where necessary.
 
 ### 6.22 `provider_webhook_events` — Deduplication and reconciliation
 
@@ -964,7 +972,7 @@ Tenant filters apply to finds, updates, deletes, aggregates, distinct/count oper
 
 ### 7.2 Revocation and concurrent access
 
-Every new authorized operation reads current membership or guest credential state; do not rely on stale role claims. An already executing request may overlap revocation. For sensitive writes, use transaction guards or compare-and-swap on the authoritative generation. Guest RSVP writes condition on invitation generation and state; gallery upload publication validates the current access generation and album policy in the final transaction. Workspace suspension/deletion blocks new operations and processors; worker commits verify current lifecycle and job lease. Ordinary in-flight reads and previously issued signed URLs cannot be recalled retroactively; short expiries and no shared caching limit exposure.
+Every new authorized operation reads current membership or guest credential state; do not rely on stale role claims. An already executing request may overlap revocation. For sensitive writes, use transaction guards or compare-and-swap on the authoritative generation. Guest RSVP writes condition on invitation generation and state; gallery upload publication validates the current access generation and album policy in the final transaction. Workspace suspension and deletion block new operations and processors. Suspension increments the dedicated credential version alongside the access guard. Require the current credential version on organizer invitations, guest invitation credentials, and gallery credentials at every use, share, send, and finalization boundary. A stale link is revoked for access and current attendance aggregates even before any cleanup. Workers verify current lifecycle, credential version where applicable, and the lease before committing. Restoration keeps the incremented version and requires explicit reissue or rotation. Ordinary in-flight reads and previously issued signed URLs cannot be recalled retroactively; short expiries and no shared caching limit exposure.
 
 ### 7.3 Mongoose implementation conventions
 
@@ -1070,6 +1078,8 @@ flowchart TD
     I --> M[Apply signed delivery webhooks]
     K --> N[Needs review if unreconciled]
 ```
+
+Phase 0 uses a dedicated `password_reset_deliveries` worker and legacy recovery webhook rows. Before enabling organizer email, add shared collections using an additive migration. Keep the legacy recovery processor and webhook matching active until outstanding rows finish or are reconciled. Preserve provider IDs, idempotency keys, leases, and event deduplication. Avoid migrating in-flight sends or running two send processors for the same delivery.
 
 Use stable request and delivery keys; persist immutable payload and provider idempotency key before first dispatch. Preflight filters may change batch membership only before first dispatch, and the final payload is then frozen. A retry after an uncertain provider outcome must use the exact original payload and key. If a revoked credential or opted-out recipient is discovered after dispatch uncertainty, do not blindly resend; reconcile and require explicit resolution. Resend's batch idempotency retention is documented as 24 hours [6]; after the applicable window, unresolved requests must not be automatically resent because duplication is possible. Exact provider result handling and partial-acceptance behavior must be tested against the selected SDK. Record provider IDs and per-recipient statuses; distinguish accepted from delivered. Job retries use bounded backoff, retry-after when provided and quota windows. A batch of 25 is a proposed default, not a provider quota exemption.
 
@@ -1222,7 +1232,7 @@ Prefer separate clusters/projects for production when practical; a separate data
 
 ### 12.2 Index and migration workflow
 
-- Version-controlled migrations in `src/server/database/migrations/` or `scripts/db/` with explicit IDs.
+- Version-control migrations with explicit IDs and append each entry to the ordered registry in `src/server/database/migrations/`.
 - Create collections/indexes before enabling features that depend on unique constraints.
 - Use additive changes first: optional field, backfill, verify, then tighten validation.
 - Backfill in bounded cursor-based batches, checkpoint progress and make migrations idempotent.
@@ -1231,7 +1241,7 @@ Prefer separate clusters/projects for production when practical; a separate data
 - Record migration completion in a small migration ledger or deployment metadata; if a database collection is used, it is infrastructure metadata beyond the 23 domain/operational collections above.
 - Use backup and restore-tested rollback plans for destructive changes; avoid pretending every data migration is reversible.
 
-`npm run db:migrate` applies the versioned organizer account indexes and records completion. Separate index, seed, and verification commands can be added as those workflows are implemented. Production seeds must never insert sample users, known passwords or fictional wedding data. Seed only code-level defaults where necessary; fixtures belong in test environments.
+`npm run db:migrate` processes the explicit migration registry in order. It skips ledger entries, applies each pending migration, and records completion only after all its operations succeed. Migration `001` remains immutable. Separate index, seed, and verification commands can be added as those workflows are implemented. Production seeds must never insert sample users, known passwords or fictional wedding data. Seed only code-level defaults where necessary; fixtures belong in test environments.
 
 ### 12.3 Backup and recovery
 

@@ -87,6 +87,7 @@ const resetDeliverySchema = new Schema(
     nextAttemptAt: { type: Date, required: true },
     leaseUntil: Date,
     leaseId: String,
+    quotaWindowStart: Date,
     providerEmailId: String,
     deliveryStatus: String,
     deliveryEventAt: Date,

@@ -178,9 +178,11 @@ Cursor lists: `limit=30` default, max 100; `cursor` is a server-signed opaque co
 
 `Id` = ObjectId string. `LocalDate` = valid Gregorian `YYYY-MM-DD`. `Instant` = RFC 3339 timestamp with offset, normalized to UTC ISO string on response. `Int` = safe nonnegative integer unless a narrower bound is stated. `Email` = trimmed syntactically valid email, max 254; normalize lower-case for comparisons. `Token` = opaque 32-byte random URL-safe credential; do not log. All enums are case-sensitive uppercase. Monetary inputs use integer paise, max 10^12 per record, strictly positive for expenses; UI converts a validated decimal rupee string to paise. Currency INR only.
 
-Required fields lack `?`. Optional values are normally omitted from responses. PATCH omitted field = unchanged; `null` clears only explicitly optional/clearable fields (never required names, enums or booleans). For nested settings, merge only whitelisted supplied fields. Reject empty PATCH and unknown properties. Validate strings, arrays, dates, relationships and entitlement bounds with Zod + services. Default text limits from DDSD: titles 120, person names 100, notes 2,000, category 64, website introduction/welcome 4,000, URLs 2,048, slug 100, phone 32. Event arrays at most 30 unique IDs; guest allowance 0–20 default 5; all configurable product limits enforced server-side.
+Required fields lack `?`. Optional values are normally omitted from responses. An omitted PATCH field is unchanged. `null` clears only fields explicitly marked nullable in the endpoint type or table. Required fields, non-clearable enums, and booleans reject `null`. Clear a list with `[]` wherever an empty list is valid. Clear means remove the stored optional value and omit it in subsequent responses. For nested settings, merge only whitelisted supplied fields. Reject empty PATCH and unknown properties. Validate strings, arrays, dates, relationships and entitlement bounds with Zod + services. Default text limits from DDSD: titles 120, person names 100, notes 2,000, category 64, website introduction/welcome 4,000, URLs 2,048, slug 100, phone 32. Event arrays at most 30 unique IDs; guest allowance 0–20 default 5; all configurable product limits enforced server-side.
 
 For resources with DDSD `revision`, update commands require `expectedRevision: Int` (DELETE uses `?expectedRevision=`). Match current revision atomically and increment on mutation. Return 409 with safe current revision on mismatch; client refetches and lets organizer resolve. Do not retry conflicting writes blindly. Lifecycle/membership/credential changes use transactions and generation guards in addition to revisions. Non-revision singleton settings are explicit field-level atomic patches (same-field last writer wins); cross-policy changes serialize on existing wedding guard. All referenced documents must be in the same authorized scope. Completion/expiry timestamps and derived counters are server-owned.
+
+`NullablePatch<T, K>` below means `Partial<Omit<T, K>>` plus optional keys in `K` accepting their original type or `null`. Clearing an event date or time still requires a valid resulting event schedule. A nullable referenced ID clears the relationship without deleting its target.
 
 ## 4. Authentication, authorization and security contexts
 
@@ -199,7 +201,7 @@ For resources with DDSD `revision`, update commands require `expectedRevision: I
 | `J` | Internal cron secret, verified in constant time |
 | `H` | Verified Resend webhook signature over original raw body |
 
-Roles ADMIN and MANAGER are the only wedding roles. Guests are not users. Managers cannot invite/remove/change other organizers, delete a wedding, or set operational quotas. Both roles can manage ordinary planning data. Platform operators receive minimal operational DTOs, not routine access to private wedding content. For every O/A call resolve membership from authenticated user, check lifecycle, then scope query using `weddingId`. For example:
+Roles ADMIN and MANAGER are the only wedding roles. Guests are not users. Managers cannot invite/remove/change other organizers, complete or delete a wedding, or set operational quotas. Both roles can manage ordinary planning data. Platform operators receive minimal operational DTOs, not routine access to private wedding content. For every O/A call resolve membership from authenticated user, check lifecycle, then scope query using `weddingId`. For example:
 
 ```ts
 const ctx = await requireOrganizer(request);
@@ -225,13 +227,13 @@ sequenceDiagram
     participant D as MongoDB
     B->>A: POST /auth/login
     A->>D: Validate account and create session
-    A-->>B: 200 + HttpOnly cookies + MeDTO
+    A-->>B: 200 + HttpOnly cookies + data envelope
     B->>A: Protected API (access cookie)
     A->>D: Check session, account, membership
     A-->>B: Authorized response or 401/403
     B->>A: POST /auth/refresh (refresh cookie)
     A->>D: CAS rotate digest and generation
-    A-->>B: 200 + replacement cookies
+    A-->>B: 200 + replacement cookies + data envelope
 ```
 
 ### 4.3 Guest and invitation credential handling
@@ -240,7 +242,7 @@ The emailed organizer invite, personalized guest invitation, gallery link and re
 
 ### 4.4 Unverified account claim
 
-No signup email verification or OTP. Ordinary signup permits immediate wedding creation. However, an account's matching email alone does not establish ownership of a mailbox. Invite acceptance requires possession of the emailed single-use token. For a previously unproven account, the token holder must set fresh credentials through the claim flow (or use mailbox-based password recovery first), revoke old sessions, bump authVersion and record proof before attaching membership. An already-active membership in another wedding blocks the transfer; do not expose that workspace or silently move the account. If an already-proven account exists, accept with a matching authenticated session. New accounts can register through the token-bound flow. Apply rate limits and generic errors. High-volume sending remains controlled by operational approval/quotas, not a mandatory signup verification screen.
+No signup email verification or OTP. Ordinary signup permits immediate wedding creation. However, an account's matching email alone does not establish ownership of a mailbox. Invite acceptance requires possession of the emailed single-use token. For a previously unproven account, the token holder must set fresh credentials through the claim flow (or use mailbox-based password recovery first), revoke old sessions, bump authVersion and record proof before attaching membership. If recovery or secure claiming establishes ownership that conflicts with an existing active membership, place that membership on a workspace access hold as part of the security transition and revoke old sessions. The held membership continues to occupy the active slot. Reject workspace reads, writes, and automatic transfers until the conflict is resolved through an authorized support process. Return generic guidance without revealing the existing wedding. Define and review the support resolution procedure before enabling these flows with memberships. If an already-proven account exists, accept with a matching authenticated session. New accounts can register through the token-bound flow. Apply rate limits and generic errors. High-volume sending remains controlled by operational approval/quotas, not a mandatory signup verification screen.
 
 ## 5. DTO catalog
 
@@ -299,7 +301,9 @@ type ProfilePatch = { name?: string; profileAssetId?: Id | null };
 | PATCH | `/users/me` | U | ProfilePatch | 200 UserDTO |
 | DELETE | `/users/me` | U | `{currentPassword,confirmation:"DELETE_ACCOUNT"}` | 202 AcceptedWork, clear cookies |
 
-Normalize email and enforce unique index. Duplicate signup returns a generic conflict with sign-in/recovery guidance; rate-limit identity probes. Wrong credentials return generic 401. Forgot-password returns identical 202 for known and unknown addresses, with comparable processing behavior; create durable reset email intent only for eligible users. Reset token expiry proposed 15 minutes; consume only on POST, rotate credentials and revoke existing sessions atomically. Change-password requires current password, increments authVersion and requires login again. Email changes deferred. Profile references must point to available USER-owned PROFILE assets. Account deletion checks last Admin invariant, revokes sessions and schedules cleanup; historical wedding contributions are preserved. Do not disclose deletion job internals after access is revoked.
+Normalize email and enforce unique index. Duplicate signup returns a generic conflict with sign-in/recovery guidance; rate-limit identity probes. Wrong credentials return generic 401. Forgot-password returns identical 202 with `{data:{accepted:true}}` for known and unknown addresses, with comparable processing behavior; create durable reset email intent only for eligible users. Reset token expiry proposed 15 minutes; consume only on POST, rotate credentials and revoke existing sessions atomically. Change-password requires current password, increments authVersion and requires login again. Email changes deferred. Profile references must point to available USER-owned PROFILE assets. Account deletion checks last Admin invariant, revokes sessions and schedules cleanup; historical wedding contributions are preserved. Do not disclose deletion job internals after access is revoked.
+
+V1 provides current-session sign-out and credential-change revocation. Per-device session management is outside V1. Individual report endpoints provide approved exports. An aggregate wedding-data archive is outside V1.
 
 ### 6.2 Wedding workspace and settings (M03, M20)
 
@@ -309,7 +313,7 @@ type WeddingInput = {
   weddingDate?: LocalDate; timezone?: string; location?: LocationDTO;
   tradition?: string; description?: string; estimatedGuestCount?: Int;
 };
-type WeddingPatch = Partial<WeddingInput> & {
+type WeddingPatch = NullablePatch<WeddingInput, 'weddingDate'|'location'|'tradition'|'description'|'estimatedGuestCount'> & {
   coverAssetId?: Id|null; coupleAssetId?: Id|null;
 };
 type WeddingSettingsPatch = {
@@ -340,10 +344,10 @@ type UsageDTO = {
 | PATCH | `/weddings/current` | O | WeddingPatch | 200 WeddingDTO |
 | PATCH | `/weddings/current/settings` | O | WeddingSettingsPatch | 200 WeddingDTO |
 | GET | `/weddings/current/usage` | O | — | 200 UsageDTO |
-| POST | `/weddings/current/complete` | O | — | 200 WeddingDTO |
+| POST | `/weddings/current/complete` | A | — | 200 WeddingDTO |
 | DELETE | `/weddings/current` | A | `{currentPassword,confirmation:"DELETE_WEDDING"}` | 202 AcceptedWork |
 
-Create wedding and first Admin membership atomically; active membership unique-index conflicts map to 409. Default timezone Asia/Kolkata; wedding date optional. Changing wedding date does not shift events or published slug. Timezone changes when timed events exist return 409 `TIMEZONE_REVIEW_REQUIRED` in V1; update schedules explicitly before retry. Settings categories are case-normalized and bounded; renaming/removing a custom category does not rewrite existing record labels. Deadline changes and gallery/guest policy changes serialize with wedding accessVersion. Completion is idempotent and retains workspace access; retention configuration is operational, not user-supplied. Deletion first marks lifecycle DELETING, revokes access, queues checkpointed cleanup. No ordinary user-controlled suspension, limits, usage or bulk-email enablement fields.
+Create wedding and first Admin membership atomically; active membership unique-index conflicts map to 409. Default timezone Asia/Kolkata; wedding date optional. Changing wedding date does not shift events or published slug. Timezone changes when timed events exist return 409 `TIMEZONE_REVIEW_REQUIRED` in V1; update schedules explicitly before retry. Settings categories are case-normalized and bounded; renaming/removing a custom category does not rewrite existing record labels. Deadline changes and gallery/guest policy changes serialize with wedding accessVersion. Only an Admin can complete a wedding. Completion is idempotent and retains workspace access; retention configuration is operational, not user-supplied. Deletion first marks lifecycle DELETING, revokes access, queues checkpointed cleanup. No ordinary user-controlled suspension, limits, usage or bulk-email enablement fields.
 
 ### 6.3 Organizers and organizer invitations (M05)
 
@@ -368,7 +372,7 @@ type AcceptOrganizerInput = {token:Token; name?:string; newPassword?:string};
 | POST | `/organizers/invitations/:invitationId/cancel` | A | — | 200 OrganizerInviteDTO |
 | GET | `/public/organizer-invitations/:token` | PUB + token | — | 200 OrganizerInvitePreview |
 | POST | `/organizers/invitations/accept` | PUB + token; matching U when proven | AcceptOrganizerInput | 200 MeDTO + cookies when claim/signup |
-| PATCH | `/organizers/:membershipId` | A | `{role?,relationshipLabel?}` | 200 MembershipDTO |
+| PATCH | `/organizers/:membershipId` | A | `{role?,relationshipLabel?:string|null}` | 200 MembershipDTO |
 | DELETE | `/organizers/:membershipId` | A | — | 204 |
 | POST | `/organizers/leave` | O | `{confirmation:"LEAVE_WEDDING"}` | 204 |
 
@@ -413,7 +417,7 @@ type EventDTO = Revisioned & EventInput & {status:EventStatus;visibility:EventVi
 | GET | `/events` | O | status, visibility, from, to, q, page, limit | 200 OffsetPage<EventDTO> |
 | POST | `/events` | O | EventInput | 201 EventDTO |
 | GET | `/events/:eventId` | O | — | 200 EventDTO |
-| PATCH | `/events/:eventId` | O | Partial<EventInput> + RevisionCheck + optional `confirmGuestImpact` | 200 EventDTO |
+| PATCH | `/events/:eventId` | O | NullablePatch<EventInput, 'description'\|'localStartDate'\|'localEndDate'\|'startsAt'\|'endsAt'\|'location'\|'dressCode'\|'coverAssetId'\|'coordinatorMembershipId'> + RevisionCheck + optional `confirmGuestImpact` | 200 EventDTO |
 | GET | `/events/:eventId/dependencies` | O | — | 200 `{tasks:Int,expenses:Int,vendors:Int,guests:Int,albums:Int,livestreams:Int}` |
 | DELETE | `/events/:eventId` | O | expectedRevision, optional `detach=true` | 204 |
 
@@ -435,12 +439,12 @@ type ChecklistDTO = {key:string;name:string;items:Array<{key:string;title:string
 | GET | `/tasks` | O | status, priority, eventId, assignedMembershipId, mine, overdue, q, page, limit | 200 OffsetPage<TaskDTO> |
 | POST | `/tasks` | O | TaskInput | 201 TaskDTO |
 | GET | `/tasks/:taskId` | O | — | 200 TaskDTO |
-| PATCH | `/tasks/:taskId` | O | Partial<TaskInput> + RevisionCheck | 200 TaskDTO |
+| PATCH | `/tasks/:taskId` | O | NullablePatch<TaskInput, 'description'\|'eventId'\|'assignedMembershipId'\|'dueDate'> + RevisionCheck | 200 TaskDTO |
 | DELETE | `/tasks/:taskId` | O | expectedRevision | 204 |
 | GET | `/checklist-templates` | O | — | 200 ChecklistDTO[] |
-| POST | `/checklist-templates/:templateKey/apply` | O | `{itemKeys:string[],eventId?:Id}` + Idempotency-Key | 200 `{created:TaskDTO[],existingKeys:string[]}` |
+| POST | `/checklist-templates/:templateKey/apply` | O | `{itemKeys:string[],eventId?:Id}` + Idempotency-Key | 200 `{created:TaskDTO[],existing:TaskDTO[]}` |
 
-Default PENDING/MEDIUM, assignedMembershipId optional and active in tenant. Marking COMPLETED sets completedAt; reopening clears it. List order due date ascending (undated last), then id. Board moves use PATCH status, not a new board collection. `mine=true` resolves caller membership and cannot combine contradictory assignee. Template items are code constants and selected explicitly. Repeated application must not generate duplicate tasks: use deterministic per-wedding template-item/event identity and transactional insert/upsert. **Small DDSD refinement proposed:** add `checklistItemKey` and a deterministic `checklistDedupKey` (unique partial index on weddingId + key) to template-created tasks; duplicate item/event is returned as existing, not recreated unless deleted. Idempotency-Key is used for request correlation; dedupe is item-level, not a permanent generic request-response replay store. No extra queue or collection for templates.
+Default PENDING/MEDIUM, assignedMembershipId optional and active in tenant. Marking COMPLETED sets completedAt; reopening clears it. List order due date ascending (undated last), then id. Board moves use PATCH status, not a new board collection. `mine=true` resolves caller membership and cannot combine contradictory assignee. Template items are code constants and selected explicitly. Repeated application must not generate duplicate tasks: use deterministic per-wedding template-item/event identity and transactional insert/upsert. Store the approved `checklistItemKey` and deterministic `checklistDedupKey` on template-created tasks. Return the existing task for the same wedding, template item and event. A deleted task can be created again. Idempotency-Key is used for request correlation; dedupe is item-level, not a permanent generic request-response replay store. No extra queue or collection for templates.
 
 ### 6.7 Expenses (M09)
 
@@ -460,12 +464,12 @@ type ExpenseSummary = {currency:'INR';totalInPaise:Int;
 |---|---|---|---|---|
 | GET | `/expenses` | O | category, eventId, vendorId, from, to, paymentMethod, q, page, limit | 200 OffsetPage<ExpenseDTO> |
 | POST | `/expenses` | O | ExpenseInput | 201 ExpenseDTO |
-| GET | `/expenses/summary` | O | category, eventId, vendorId, from, to | 200 ExpenseSummary |
+| GET | `/expenses/summary` | O | category, eventId, vendorId, from, to, paymentMethod, q | 200 ExpenseSummary |
 | GET | `/expenses/:expenseId` | O | — | 200 ExpenseDTO |
-| PATCH | `/expenses/:expenseId` | O | Partial<ExpenseInput> + RevisionCheck | 200 ExpenseDTO |
+| PATCH | `/expenses/:expenseId` | O | NullablePatch<ExpenseInput, 'eventId'\|'vendorId'\|'paidByMembershipId'\|'paidByLabel'\|'paymentMethod'\|'notes'\|'receiptAssetId'> + RevisionCheck | 200 ExpenseDTO |
 | DELETE | `/expenses/:expenseId` | O | expectedRevision | 204 |
 
-`amountInPaise` positive safe integer; currency implicitly INR. Example ₹12,345.67 = 1234567 paise. `expenseDate` is local date, not an instant. Category must be built-in or custom; historical labels remain usable. Validate receipt purpose/ownership/status. PaidBy may be an organizer reference or label for an external payer. On unlink/delete event/vendor preserve snapshot names and all actual expenditure. Summary uses same filter scope as list (excluding pagination). No budgets, allocations, schedules, payment transactions or vendor agreed-cost inclusion. Sort expenseDate DESC then id DESC.
+`amountInPaise` positive safe integer; currency implicitly INR. Example ₹12,345.67 = 1234567 paise. `expenseDate` is local date, not an instant. Category must be built-in or custom; historical labels remain usable. Validate receipt purpose/ownership/status. PaidBy may be an organizer reference or label for an external payer. On unlink/delete event/vendor preserve snapshot names and all actual expenditure. Summary applies all expense list filters, excluding pagination and sorting. Receipt files initially accept validated JPEG, PNG and WebP images. No budgets, allocations, schedules, payment transactions or vendor agreed-cost inclusion. Sort expenseDate DESC then id DESC.
 
 ### 6.8 Vendors and discovery (M10, M11)
 
@@ -485,7 +489,7 @@ type PlaceResult = {placeId:string;name:string;address?:string;latitude?:number;
 | GET | `/vendors` | O | category, status, eventId, q, page, limit | 200 OffsetPage<VendorDTO> |
 | POST | `/vendors` | O | VendorInput | 201 VendorDTO |
 | GET | `/vendors/:vendorId` | O | — | 200 VendorDTO |
-| PATCH | `/vendors/:vendorId` | O | Partial<VendorInput> + RevisionCheck | 200 VendorDTO |
+| PATCH | `/vendors/:vendorId` | O | NullablePatch<VendorInput, 'contactPerson'\|'phone'\|'email'\|'location'\|'websiteUrl'\|'socialUrl'\|'agreedCostInPaise'\|'notes'> + RevisionCheck | 200 VendorDTO |
 | DELETE | `/vendors/:vendorId` | O | expectedRevision | 204 |
 | POST | `/vendors/discovery/search` | O | PlaceSearchInput | 200 `{results:PlaceResult[],attribution:string,provider:"GOOGLE_PLACES"}` |
 
@@ -512,7 +516,7 @@ type ImportIssue = {rowNumber:Int;field?:string;code:string;message:string};
 | POST | `/guests` | O | GuestInput | 201 GuestDTO |
 | GET | `/guests/stats` | O | — | 200 GuestStats |
 | GET | `/guests/:guestId` | O | — | 200 GuestDTO |
-| PATCH | `/guests/:guestId` | O | Partial<GuestInput> + RevisionCheck + optional `confirmEventChange` | 200 GuestDTO |
+| PATCH | `/guests/:guestId` | O | NullablePatch<GuestInput, 'email'\|'phone'\|'category'\|'notes'\|'invitationMessage'> + RevisionCheck + optional `confirmEventChange` | 200 GuestDTO |
 | DELETE | `/guests/:guestId` | O | expectedRevision | 204 |
 | GET | `/guests/import/template` | O | — | 200 text/csv attachment |
 | POST | `/guests/import/preview` | O | raw UTF-8 text/csv | 200 `{validRows:ImportRow[],errors:ImportIssue[],duplicates:ImportIssue[]}` |
@@ -557,7 +561,7 @@ type OrganizerRSVPInput = Omit<GuestRSVPInput,'status'> & {status:RSVPStatus};
 | PUT | `/public/invitations/:token/rsvp` | I | GuestRSVPInput | 200 GuestRSVPView |
 | POST | `/public/invitations/:token/opt-out-reminders` | I | — | 204 |
 
-Issuance requires at least one eligible scheduled or completed guest-visible event. Do not automatically email when generating a link; use email campaign endpoint (§6.14), including for a single recipient or resend. `POST /invitation` is idempotent for currently issued credentials; a revoked credential is reissued with a fresh token only through an explicit rotate action. An initial token is generated from secure random bytes; share returns a configured `/invite/{token}` URL, which the UI can encode as QR or manually share via WhatsApp. Share is POST to keep sensitive responses out of normal cache/link prefetch. Preview exposes no reusable token and is available before issue. Email content uses wedding title, recipient, eligible event details and optional plain-text invitationMessage (max 2,000 characters). **DDSD refinement:** add optional `invitationMessage` to `guests` to preserve the PRD invitation message requirement. Batch issue validates all requested IDs are tenant-local, then issues eligible draft credentials in bounded transactions; existing issued links are reused, revoked or invalid guests are skipped with safe reasons. No email is sent by issuance; retries do not rotate active links. The UI can issue all selected draft invitations in chunks before creating a campaign. Regeneration and resend preserve existing RSVP; revocation excludes group from current attendance. Expiry does not erase history.
+Issuance requires at least one eligible scheduled or completed guest-visible event in the wedding and in the guest’s assigned event IDs. An `INVITED_GUESTS` event is eligible even when the wedding website has never been published. Do not automatically email when generating a link; use email campaign endpoint (§6.14), including for a single recipient or resend. `POST /invitation` is idempotent for currently issued credentials; a revoked credential is reissued with a fresh token only through an explicit rotate action. An initial token is generated from secure random bytes; share returns a configured `/invite/{token}` URL, which the UI can encode as QR or manually share via WhatsApp. Share is POST to keep sensitive responses out of normal cache/link prefetch. Preview exposes no reusable token and is available before issue. Email content uses wedding title, recipient, eligible event details and optional plain-text invitationMessage (max 2,000 characters). `guests.invitationMessage` is the approved optional persisted message. Batch issue validates all requested IDs are tenant-local, then issues eligible draft credentials in bounded transactions; existing issued links are reused, revoked or invalid guests are skipped with safe reasons. No email is sent by issuance; retries do not rotate active links. The UI can issue all selected draft invitations in chunks before creating a campaign. Regeneration and resend preserve existing RSVP; revocation excludes group from current attendance. Expiry does not erase history.
 
 RSVP PUT replaces the current response; it never increments attendance. `ACCEPTED` permits 0..maxAdditionalGuests. `DECLINED` or organizer `PENDING` requires 0. Guest cannot set PENDING or edit another invite. Organizer can override after deadline; guest cannot. Guest reply checks issued state, credential generation, wedding policy and revision atomically as described in DDSD §8.3. Retry of the identical accepted result after ambiguous network outcome should refetch; if the stored response equals the desired state, treat it as success without another mutation or email. Concurrent different edits return 409. Optional confirmation email is queued once per successful changed RSVP (dedupe on guest/revision); absent email skips it. Reminder opt-out is idempotent and prevents future optional reminder sends. Existing accepted email cannot be recalled. Do not show recipient email, phone, private notes, source actor or other guest records in guest DTOs.
 
@@ -604,6 +608,9 @@ type WebsiteCustomization = {primaryColor?:string;fontKey?:string;heroAssetId?:I
   publicContact?:{name?:string;phone?:string;email?:Email}};
 type WebsiteInput = {slug?:string;theme?:Theme;visibility?:WebsiteVisibility;
   customization?:Partial<WebsiteCustomization>};
+type WebsitePatch = Omit<WebsiteInput, 'customization'> & {
+  customization?: NullablePatch<WebsiteCustomization, 'primaryColor'|'fontKey'|'heroAssetId'|'welcomeMessage'|'coupleIntroduction'|'publicContact'>;
+};
 type WebsiteDTO = Revisioned & {slug:string;theme:Theme;visibility:WebsiteVisibility;
   status:'DRAFT'|'PUBLISHED'|'UNPUBLISHED';customization:WebsiteCustomization;publishedAt?:Instant};
 type ThemeDTO = {key:Theme;name:string;description:string;previewUrl:string;allowedFontKeys:string[]};
@@ -619,14 +626,14 @@ type PublicWebsiteDTO = {slug:string;theme:Theme;weddingTitle:string;couple:{par
 | GET | `/website-themes` | PUB | — | 200 ThemeDTO[] |
 | GET | `/websites/current` | O | — | 200 WebsiteDTO or null |
 | POST | `/websites` | O | WebsiteInput | 201 WebsiteDTO |
-| PATCH | `/websites/current` | O | WebsiteInput + RevisionCheck | 200 WebsiteDTO |
+| PATCH | `/websites/current` | O | WebsitePatch + RevisionCheck | 200 WebsiteDTO |
 | GET | `/websites/current/preview` | O | — | 200 PublicWebsiteDTO preview |
 | POST | `/websites/current/publish` | O | RevisionCheck | 200 WebsiteDTO |
 | POST | `/websites/current/unpublish` | O | RevisionCheck | 200 WebsiteDTO |
 | GET | `/public/websites/:slug` | W (public only on this path) | — | 200 PublicWebsiteDTO |
 | GET | `/public/invitations/:token/website` | I | — | 200 PublicWebsiteDTO |
 
-One website per wedding; default invitation-only and a predefined theme. Slug generated from couple names + date if present, normalized with unique index and bounded collision retries (`-2`, `-3`). Explicit custom slug collision returns 409. Keep slug stable after publication (V1 does not allow editing a previously published slug). Colors limited to valid hex, fonts from allowlist, no arbitrary CSS/HTML/iframe or uploaded templates. Draft preview is organizer-only. Publishing validates configured assets and visibility; explicit save on a published website updates current configuration (no separate revision history). Public response must include only published and guest-eligible data. On public route, `PUBLISHED_WEBSITE` events only; on invitation route, same wedding and invited event IDs plus otherwise public data where appropriate, never organizer-only events. Unpublished/unauthorized website returns 404; public site does not reveal private site existence. Contact details appear only if explicitly entered and section enabled. Gallery and RSVP buttons must not embed shared gallery token or personal invitation in public markup. Guest with separate gallery link navigates via that link; invitation view can show a gallery link only when explicitly enabled for that credential and not in cached content (proposed V1 policy: use separate shared link/QR exclusively). Theme previews are static assets. Public wedding page path is `/w/:slug`; invitation-scoped website view is reachable from invitation UI without requiring a second login.
+One website per wedding; default invitation-only and a predefined theme. Slug generated from couple names + date if present, normalized with unique index and bounded collision retries (`-2`, `-3`). Explicit custom slug collision returns 409. Keep slug stable after publication (V1 does not allow editing a previously published slug). Colors limited to valid hex, fonts from allowlist, no arbitrary CSS/HTML/iframe or uploaded templates. Draft preview is organizer-only. Publishing validates configured assets and visibility; explicit save on a published website updates current configuration (no separate revision history). Public response must include only published and guest-eligible data. On public route, `PUBLISHED_WEBSITE` events only; on invitation route, same wedding and invited event IDs plus otherwise public data where appropriate, never organizer-only events. Unpublished/unauthorized website returns 404; public site does not reveal private site existence. Contact details appear only if explicitly entered and section enabled. Gallery and RSVP buttons must not embed shared gallery token or personal invitation in public markup. Guest gallery access uses the separate shared link or QR. Website and invitation payloads do not carry that credential. Theme previews are static assets. Public wedding page path is `/w/:slug`; invitation-scoped website view is reachable from invitation UI without requiring a second login.
 
 ### 6.12 Albums, gallery credentials and unified media (M16, M20)
 
@@ -660,7 +667,7 @@ type PublicGallery = {weddingTitle:string;couple:{partnerOneName:string;partnerT
 | GET | `/albums` | O | eventId, page, limit | 200 OffsetPage<AlbumDTO> |
 | POST | `/albums` | O | AlbumInput | 201 AlbumDTO |
 | GET | `/albums/:albumId` | O | — | 200 AlbumDTO |
-| PATCH | `/albums/:albumId` | O | Partial<AlbumInput> + `{coverAssetId?:Id|null}` + RevisionCheck | 200 AlbumDTO |
+| PATCH | `/albums/:albumId` | O | NullablePatch<AlbumInput, 'description'\|'eventId'> + `{coverAssetId?:Id|null}` + RevisionCheck | 200 AlbumDTO |
 | DELETE | `/albums/:albumId` | O | expectedRevision | 202 AcceptedWork |
 | GET | `/albums/:albumId/photos` | O | cursor, limit, optional status | 200 CursorPage<MediaDTO> |
 | GET | `/gallery/settings` | O | — | 200 GallerySettings |
@@ -747,7 +754,7 @@ type PublicLivestream = {eventId:Id;title:string;description?:string;mode:'LIVE'
 | GET | `/livestreams` | O | eventId, page, limit | 200 OffsetPage<LivestreamDTO> |
 | POST | `/livestreams` | O | LivestreamInput | 201 LivestreamDTO |
 | GET | `/livestreams/:livestreamId` | O | — | 200 LivestreamDTO |
-| PATCH | `/livestreams/:livestreamId` | O | Partial<Omit<LivestreamInput,'eventId'>> + RevisionCheck | 200 LivestreamDTO |
+| PATCH | `/livestreams/:livestreamId` | O | NullablePatch<Omit<LivestreamInput,'eventId'>, 'description'\|'scheduledAt'> + RevisionCheck | 200 LivestreamDTO |
 | DELETE | `/livestreams/:livestreamId` | O | expectedRevision | 204 |
 
 One livestream per event; duplicate returns 409. Parse supported YouTube URLs into video IDs; reject arbitrary iframe HTML, URL hosts and malformed video IDs. Derive watch/embed links; no backend proxy or downloading YouTube content. Visibility cannot exceed event visibility, disabled by default. Public website projection includes only enabled streams for events visible on that page. Invitation response includes enabled streams for invited events via `GuestInvitationView.livestreams`, including when no website is published. No promise that the underlying YouTube video is private or playable; provide external fallback link. Replacing URL with recording updates same config.
@@ -807,7 +814,7 @@ The BUILDING status can temporarily have fewer materialized delivery rows than e
 | GET | `/reports/guests` | O | same guest filters as list, no pagination | 200 text/csv |
 | GET | `/reports/confirmed-guests` | O | eventId, category, familySide | 200 text/csv |
 | GET | `/reports/rsvp-summary` | O | optional eventId | 200 text/csv |
-| GET | `/reports/expenses` | O | same expense filters as list, no pagination | 200 text/csv |
+| GET | `/reports/expenses` | O | same expense filters as list, no pagination or sorting | 200 text/csv |
 | GET | `/reports/vendors` | O | category, status, eventId | 200 text/csv |
 | GET | `/reports/event-schedule` | O | from, to optional | 200 `{timezone:string,events:EventDTO[]}` |
 
@@ -836,12 +843,12 @@ type AbuseReportDTO = Base & AbuseInput & {weddingId?:Id;assetId?:Id;status:'OPE
 | GET | `/platform/weddings` | P | lifecycle, status, page, limit | 200 OffsetPage<PlatformWedding> |
 | POST | `/platform/weddings/:weddingId/suspend` | P | `{reasonCode:string,currentPassword:string}` | 200 PlatformWedding |
 | POST | `/platform/weddings/:weddingId/restore` | P | `{currentPassword:string}` | 200 PlatformWedding |
-| PATCH | `/platform/weddings/:weddingId/limits` | P | Partial<UsageDTO['limits']> + `{bulkEmailEnabled?,retentionUntil?}` | 200 PlatformWedding |
+| PATCH | `/platform/weddings/:weddingId/limits` | P | Partial<UsageDTO['limits']> + `{bulkEmailEnabled?,retentionUntil?:Instant|null}` | 200 PlatformWedding |
 | GET | `/platform/usage` | P | from,to (bounded date range) | 200 `{mediaBytes:Int,emailAccepted:Int,vendorSearches:Int,jobFailures:Int,asOf:Instant}` |
 | GET | `/platform/abuse-reports` | P | status, category, page, limit | 200 OffsetPage<AbuseReportDTO> |
 | PATCH | `/platform/abuse-reports/:reportId` | P | `{status:"RESOLVED"|"DISMISSED",resolutionCode:string}` | 200 AbuseReportDTO |
 
-Separate operator auth; provisioning out of band, no role-assignment API from public UI. Reauth destructive actions. Suspend account revokes sessions and authVersion; suspend wedding increments accessVersion and stops new guest/organizer access, uploads and sends. Restore does not restore invalidated credentials/sessions automatically. Do not restore DELETING resources. Guard suspension of last active Admin/last operator to avoid lockout (operator support procedure required for urgent abuse). Limit updates cannot reduce quotas below outstanding reserved + stored use without explicit operational resolution; per-wedding limits cannot exceed global policy. Operational usage is not product analytics and may be incomplete outside retention windows; label the period. Vendor search count derived from retained rate counters; for longer history use provider built-in metrics, not a new analytics collection. Platform responses omit private photos/financial records. Reports contain only submitted content and minimum needed identifiers; sanitize rendered text. Persist abuse reports as DDSD defines; action reason and actor logged with basic restricted server logs (no new user-facing activity log). Sensitive reauthentication passwords never logged.
+Separate operator auth; provisioning out of band, no role-assignment API from public UI. Reauth destructive actions. Suspend account revokes sessions and authVersion; suspending a wedding increments `accessVersion` and `credentialVersion` atomically and stops new wedding access, uploads and sends. Organizer invitations, guest invitation tokens and the shared gallery link issued under older credential versions are revoked immediately. Restoration never decrements the version. An Admin explicitly reissues organizer invitations. An authorized organizer explicitly rotates guest and gallery credentials where needed. RSVP history remains intact. Do not restore DELETING resources. Guard suspension of last active Admin/last operator to avoid lockout (operator support procedure required for urgent abuse). Limit updates cannot reduce quotas below outstanding reserved + stored use without explicit operational resolution; per-wedding limits cannot exceed global policy. Operational usage is not product analytics and may be incomplete outside retention windows; label the period. Vendor search count derived from retained rate counters; for longer history use provider built-in metrics, not a new analytics collection. Platform responses omit private photos/financial records. Reports contain only submitted content and minimum needed identifiers; sanitize rendered text. Persist abuse reports as DDSD defines; action reason and actor logged with basic restricted server logs (no new user-facing activity log). Sensitive reauthentication passwords never logged.
 
 ### 6.17 Internal job processing and provider webhooks
 
@@ -1086,15 +1093,15 @@ The approved product and architectural decisions remain unchanged. This API docu
 | REST naming | Current-wedding singleton plus tenant-derived child routes |
 | DTO envelope | `data` plus list `meta`; centralized `error` envelope |
 | Update concurrency | expectedRevision on DDSD revisioned resources; no extra version collection |
-| Checklist dedupe | Proposed two task fields + partial unique index; small DDSD amendment, no new collection |
+| Checklist dedupe | Approved `checklistItemKey` and `checklistDedupKey` with partial unique index |
 | CSV import | Preview + bounded JSON commit, no persistent import sessions |
 | Bulk sending | Bounded batch issuance before campaign creation; send only eligible issued links |
-| Invitation message | Optional plain text on guest record; small DDSD field addition to retain PRD scope |
+| Invitation message | Approved optional plain text on guest record, up to 2,000 characters |
 | Guest media | Shared gallery access, no individual uploader identity; technical validation only |
 | Account security | Mailbox-based claim during invite/recovery, no signup verification gate |
 | Website access | Separate scoped invite website endpoint; stable slug after publishing |
 | Gallery sharing | Separate shared link/QR, no automatic exposure via public website or invitation |
-| Receipt files | Images initially; PDF/HEIC decisions and processing limits to validate |
+| Receipt files | JPEG, PNG and WebP initially. PDF and HEIC are outside the initial allowlist |
 | Defaults | Password length, pagination, batch sizes, token TTL, signed URL TTL proposed/configurable |
 | Operator usage | Bounded operational counters; no historical analytics system |
 | OpenAPI | Full machine-readable contract generated/maintained in implementation; fragment here is illustrative |

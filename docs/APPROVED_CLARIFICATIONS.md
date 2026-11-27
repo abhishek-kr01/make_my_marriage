@@ -19,3 +19,12 @@ See [database design §6.8](DATABASE_DESIGN.md#68-tasks--wedding-tasks) and [API
 Add an optional plain-text `guests.invitationMessage` field, capped at 2,000 characters per the API specification. It belongs to the guest record and may be used for that group's invitations.
 
 See [database design §6.11](DATABASE_DESIGN.md#611-guests--invitation-groups-and-embedded-rsvp) and [API specification §6.10](API_SPECIFICATION.md#610-digital-invitations-and-guest-rsvp-m13-m14).
+
+## Phase 0 decisions approved on 28 November 2026
+
+- Wedding completion is Admin-only and retains workspace access according to the retention policy.
+- Expense summaries apply all expense list filters, excluding pagination and sorting. Receipt uploads initially accept validated JPEG, PNG and WebP images.
+- An ownership recovery or secure claim that conflicts with an existing wedding membership restricts access to that workspace until securely resolved. Keep the active membership slot, revoke prior sessions during the security transition, avoid automatic transfer, and keep private wedding information out of the conflict response. Confirm the support resolution procedure before enabling the affected membership flow.
+- Wedding suspension revokes outstanding organizer invitations, guest invitation credentials, and the shared gallery credential. Restoration preserves revocation. A permitted organizer must explicitly reissue or rotate the relevant credential.
+- Per-device session management and a single aggregate wedding-data archive are outside V1. Individual approved reports and exports remain in scope.
+- Signup and password reset use an 8–128 character password policy and allow spaces. Signup has no mandatory mailbox verification step. Sensitive joining and recovery flows use mailbox proof where required.

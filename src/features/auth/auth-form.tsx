@@ -17,11 +17,15 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
   const isSignup = mode === "signup";
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [networkFailure, setNetworkFailure] = useState(false);
   const [errors, setErrors] = useState({ name: "", email: "", password: "" });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
+    setConflict(false);
+    setNetworkFailure(false);
     const form = event.currentTarget;
     const fields = new FormData(form);
     const email = String(fields.get("email") ?? "").trim();
@@ -65,14 +69,20 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(Object.fromEntries(fields)),
       });
-      if (response.ok) {
+      const body = await response.json();
+      if (response.ok && body.data?.user) {
         clearRefreshAttempt();
         window.location.replace("/welcome");
         return;
       }
-      const body = await response.json();
-      setMessage(body.error?.message ?? "Please try again.");
+      if (isSignup && response.status === 409) {
+        setConflict(true);
+        setMessage(
+          "We couldn’t create an account with these details. Try signing in or recovering your password.",
+        );
+      } else setMessage(body.error?.message ?? "Please try again.");
     } catch {
+      setNetworkFailure(true);
       setMessage("We couldn’t reach the account service. Please try again.");
     }
     setPending(false);
@@ -97,14 +107,26 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
               <circle cx="12" cy="12" r="10" />
               <path d="M12 7v6m0 4h.01" strokeLinecap="round" />
             </svg>
-            <p>{message}</p>
+            <div className="space-y-2">
+              <p>{message}</p>
+              {conflict && (
+                <div className="flex flex-wrap gap-x-4">
+                  <Link href="/login" className={recoveryLinkClass}>
+                    Log in
+                  </Link>
+                  <Link href="/forgot-password" className={recoveryLinkClass}>
+                    Forgot password?
+                  </Link>
+                </div>
+              )}
+            </div>
           </div>
         )}
         <fieldset disabled={pending} className="grid min-w-0 gap-4">
           {isSignup && (
             <div>
               <label htmlFor="name" className="text-sm font-medium">
-                Name
+                Full name
               </label>
               <input
                 id="name"
@@ -204,28 +226,34 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
               ? isSignup
                 ? "Creating account…"
                 : "Signing in…"
-              : isSignup
-                ? "Create account"
-                : "Log in"}
+              : networkFailure
+                ? "Try again"
+                : isSignup
+                  ? "Create account"
+                  : "Log in"}
           </button>
         </fieldset>
       </form>
-      <div className="space-y-2 text-center text-sm text-muted-foreground">
-        <p>
-          {isSignup ? "Already have an account? " : "New to Make My Marriage? "}
-          <Link
-            href={isSignup ? "/login" : "/signup"}
-            className="rounded font-semibold text-primary underline"
-          >
-            {isSignup ? "Sign in" : "Create an account"}
-          </Link>
-        </p>
-        {isSignup && (
-          <Link href="/forgot-password" className={recoveryLinkClass}>
-            Forgot password?
-          </Link>
-        )}
-      </div>
+      {(!isSignup || !conflict) && (
+        <div className="space-y-2 text-center text-sm text-muted-foreground">
+          <p>
+            {isSignup
+              ? "Already have an account? "
+              : "New to Make My Marriage? "}
+            <Link
+              href={isSignup ? "/login" : "/signup"}
+              className="rounded font-semibold text-primary underline"
+            >
+              {isSignup ? "Sign in" : "Create an account"}
+            </Link>
+          </p>
+          {isSignup && (
+            <Link href="/forgot-password" className={recoveryLinkClass}>
+              Forgot password?
+            </Link>
+          )}
+        </div>
+      )}
     </>
   );
 }

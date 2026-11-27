@@ -182,12 +182,15 @@ function endpoint(
 
 export const signup = endpoint(async (request) => {
   const { me, tokens } = await signUp(await parseInput(request, signupInput));
-  return setSessionCookies(NextResponse.json(me, { status: 201 }), tokens);
+  return setSessionCookies(
+    NextResponse.json({ data: me }, { status: 201 }),
+    tokens,
+  );
 });
 
 export const login = endpoint(async (request) => {
   const { me, tokens } = await logIn(await parseInput(request, loginInput));
-  return setSessionCookies(NextResponse.json(me), tokens);
+  return setSessionCookies(NextResponse.json({ data: me }), tokens);
 });
 
 export const refresh = endpoint(
@@ -195,7 +198,7 @@ export const refresh = endpoint(
     const { me, tokens } = await refreshSession(
       request.cookies.get(refreshCookie)?.value,
     );
-    return setSessionCookies(NextResponse.json(me), tokens);
+    return setSessionCookies(NextResponse.json({ data: me }), tokens);
   },
   { clearUnauthorized: true },
 );
@@ -221,7 +224,7 @@ export const me = endpoint(
       }
       throw error;
     });
-    return NextResponse.json(account);
+    return NextResponse.json({ data: account });
   },
   { mutation: false },
 );
@@ -239,7 +242,7 @@ export const forgotPassword = endpoint(async (request) => {
         });
       }
     });
-  return NextResponse.json({ accepted: true }, { status: 202 });
+  return NextResponse.json({ data: { accepted: true } }, { status: 202 });
 });
 
 export const verifyResetLink = endpoint(async (request) => {
@@ -279,7 +282,7 @@ export const processJobs = endpoint(
       else if (state === "PENDING") counts.deferred++;
       else counts.failed++;
     }
-    return NextResponse.json(counts);
+    return NextResponse.json({ data: counts });
   },
   { mutation: false },
 );

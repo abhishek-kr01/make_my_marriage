@@ -20,11 +20,11 @@ test("registers from the homepage, restores a session, and signs out", async ({
     .getByRole("link", { name: "Start Planning for Free" })
     .click();
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByLabel("Name", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("Full name", { exact: true })).toBeFocused();
   await expect(
     page.getByText("Enter your name.", { exact: true }),
   ).toBeVisible();
-  await page.getByLabel("Name", { exact: true }).fill("Test Organizer");
+  await page.getByLabel("Full name", { exact: true }).fill("Test Organizer");
   await page.getByLabel("Email").fill(email.toUpperCase());
   await page.getByLabel("Password", { exact: true }).fill("short77");
   await page.getByRole("button", { name: "Create account" }).click();
@@ -136,6 +136,9 @@ test("registers from the homepage, restores a session, and signs out", async ({
     name: "Sample wedding invitation",
   });
   await expect(invitation).toBeVisible();
+  const previewBox = await invitation.boundingBox();
+  const formBox = await page.getByRole("main").boundingBox();
+  expect(formBox!.x + formBox!.width).toBeLessThanOrEqual(previewBox!.x);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(invitation).toBeHidden();
 
@@ -314,7 +317,7 @@ test("validates auth boundaries and revokes reused refresh sessions", async ({
   const registration = await request.post(`${api}/signup`, { headers, data });
   expect(registration.status()).toBe(201);
   expect(registration.headers()["cache-control"]).toBe("private, no-store");
-  const account = await registration.json();
+  const { data: account } = await registration.json();
   expect(account).toMatchObject({
     user: { name: data.name, email },
     membership: null,
@@ -343,10 +346,26 @@ test("validates auth boundaries and revokes reused refresh sessions", async ({
     error: { code: "INVALID_CREDENTIALS" },
   });
 
-  expect((await request.post(`${api}/refresh`, { headers })).status()).toBe(
-    200,
-  );
-  expect((await request.get(`${api}/me`)).status()).toBe(200);
+  const login = await request.post(`${api}/login`, {
+    headers,
+    data: { email, password },
+  });
+  expect(login.status()).toBe(200);
+  await expect(login.json()).resolves.toMatchObject({
+    data: { user: { email } },
+  });
+
+  // Rotate the original registration session so the replay below addresses that session.
+  const refresh = await request.post(`${api}/refresh`, {
+    headers: { ...headers, Cookie: oldCookie },
+  });
+  expect(refresh.status()).toBe(200);
+  await expect(refresh.json()).resolves.toMatchObject({
+    data: { user: { email } },
+  });
+  const me = await request.get(`${api}/me`);
+  expect(me.status()).toBe(200);
+  await expect(me.json()).resolves.toMatchObject({ data: { user: { email } } });
   const currentAccess = (await request.storageState()).cookies.find(
     ({ name }) => name === "mmm_access",
   );

@@ -81,10 +81,11 @@ export async function processRecoveryDelivery(id?: Types.ObjectId) {
   }
 
   try {
-    await reserveRecoverySend(config.dailyLimit);
+    if (!(await reserveRecoverySend(job._id, leaseId, config.dailyLimit)))
+      return null;
   } catch (error) {
     if (error instanceof AuthError && error.status === 429)
-      return finish("SKIPPED");
+      return finish(job.attempts > 1 ? "NEEDS_REVIEW" : "SKIPPED");
     throw error;
   }
   if (job.expiresAt <= new Date()) return finish("SKIPPED");

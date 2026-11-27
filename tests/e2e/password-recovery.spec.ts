@@ -1,5 +1,6 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { mongo } from "mongoose";
 
 test.skip(
   process.env.AUTH_RECOVERY_E2E !== "1",
@@ -45,7 +46,7 @@ test("recovers an organizer account using the emailed link once", async ({
   ).toBeVisible();
   await expect(
     page.getByText(
-      "If an account exists for that email address, you’ll receive a password reset link shortly.",
+      "If an account is eligible, we’ll send a password reset link.",
     ),
   ).toBeVisible();
 
@@ -66,7 +67,7 @@ test("recovers an organizer account using the emailed link once", async ({
     data: { email: unknownEmail },
   });
   expect(unknown.status()).toBe(202);
-  await expect(unknown.json()).resolves.toEqual({ accepted: true });
+  await expect(unknown.json()).resolves.toEqual({ data: { accepted: true } });
   const unknownInbox = await request.get(
     `${stubOrigin}/inbox?recipient=${encodeURIComponent(unknownEmail)}`,
   );
@@ -88,8 +89,11 @@ test("recovers an organizer account using the emailed link once", async ({
   await password.fill(newPassword);
   await page.getByRole("button", { name: "Reset password" }).click();
   await expect(
-    page.getByText("Password updated. Sign in with your new password."),
+    page.getByRole("heading", { name: "Password updated" }),
   ).toBeVisible();
+  await expect(page).toHaveURL(/\/reset-password$/);
+  await page.getByRole("link", { name: "Log in", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
   const oldSession = await request.get(`${api}/me`, {
     headers: { Cookie: `mmm_access=${oldAccess?.value}` },
   });
@@ -147,4 +151,69 @@ test("recovers an organizer account using the emailed link once", async ({
     expect(signed.status()).toBe(204);
   }
   expect((await request.get("/api/internal/jobs/process")).status()).toBe(401);
+});
+
+test("reuses a recovery delivery quota reservation across retries", async ({
+  baseURL,
+  request,
+}) => {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) throw new Error("Set MONGODB_URI to the isolated test database");
+  const client = new mongo.MongoClient(uri);
+  try {
+    const email = `recovery-retry-${randomUUID()}@example.com`;
+    const headers = { Origin: baseURL ?? "" };
+    const registration = await request.post(`${api}/signup`, {
+      headers,
+      data: { name: "Retry Organizer", email, password: oldPassword },
+    });
+    expect(registration.status()).toBe(201);
+
+    const db = client.db();
+    const deliveries = db.collection("password_reset_deliveries");
+    const quotas = db.collection<{ _id: string; count: number }>("rate_limits");
+    const requested = await request.post(`${api}/forgot-password`, {
+      headers,
+      data: { email },
+    });
+    expect(requested.status()).toBe(202);
+    const firstAttempt = { recipient: email, state: "PENDING", attempts: 1 };
+    await expect.poll(() => deliveries.findOne(firstAttempt)).not.toBeNull();
+    const pending = await deliveries.findOne(firstAttempt);
+    expect(pending?.quotaWindowStart).toBeInstanceOf(Date);
+    const key = createHmac("sha256", process.env.AUTH_ACCESS_SECRET ?? "")
+      .update(
+        JSON.stringify([
+          "recovery-email",
+          "global",
+          pending?.quotaWindowStart.getTime(),
+        ]),
+      )
+      .digest("hex");
+    const quota = await quotas.findOne({ _id: key });
+    expect(quota?.count).toBeGreaterThan(0);
+
+    await deliveries.updateOne(firstAttempt, {
+      $set: { nextAttemptAt: new Date() },
+    });
+    const processed = await request.get("/api/internal/jobs/process", {
+      headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` },
+    });
+    expect(processed.status()).toBe(200);
+    await expect(processed.json()).resolves.toMatchObject({
+      data: { completed: 1 },
+    });
+    await expect(
+      deliveries.findOne({ recipient: email }),
+    ).resolves.toMatchObject({
+      state: "ACCEPTED",
+      attempts: 2,
+      quotaWindowStart: pending?.quotaWindowStart,
+    });
+    await expect(quotas.findOne({ _id: key })).resolves.toMatchObject({
+      count: quota?.count,
+    });
+  } finally {
+    await client.close();
+  }
 });

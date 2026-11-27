@@ -28,6 +28,15 @@ test("recovers an organizer account using the emailed link once", async ({
     ({ name }) => name === "mmm_access",
   );
   expect(oldAccess).toBeDefined();
+  const privateTitle = "Private wedding before recovery";
+  const workspace = await request.post("/api/v1/weddings", {
+    headers: { Origin: origin },
+    data: {
+      title: privateTitle,
+      couple: { partnerOneName: "Aarav", partnerTwoName: "Meera" },
+    },
+  });
+  expect(workspace.status()).toBe(201);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/login");
@@ -107,8 +116,21 @@ test("recovers an organizer account using the emailed link once", async ({
   await page.getByLabel("Password", { exact: true }).fill(newPassword);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(
-    page.getByRole("heading", { name: "Welcome, Recovery Organizer" }),
+    page.getByRole("heading", { name: "Workspace access unavailable" }),
   ).toBeVisible();
+  await expect(page.getByText(privateTitle)).toHaveCount(0);
+  expect((await page.request.get("/api/v1/dashboard")).status()).toBe(403);
+  expect(
+    (
+      await page.request.post("/api/v1/weddings", {
+        headers: { Origin: origin },
+        data: {
+          title: "Replacement",
+          couple: { partnerOneName: "A", partnerTwoName: "M" },
+        },
+      })
+    ).status(),
+  ).toBe(409);
 
   await page.goto(message.link);
   await expect(

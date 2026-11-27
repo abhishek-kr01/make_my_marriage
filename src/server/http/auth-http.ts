@@ -87,7 +87,7 @@ async function readBody(request: NextRequest, limit: number) {
   }
 }
 
-async function parseInput<T>(request: NextRequest, schema: ZodType<T>) {
+export async function parseInput<T>(request: NextRequest, schema: ZodType<T>) {
   if (
     request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
     "application/json"
@@ -136,7 +136,7 @@ function setSessionCookies(response: NextResponse, tokens?: SessionTokens) {
   return response;
 }
 
-function endpoint(
+export function endpoint(
   handler: (request: NextRequest) => Promise<NextResponse>,
   { mutation = true, clearUnauthorized = false } = {},
 ) {

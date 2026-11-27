@@ -17,7 +17,7 @@ Open [localhost:3000](http://localhost:3000). `.env.example` documents environme
 
 For signup and sign-in, configure `MONGODB_URI` with a local MongoDB replica set or a separate Atlas development database. A replica set is required because signup creates the account and its initial session in one transaction. Set `APP_ORIGIN` to the exact origin you open in the browser, with no trailing slash. Generate separate random values for the two auth secrets using the command in `.env.example`.
 
-Before enabling account access in a deployment, set `MONGODB_URI` in the migration command’s environment to target that deployment’s database, then run `npm run db:migrate`. The command applies unapplied entries from the ordered migration registry and records each successful migration in `schema_migrations`. Production startup leaves collection and index creation to this command. Development still initializes its indexes automatically. Use a migration credential with index-creation permissions if the runtime account has narrower access.
+Before enabling account or wedding access in a deployment, set `MONGODB_URI` in the migration command’s environment to target that deployment’s database, then run `npm run db:migrate`. The command applies unapplied entries from the ordered migration registry and records each successful migration in `schema_migrations`. Production startup requires the account and wedding migrations. Development initializes its indexes automatically. Use a migration credential with index-creation permissions if the runtime account has narrower access.
 
 Configure the recovery values in `.env.example` to enable password reset email. Use a verified Resend sender with click tracking disabled, a separate encryption key for queued reset links, and a daily sending limit within the domain’s provider allowance. The app reserves quota per delivery per UTC day and reuses that reservation for retries in the same window. Subscribe `/api/v1/webhooks/resend` to delivered, bounced, complained, failed, and suppressed email events. Schedule a recurring GET to `/api/internal/jobs/process` with `Authorization: Bearer <CRON_SECRET>` at an interval short enough to retry within the 15-minute link lifetime. The app also attempts the first delivery after returning the confirmation response.
 
@@ -37,7 +37,7 @@ Playwright serves the production build on port 3100. Run `npm run format` to app
 
 If the default build fails on Windows because Turbopack cannot create an external-package junction, run `npm run build -- --webpack` and then run Playwright against that build. CI continues to check the default build on Linux.
 
-To include the organizer account browser tests, run the suite with `AUTH_E2E=1`, `APP_ORIGIN=http://127.0.0.1:3100`, and `MONGODB_URI` pointing at a disposable test database on a replica set. The tests create accounts and session records.
+To include the organizer account and wedding browser tests, run the suite with `AUTH_E2E=1`, `APP_ORIGIN=http://127.0.0.1:3100`, and `MONGODB_URI` pointing at a disposable test database on a replica set. The tests create accounts, sessions, weddings, and scoped dashboard fixture rows.
 
 Set `AUTH_RECOVERY_E2E=1` to include password recovery. Use the same isolated MongoDB setup and supply test values for `RECOVERY_EMAIL_FROM`, `RECOVERY_EMAIL_KEY`, `RECOVERY_EMAIL_DAILY_LIMIT`, `CRON_SECRET`, and `RESEND_WEBHOOK_SECRET` in the test process. The webhook secret must use the `whsec_` prefix followed by a base64 test key. Playwright uses a local email server and a test API key.
 

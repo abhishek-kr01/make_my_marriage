@@ -1,6 +1,6 @@
 import "server-only";
 import { hash, verify } from "@node-rs/argon2";
-import { Types } from "mongoose";
+import { Types, type ClientSession } from "mongoose";
 import { sessionLifetime } from "@/config/auth-config";
 import {
   AuthError,
@@ -10,6 +10,7 @@ import {
 import { isDuplicateKey } from "@/server/database/connection";
 import type { LoginInput, SignupInput } from "@/shared/contracts/auth-input";
 import type { MeDTO } from "@/shared/contracts/account-dto";
+import { weddingAccess } from "@/server/modules/weddings/wedding-access";
 import { limitCredentials, limitRefresh } from "./auth-rate-limit";
 import { authStore, type AuthUser } from "./auth-store";
 import {
@@ -33,7 +34,7 @@ export function hashPassword(password: string) {
 const dummyHash =
   "$argon2id$v=19$m=19456,t=2,p=1$e5WWUBQqvGsnTimfdlmWJw$MZLieKORr1dFKc25zdvkuNr0GSyHtnz0/XPUniWLYlY";
 
-function meDto(user: AuthUser): MeDTO {
+function meDto(user: AuthUser, membership: MeDTO["membership"] = null): MeDTO {
   return {
     user: {
       id: user._id.toString(),
@@ -42,9 +43,14 @@ function meDto(user: AuthUser): MeDTO {
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
     },
-    membership: null,
+    membership,
     platformOperator: user.platformRole === "OPERATOR",
   };
+}
+
+async function accountWithMembership(user: AuthUser) {
+  const workspace = await weddingAccess(user._id);
+  return meDto(user, workspace.kind === "ready" ? workspace.membership : null);
 }
 
 async function prepareSession(user: AuthUser) {
@@ -134,9 +140,10 @@ export async function logIn(input: LoginInput) {
   );
   if (!user) throw invalidCredentials;
 
+  const me = await accountWithMembership(user);
   const { tokens, session } = await prepareSession(user);
   await sessions.create(session);
-  return { me: meDto(user), tokens };
+  return { me, tokens };
 }
 
 function activeSessionFilter(identity: SessionIdentity) {
@@ -163,10 +170,38 @@ async function requireActiveSession(identity: SessionIdentity) {
   return { user, session };
 }
 
-export async function currentAccount(token: string | undefined) {
+export async function authenticatedAccount(token: string | undefined) {
   const identity = await readToken(token, "access");
   const { user } = await requireActiveSession(identity);
-  return meDto(user);
+  return { identity, user };
+}
+
+export async function currentAccount(token: string | undefined) {
+  const { user } = await authenticatedAccount(token);
+  return accountWithMembership(user);
+}
+
+export async function guardAccountMutation(
+  identity: SessionIdentity,
+  transaction: ClientSession,
+) {
+  const { users, sessions } = await authStore();
+  // Writes serialize this mutation with account recovery and session revocation.
+  const user = await users.updateOne(
+    {
+      _id: identity.userId,
+      status: "ACTIVE",
+      authVersion: identity.authVersion,
+    },
+    { $currentDate: { updatedAt: true } },
+    { session: transaction, timestamps: false },
+  );
+  const session = await sessions.updateOne(
+    activeSessionFilter(identity),
+    { $currentDate: { lastUsedAt: true } },
+    { session: transaction },
+  );
+  if (!user.matchedCount || !session.matchedCount) throw sessionRevoked();
 }
 
 export async function refreshSession(token: string | undefined) {
@@ -176,6 +211,7 @@ export async function refreshSession(token: string | undefined) {
   if (typeof generation !== "number") throw sessionRevoked();
   await limitRefresh(identity.sessionId);
   const { user, session } = await requireActiveSession(identity);
+  const me = await accountWithMembership(user);
   const { sessions } = await authStore();
   const tokens = await signSession(identity, generation + 1, session.expiresAt);
   const rotated = await sessions.updateOne(
@@ -199,7 +235,7 @@ export async function refreshSession(token: string | undefined) {
     );
     throw sessionRevoked();
   }
-  return { me: meDto(user), tokens };
+  return { me, tokens };
 }
 
 export async function logOut(

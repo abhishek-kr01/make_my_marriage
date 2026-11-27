@@ -37,11 +37,11 @@ test("registers from the homepage, restores a session, and signs out", async ({
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
   const welcome = page.getByRole("heading", {
-    name: "Welcome, Test Organizer",
+    name: "Something beautiful is about to begin.",
   });
   await expect(welcome).toBeVisible();
   await expect(
-    page.getByText(`Signed in as ${email}.`, { exact: false }),
+    page.getByRole("link", { name: "Create a wedding" }),
   ).toBeVisible();
   await page.reload();
   await expect(welcome).toBeVisible();
@@ -109,7 +109,9 @@ test("registers from the homepage, restores a session, and signs out", async ({
     await Promise.all([page.goto("/welcome"), otherTab.goto("/welcome")]);
     await expect(welcome).toBeVisible();
     await expect(
-      otherTab.getByRole("heading", { name: "Welcome, Test Organizer" }),
+      otherTab.getByRole("heading", {
+        name: "Something beautiful is about to begin.",
+      }),
     ).toBeVisible();
     expect(expiredChecks).toBe(2);
     expect(refreshRequests).toBe(1);
@@ -117,7 +119,9 @@ test("registers from the homepage, restores a session, and signs out", async ({
     await expect(page).toHaveURL(/\/login$/);
     await expect(otherTab).toHaveURL(/\/login$/);
     await expect(
-      otherTab.getByRole("heading", { name: "Welcome, Test Organizer" }),
+      otherTab.getByRole("heading", {
+        name: "Something beautiful is about to begin.",
+      }),
     ).toHaveCount(0);
   } finally {
     await otherTab.close();
@@ -235,7 +239,9 @@ test("bounds a stalled refresh without replaying the cookie", async ({
   await context.clearCookies({ name: "mmm_access" });
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Welcome, Refresh Organizer" }),
+    page.getByRole("heading", {
+      name: "Something beautiful is about to begin.",
+    }),
   ).toBeVisible();
   expect(refreshRequests).toBe(2);
 });
@@ -296,7 +302,9 @@ test("honors the refresh rate limit without requiring sign-in", async ({
   await page.clock.fastForward(30_000);
   await retry.click();
   await expect(
-    page.getByRole("heading", { name: "Welcome, Rate Limit Organizer" }),
+    page.getByRole("heading", {
+      name: "Something beautiful is about to begin.",
+    }),
   ).toBeVisible();
   expect(refreshRequests).toBe(2);
 });

@@ -349,6 +349,8 @@ type UsageDTO = {
 
 Create wedding and first Admin membership atomically; active membership unique-index conflicts map to 409. Default timezone Asia/Kolkata; wedding date optional. Changing wedding date does not shift events or published slug. Timezone changes when timed events exist return 409 `TIMEZONE_REVIEW_REQUIRED` in V1; update schedules explicitly before retry. Settings categories are case-normalized and bounded; renaming/removing a custom category does not rewrite existing record labels. Deadline changes and gallery/guest policy changes serialize with wedding accessVersion. Only an Admin can complete a wedding. Completion is idempotent and retains workspace access; retention configuration is operational, not user-supplied. Deletion first marks lifecycle DELETING, revokes access, queues checkpointed cleanup. No ordinary user-controlled suspension, limits, usage or bulk-email enablement fields.
 
+Milestone 1A implements creation, current-workspace reads, and the date field of `PATCH /weddings/current` for the first-visit overview. Pass `{weddingDate: null}` to clear it. The remaining metadata, settings, usage, completion, and deletion actions follow their feature slices. An organizer without a membership receives 404 for a current-workspace read. A held membership or inaccessible wedding receives a generic 403 without workspace details.
+
 ### 6.3 Organizers and organizer invitations (M05)
 
 ```ts
@@ -386,8 +388,11 @@ type DashboardDTO = {
   events:{total:Int;upcoming:Int}; tasks:{total:Int;completed:Int;pending:Int;inProgress:Int;overdue:Int;completionPercent:number|null};
   expenses:{totalInPaise:Int;currency:'INR'};
   guests:{totalRecords:Int;issued:Int;accepted:Int;declined:Int;pending:Int;confirmedAttendees:Int;responseRate:number|null};
-  vendors:{total:Int;confirmed:Int}; upcomingEvents:EventDTO[]; overdueTasks:TaskDTO[];
-  recentExpenses:ExpenseDTO[]; asOf:Instant;
+  vendors:{total:Int;confirmed:Int};
+  upcomingEvents:Array<{id:Id;name:string;localStartDate:LocalDate;startsAt?:Instant}>;
+  overdueTasks:Array<{id:Id;name:string;dueDate:LocalDate}>;
+  recentExpenses:Array<{id:Id;name:string;amountInPaise:Int;expenseDate:LocalDate}>;
+  asOf:Instant;
 };
 type CalendarItem = {kind:'EVENT'|'TASK';id:Id;title:string;localStartDate:LocalDate;
   localEndDate?:LocalDate;startsAt?:Instant;endsAt?:Instant;status:string};

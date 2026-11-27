@@ -1,6 +1,6 @@
 # Project status
 
-Phase 0 is complete and approved. The scaffold, public homepage, and core organizer account flows are implemented. Milestone 1A is the current implementation slice.
+Phase 0 and Milestone 1A are complete and approved. Milestone 1B is the current implementation slice.
 
 ## Delivered
 
@@ -51,8 +51,17 @@ Phase 0 is complete and approved. The scaffold, public homepage, and core organi
 - Lint, formatting, types, the health unit test, and all 24 Playwright tests passed. The latest account UI passed against a Webpack production build using an isolated MongoDB replica set, installed Chrome, and a local email fixture. The 22-case foundation suite also passed against the pinned default production build before the final Stitch UI update. CI now configures the full suite for `dev`, `main`, and pull requests. GitHub execution remains to be verified after review.
 - A clean strict-peer install under Node 24.22.3 and npm 11.18.0 passed, and the production dependency audit reported zero vulnerabilities. Revalidated the default Turbopack production build after the final Stitch UI update using those pinned versions in an isolated Windows copy without app credentials. Within the sandbox, its junction creation failed and the Webpack production build passed. Live Resend delivery, the hosted job schedule, and production rollout remain pending.
 
+### 28 November 2026 — Milestone 1A wedding creation and first-visit overview
+
+- Added persisted wedding and organizer membership schemas and migration `002-wedding-workspaces`. Creating a wedding and its first Admin membership is atomic. The unique partial membership index preserves one active wedding per account.
+- Added Create or Join onboarding, conflict and confirmation states, a protected desktop and mobile workspace shell, and a dashboard backed by scoped MongoDB reads. An organizer can save or clear the optional wedding date from the overview. Organizer invitations and the rest of wedding settings remain future work.
+- Sign-in, refresh, and current-account responses resolve actual membership. Dashboard access checks current session, membership, and wedding lifecycle. Recovery that first establishes mailbox ownership for an account with an active membership holds workspace access and revokes old sessions while preserving the membership. The support resolution procedure remains pending before public rollout.
+- Verified the default Turbopack production build with Node 24.22.3 and npm 11.18.0 outside the Windows junction restriction. Lint, formatting, types, and the health unit test passed. The production dependency audit reported zero vulnerabilities.
+- Verified fresh and repeated migrations with 17 secondary indexes across eight collections. An upgrade rehearsal from migration `001` preserved an existing account. All 26 browser tests passed on the pinned production build with isolated MongoDB and local email. Coverage includes concurrent creation, cross-wedding isolation, lifecycle restrictions, recovery holds, session restoration and responsive navigation. Additional checks verified date clearing and recovery from a dashboard load failure.
+- Reviewed the latest available Stitch HTML and verified 36 onboarding and dashboard route and viewport combinations. Desktop and mobile application previews are kept in the local design directory. Hosted CI and live Resend delivery remain unverified.
+
 ## Next milestone
 
 The [Milestone 1](SYSTEM_DESIGN.md#16-implementation-sequence) exit criterion is that two authenticated organizers can securely share one wedding workspace.
 
-Implement wedding creation, onboarding, and the protected first-visit dashboard in Milestone 1A. Review ownership-conflict support procedures before enabling public workspace access or organizer invitation acceptance.
+Milestone 1B adds secure organizer invitations and membership administration. Review ownership-conflict support procedures before enabling affected flows publicly.

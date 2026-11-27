@@ -9,6 +9,7 @@ import { authStore } from "./auth-store";
 import { tokenDigest } from "@/server/auth/auth-tokens";
 import { recoveryConfig } from "@/config/recovery-config";
 import { encryptRecoveryToken } from "@/server/auth/recovery-secret";
+import { weddingStore } from "@/server/modules/weddings/wedding-store";
 
 const minute = 60_000;
 const tokenLifetime = 15 * minute;
@@ -130,6 +131,7 @@ export async function resetPassword(value: string, password: string) {
   await findValidToken(digest);
   const passwordHash = await hashPassword(password);
   const { connection, resetTokens, users, sessions } = await authStore();
+  const { memberships, weddings } = await weddingStore();
   await connection.transaction(async (session) => {
     const now = new Date();
     const token = await resetTokens.findOneAndUpdate(
@@ -139,7 +141,7 @@ export async function resetPassword(value: string, password: string) {
     );
     if (!token) throw invalidLink();
 
-    const updated = await users.updateOne(
+    const previous = await users.findOneAndUpdate(
       { _id: token.userId, status: "ACTIVE", authVersion: token.authVersion },
       {
         $set: {
@@ -149,9 +151,28 @@ export async function resetPassword(value: string, password: string) {
         },
         $inc: { authVersion: 1 },
       },
-      { session },
+      { session, returnDocument: "before" },
     );
-    if (!updated.matchedCount) throw invalidLink();
+    if (!previous) throw invalidLink();
+
+    if (!previous.emailOwnershipProvenAt) {
+      const held = await memberships.findOneAndUpdate(
+        {
+          userId: token.userId,
+          status: "ACTIVE",
+          accessHeldAt: { $exists: false },
+        },
+        { $set: { accessHeldAt: now } },
+        { session },
+      );
+      if (held) {
+        await weddings.updateOne(
+          { _id: held.weddingId },
+          { $inc: { membershipVersion: 1 } },
+          { session },
+        );
+      }
+    }
 
     await sessions.updateMany(
       { userId: token.userId, revokedAt: { $exists: false } },

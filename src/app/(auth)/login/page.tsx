@@ -11,7 +11,8 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ reset?: string | string[] }>;
 }) {
-  if (await pageAccount()) redirect("/welcome");
+  const account = await pageAccount();
+  if (account) redirect(account.membership ? "/dashboard" : "/welcome");
   const { reset } = await searchParams;
   return (
     <AuthEntry>

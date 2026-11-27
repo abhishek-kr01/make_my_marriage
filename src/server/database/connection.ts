@@ -42,7 +42,9 @@ export async function discardMongoConnection(connection: Connection) {
   await connection.destroy();
 }
 
-export function isDuplicateKey(error: unknown) {
+export function isDuplicateKey(
+  error: unknown,
+): error is InstanceType<typeof mongoose.mongo.MongoServerError> {
   return (
     error instanceof mongoose.mongo.MongoServerError && error.code === 11000
   );

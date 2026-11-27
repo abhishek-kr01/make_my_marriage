@@ -72,7 +72,9 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
       const body = await response.json();
       if (response.ok && body.data?.user) {
         clearRefreshAttempt();
-        window.location.replace("/welcome");
+        window.location.replace(
+          body.data.membership ? "/dashboard" : "/welcome",
+        );
         return;
       }
       if (isSignup && response.status === 409) {

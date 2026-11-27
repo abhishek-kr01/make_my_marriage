@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import type { MeDTO } from "@/shared/contracts/account-dto";
 import {
   clearRefreshAttempt,
   deferRefreshAttempt,
@@ -8,7 +9,7 @@ import {
   withSessionRefreshLock,
 } from "./session-lock";
 
-let restoring: Promise<boolean> | undefined;
+let restoring: Promise<MeDTO | null> | undefined;
 const signOutEventKey = "mmm-sign-out";
 
 class RefreshRateLimited extends Error {
@@ -17,30 +18,30 @@ class RefreshRateLimited extends Error {
   }
 }
 
-async function readSession() {
+async function readSession(): Promise<MeDTO | "expired" | null> {
   const me = await fetch("/api/v1/auth/me", {
     cache: "no-store",
     signal: AbortSignal.timeout(15_000),
   });
   if (me.ok) {
-    const { data } = await me.json();
-    if (data?.user) return "signed-in";
+    const { data }: { data?: MeDTO } = await me.json();
+    if (data?.user) return data;
   }
   if (me.status !== 401) throw new Error("Account access is unavailable.");
   const { error } = await me.json();
-  return error?.code === "ACCESS_EXPIRED" ? "expired" : "signed-out";
+  return error?.code === "ACCESS_EXPIRED" ? "expired" : null;
 }
 
 async function refreshIfNeeded() {
   const status = await readSession();
-  if (status !== "expired") return status === "signed-in";
+  if (status !== "expired") return status;
 
   return withSessionRefreshLock(async () => {
     const current = await readSession();
-    if (current !== "expired") return current === "signed-in";
+    if (current !== "expired") return current;
     const attempt = rememberRefreshAttempt();
     if (attempt === "deferred") throw new RefreshRateLimited();
-    if (attempt === "uncertain") return false;
+    if (attempt === "uncertain") return null;
 
     let response: Response;
     try {
@@ -50,7 +51,7 @@ async function refreshIfNeeded() {
       });
     } catch {
       // Keep the marker so another tab won't replay a possibly consumed cookie.
-      return false;
+      return null;
     }
     if (response.ok || response.status === 401) clearRefreshAttempt();
     if (response.status === 429) {
@@ -60,11 +61,13 @@ async function refreshIfNeeded() {
         throw new RefreshRateLimited();
       }
     }
-    return response.ok;
+    if (!response.ok) return null;
+    const { data }: { data?: MeDTO } = await response.json();
+    return data?.user ? data : null;
   });
 }
 
-async function restore(): Promise<boolean> {
+export async function restoreSession(): Promise<MeDTO | null> {
   if (!restoring) {
     restoring = refreshIfNeeded().finally(() => {
       restoring = undefined;
@@ -73,7 +76,10 @@ async function restore(): Promise<boolean> {
   return restoring;
 }
 
-export function RestoreSession({ guestForm }: { guestForm?: ReactNode } = {}) {
+export function RestoreSession({
+  guestForm,
+  destination,
+}: { guestForm?: ReactNode; destination?: string } = {}) {
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState("");
   const [signedOut, setSignedOut] = useState(false);
@@ -82,10 +88,13 @@ export function RestoreSession({ guestForm }: { guestForm?: ReactNode } = {}) {
   useEffect(() => {
     let active = true;
     function verify() {
-      void restore().then(
-        (signedIn) => {
+      void restoreSession().then(
+        (account) => {
           if (!active) return;
-          if (signedIn) window.location.replace("/welcome");
+          if (account)
+            window.location.replace(
+              destination ?? (account.membership ? "/dashboard" : "/welcome"),
+            );
           else if (checkingGuest) {
             setFailure("");
             setSignedOut(true);
@@ -110,7 +119,7 @@ export function RestoreSession({ guestForm }: { guestForm?: ReactNode } = {}) {
       active = false;
       window.removeEventListener("pageshow", checkRestoredPage);
     };
-  }, [attempt, checkingGuest]);
+  }, [attempt, checkingGuest, destination]);
 
   if (checkingGuest && signedOut) return guestForm;
   if (!failure) {
@@ -137,24 +146,32 @@ export function RestoreSession({ guestForm }: { guestForm?: ReactNode } = {}) {
   );
 }
 
-export function ProtectedSession({ children }: { children: ReactNode }) {
+export function ProtectedSession({
+  children,
+  weddingId,
+}: {
+  children: ReactNode;
+  weddingId?: string;
+}) {
   const [signedOut, setSignedOut] = useState(false);
 
   useEffect(() => {
     let active = true;
-    function leaveProtectedPage() {
+    function leaveProtectedPage(destination = "/login") {
       if (!active) return;
       active = false;
       setSignedOut(true);
-      window.location.replace("/login");
+      window.location.replace(destination);
     }
     function checkStorage(event: StorageEvent) {
       if (event.key === signOutEventKey && event.newValue) leaveProtectedPage();
     }
     function verify() {
-      void restore()
-        .then((signedIn) => {
-          if (!signedIn) leaveProtectedPage();
+      void restoreSession()
+        .then((account) => {
+          if (!account) leaveProtectedPage();
+          else if (weddingId && account.membership?.weddingId !== weddingId)
+            leaveProtectedPage("/welcome");
         })
         .catch(() => {
           // A temporary request failure does not mean the session was revoked.
@@ -177,12 +194,12 @@ export function ProtectedSession({ children }: { children: ReactNode }) {
       window.removeEventListener("pageshow", checkRestoredPage);
       document.removeEventListener("visibilitychange", checkVisibility);
     };
-  }, []);
+  }, [weddingId]);
 
   return signedOut ? null : children;
 }
 
-export function SignOutButton() {
+export function SignOutButton({ compact = false }: { compact?: boolean } = {}) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -210,7 +227,7 @@ export function SignOutButton() {
   }
 
   return (
-    <div className="mt-6 space-y-3">
+    <div className={compact ? "space-y-1" : "mt-6 space-y-3"}>
       <button
         type="button"
         onClick={signOut}

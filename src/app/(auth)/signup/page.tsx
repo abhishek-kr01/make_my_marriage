@@ -7,7 +7,8 @@ import { RestoreSession } from "@/features/auth/session-controls";
 export const metadata = { title: "Create an account | Make My Marriage" };
 
 export default async function SignupPage() {
-  if (await pageAccount()) redirect("/welcome");
+  const account = await pageAccount();
+  if (account) redirect(account.membership ? "/dashboard" : "/welcome");
   return (
     <AuthEntry>
       <AuthHeading

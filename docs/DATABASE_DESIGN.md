@@ -1241,7 +1241,7 @@ Prefer separate clusters/projects for production when practical; a separate data
 - Record migration completion in a small migration ledger or deployment metadata; if a database collection is used, it is infrastructure metadata beyond the 23 domain/operational collections above.
 - Use backup and restore-tested rollback plans for destructive changes; avoid pretending every data migration is reversible.
 
-`npm run db:migrate` processes the explicit migration registry in order. It skips ledger entries, applies each pending migration, and records completion only after all its operations succeed. Migration `001` remains immutable. Separate index, seed, and verification commands can be added as those workflows are implemented. Production seeds must never insert sample users, known passwords or fictional wedding data. Seed only code-level defaults where necessary; fixtures belong in test environments.
+`npm run db:migrate` processes the explicit migration registry in order. It skips ledger entries, applies each pending migration, and records completion only after all its operations succeed. Migration `001` remains immutable. Migration `002` adds the wedding and membership indexes, including the partial unique index for active memberships. Separate index, seed, and verification commands can be added as those workflows are implemented. Production seeds must never insert sample users, known passwords or fictional wedding data. Seed only code-level defaults where necessary; fixtures belong in test environments.
 
 ### 12.3 Backup and recovery
 

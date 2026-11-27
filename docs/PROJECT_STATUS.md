@@ -23,20 +23,27 @@ The Phase 0 scaffold, public homepage, and core organizer account flows are impl
 - Added organizer signup, sign-in, sign-out, and a protected welcome page. The homepage links to signup and sign-in.
 - Adapted the Stitch desktop and mobile sign-in designs, including validation, invalid credentials, and loading states. Signup shares the same responsive account layout and form styling.
 - Added MongoDB-backed users, sessions, and rate limits. Authentication uses Argon2id passwords and rotating HTTP-only session cookies.
+- Signup and password reset enforce an 8–128 character password policy.
 - Wedding creation and onboarding, organizer invitations, role-based access, and the dashboard foundation are pending.
 
 ### 26 November 2026 — Organizer password recovery
 
 - Implemented the Stitch desktop and mobile recovery screens, including email entry, inbox confirmation, password reset, and invalid-link states.
 - Added encrypted queued email delivery, short-lived single-use reset links, and session revocation when the password changes.
-- Production email activation still needs a verified Resend sender, webhook configuration, and a recurring job processor invocation. Public signup remains pending those deployment checks.
+- Verified the recovery flow against a local email test server. Live delivery still needs Resend credentials, a verified sender, webhook configuration, a recurring job processor invocation, and a real inbox test. Public signup remains pending those deployment checks.
 - Recovery currently uses an account-only delivery collection. The shared `email_deliveries` and `jobs` schemas remain to be implemented for organizer and guest email, including compatibility for existing recovery records.
+- Account and recovery implementation commit `5a85b77`.
 
-### 27 November 2026 — Repository layout and account indexes
+### 27 November 2026 — Repository layout, account indexes, and session fixes
 
 - Aligned account code with the documented layout. Auth UI stays in `src/features`, with services, persistence, jobs, and the Resend adapter under `src/server`.
-- Added a versioned migration for production account indexes. Apply it to the target database before enabling account access there.
+- Applied migration `001-organizer-accounts` to the database configured in the workspace `.env`. Verified the migration ledger and all 12 indexes across 6 collections. Each deployment database needs the migration before account access is enabled.
+- Signed-in visitors are redirected away from the sign-in and signup forms. Signing out updates other open welcome tabs. Session refresh is coordinated across tabs, avoids replaying an uncertain request, and honors rate-limit retry timing.
+- Verified recovery from a development index initialization failure without a restart. All 21 browser tests passed against isolated MongoDB and local email services, along with lint, formatting, type checking, unit tests, and the production build.
+- Commit `c8588bc`.
 
 ## Next milestone
 
 The [Milestone 1](SYSTEM_DESIGN.md#16-implementation-sequence) exit criterion is that two authenticated organizers can securely share one wedding workspace.
+
+The next feature to plan is wedding creation and onboarding.

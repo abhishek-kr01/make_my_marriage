@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { HomeBrand } from "./home-brand";
+import { HomeHeader } from "./home-header";
 import { HomeNavigation } from "./home-navigation";
+import { HomeGuestOnly, HomePlanningLink, HomeSession } from "./home-session";
 import { HomeFooter, HomepageSections } from "./homepage-sections";
 
 const checklist = { completed: 28, total: 42 };
@@ -54,41 +56,33 @@ const guestResponses = [
 
 export default function HomePage() {
   return (
-    <>
-      <header className="home-header sticky top-0 z-40 border-b bg-background">
-        <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-2 px-5 md:min-h-20 md:px-8 lg:px-16">
+    <HomeSession>
+      <HomeHeader>
+        <div className="public-container flex min-h-16 flex-wrap items-center justify-between gap-x-2 md:min-h-18 md:gap-x-3">
           <HomeBrand />
           <HomeNavigation />
         </div>
-      </header>
+      </HomeHeader>
 
-      <main id="top">
+      <main id="top" className="wrap-anywhere">
         <section
           aria-labelledby="home-heading"
-          className="mx-auto flex max-w-4xl flex-col items-center gap-4 px-5 pt-12 pb-8 text-center md:gap-6 md:px-8 md:pt-16 md:pb-12"
+          className="public-container flex flex-col items-center gap-4 pt-12 pb-8 text-center md:gap-5 md:pt-18 md:pb-10"
         >
           <p className="text-sm font-medium text-primary">
             Plan together. Celebrate together.
           </p>
-          <h1
-            id="home-heading"
-            className="font-editorial text-[2rem]/[2.375rem] font-medium tracking-[-0.02em] md:text-[clamp(3rem,5.94vw,4.75rem)]/[1.08]"
-          >
+          <h1 id="home-heading" className="hero-title font-medium text-balance">
             Your wedding.{" "}
             <em className="block text-primary">Everything in place.</em>
           </h1>
-          <p className="max-w-2xl text-base/6 text-pretty text-muted-foreground md:text-lg/7">
+          <p className="public-lead text-pretty text-muted-foreground">
             From the first checklist to the final memory, bring your wedding
             plans, your people and every little detail together in one
             workspace.
           </p>
           <div className="flex w-full flex-col gap-2 pt-1 sm:w-auto sm:flex-row sm:gap-4">
-            <Link
-              href="/signup"
-              className="inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
-            >
-              Start Planning for Free
-            </Link>
+            <HomePlanningLink className="inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover" />
             <a
               href="#sample-wedding"
               className="inline-flex min-h-12 items-center justify-center rounded-md border bg-card px-6 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-secondary"
@@ -96,24 +90,26 @@ export default function HomePage() {
               See a sample wedding
             </a>
           </div>
-          <p className="text-sm text-muted-foreground">
-            Already have an account?{" "}
-            <Link
-              href="/login"
-              className="rounded font-semibold text-primary underline"
-            >
-              Sign in
-            </Link>
-          </p>
+          <HomeGuestOnly>
+            <p className="text-sm text-muted-foreground">
+              Already have an account?{" "}
+              <Link
+                href="/login"
+                className="rounded font-semibold text-primary underline"
+              >
+                Sign in
+              </Link>
+            </p>
+          </HomeGuestOnly>
         </section>
 
         <section
           id="sample-wedding"
           tabIndex={-1}
           aria-labelledby="sample-heading"
-          className="mx-auto max-w-7xl px-5 pb-12 md:px-8 md:pb-16 lg:px-16"
+          className="public-container public-wide pb-12 md:pb-16"
         >
-          <div className="rounded-[1.25rem] bg-secondary p-2.5 md:p-6 lg:p-8">
+          <div className="rounded-[1.25rem] bg-secondary p-2.5 md:p-5 lg:p-6">
             <div className="overflow-hidden rounded-lg border bg-card shadow-sm sm:rounded-xl">
               <div className="hidden flex-wrap items-center justify-between gap-2 border-b px-6 py-3 md:flex">
                 <p className="flex items-center gap-3 text-sm font-medium text-muted-foreground">
@@ -150,7 +146,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="grid lg:grid-cols-[minmax(11rem,1fr)_minmax(0,3fr)]">
+              <div className="grid lg:grid-cols-[11rem_minmax(0,1fr)]">
                 <aside
                   aria-label="Sample workspace sections"
                   className="hidden border-r bg-background p-4 lg:block"
@@ -175,7 +171,7 @@ export default function HomePage() {
                   </ul>
                 </aside>
 
-                <div className="min-w-0 space-y-4 p-4 md:space-y-5 md:p-6">
+                <div className="min-w-0 space-y-4 p-4 md:p-6">
                   <div className="flex flex-wrap items-end justify-between gap-2 border-b pb-3 md:border-0 md:pb-0">
                     <div>
                       <p className="mb-1 text-xs text-muted-foreground md:hidden">
@@ -207,105 +203,113 @@ export default function HomePage() {
                     </div>
                   </div>
 
-                  <dl className="grid grid-cols-2 gap-2 md:gap-4 xl:grid-cols-4">
-                    {summary.map(({ label, value }) => (
-                      <div
-                        key={label}
-                        className="flex min-w-0 flex-col justify-between gap-1 rounded-lg border bg-background p-2.5 md:p-3.5"
-                      >
-                        <dt className="text-xs/5 text-muted-foreground">
-                          {label}
-                        </dt>
-                        <dd className="text-xl font-semibold tracking-tight tabular-nums md:font-editorial md:text-2xl md:font-medium">
-                          {value}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-
-                  <div className="rounded-md border bg-background px-3.5 py-3">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                      <label
-                        htmlFor="sample-checklist"
-                        className="text-sm font-semibold"
-                      >
-                        <span className="md:hidden">
-                          {checklistPercent}% of tasks completed
-                        </span>
-                        <span className="hidden md:inline">
-                          Overall checklist progress
-                        </span>
-                      </label>
-                      <span className="text-sm font-medium tabular-nums text-primary">
-                        {checklist.completed}/{checklist.total}
-                      </span>
-                    </div>
-                    <progress
-                      id="sample-checklist"
-                      className="mt-2 block h-2 w-full appearance-none overflow-hidden rounded-full bg-secondary accent-primary [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-secondary [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary"
-                      value={checklist.completed}
-                      max={checklist.total}
-                    />
-                  </div>
-
-                  <div className="grid items-start gap-3 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-                    <div className="rounded-md border bg-background px-3.5 pt-3.5 pb-1">
-                      <h3 className="text-sm font-semibold">Upcoming events</h3>
-                      <ul className="mt-1 divide-y divide-border">
-                        {events.map(({ name, dateTime, label }) => (
-                          <li
-                            key={name}
-                            className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2.5 text-sm"
+                  <div className="grid items-start gap-4">
+                    <div className="@container min-w-0 space-y-4">
+                      <dl className="grid grid-cols-2 gap-2 md:gap-4 @min-[37rem]:grid-cols-4">
+                        {summary.map(({ label, value }) => (
+                          <div
+                            key={label}
+                            className="flex min-w-0 flex-col justify-between gap-1 rounded-lg border bg-background p-2.5 md:p-3.5"
                           >
-                            <span className="font-medium">{name}</span>
-                            <time
-                              dateTime={dateTime}
-                              className="text-muted-foreground tabular-nums"
-                            >
+                            <dt className="text-sm text-muted-foreground">
                               {label}
-                            </time>
-                          </li>
+                            </dt>
+                            <dd className="text-lg font-semibold tracking-tight tabular-nums min-[375px]:text-xl md:font-editorial md:text-2xl md:font-medium">
+                              {value}
+                            </dd>
+                          </div>
                         ))}
-                      </ul>
+                      </dl>
+
+                      <div className="rounded-md border bg-background px-3.5 py-3">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                          <label
+                            htmlFor="sample-checklist"
+                            className="text-sm font-semibold"
+                          >
+                            <span className="md:hidden">
+                              {checklistPercent}% of tasks completed
+                            </span>
+                            <span className="hidden md:inline">
+                              Overall checklist progress
+                            </span>
+                          </label>
+                          <span className="text-sm font-medium tabular-nums text-primary">
+                            {checklist.completed}/{checklist.total}
+                          </span>
+                        </div>
+                        <progress
+                          id="sample-checklist"
+                          className="mt-2 block h-2 w-full appearance-none overflow-hidden rounded-full bg-secondary accent-primary [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-secondary [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary"
+                          value={checklist.completed}
+                          max={checklist.total}
+                        />
+                      </div>
                     </div>
 
-                    <div className="grid gap-3">
-                      <div className="rounded-md border bg-background p-3.5">
+                    <div className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+                      <div className="min-w-0 rounded-md border bg-background px-3.5 pt-3.5 pb-1">
                         <h3 className="text-sm font-semibold">
-                          Priority tasks
+                          Upcoming events
                         </h3>
-                        <ul className="mt-2.5 space-y-2.5">
-                          {priorityTasks.map(({ name, owner }) => (
+                        <ul className="mt-1 divide-y divide-border">
+                          {events.map(({ name, dateTime, label }) => (
                             <li
                               key={name}
-                              className="flex items-start justify-between gap-2 text-sm"
+                              className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2.5 text-sm"
                             >
-                              <span>{name}</span>
-                              <span className="shrink-0 text-muted-foreground">
-                                {owner}
-                              </span>
+                              <span className="font-medium">{name}</span>
+                              <time
+                                dateTime={dateTime}
+                                className="text-muted-foreground tabular-nums"
+                              >
+                                {label}
+                              </time>
                             </li>
                           ))}
                         </ul>
                       </div>
 
-                      <div className="rounded-md border bg-background p-3.5">
-                        <h3 className="text-sm font-semibold">
-                          Guest responses
-                        </h3>
-                        <p className="mt-0.5 text-sm text-muted-foreground">
-                          By invitation group
-                        </p>
-                        <dl className="mt-2.5 grid grid-cols-3 gap-1 text-sm">
-                          {guestResponses.map(({ label, count }) => (
-                            <div key={label}>
-                              <dt className="text-muted-foreground">{label}</dt>
-                              <dd className="font-semibold tabular-nums">
-                                {count}
-                              </dd>
-                            </div>
-                          ))}
-                        </dl>
+                      <div className="grid min-w-0 gap-3">
+                        <div className="rounded-md border bg-background p-3.5">
+                          <h3 className="text-sm font-semibold">
+                            Priority tasks
+                          </h3>
+                          <ul className="mt-2.5 space-y-2.5">
+                            {priorityTasks.map(({ name, owner }) => (
+                              <li
+                                key={name}
+                                className="flex items-start justify-between gap-2 text-sm"
+                              >
+                                <span>{name}</span>
+                                <span className="shrink-0 text-muted-foreground">
+                                  {owner}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div className="rounded-md border bg-background p-3.5">
+                          <h3 className="text-sm font-semibold">
+                            Guest responses
+                          </h3>
+                          <p className="mt-0.5 text-sm text-muted-foreground">
+                            By invitation group
+                          </p>
+                          <dl className="mt-2.5 grid grid-cols-3 gap-1 text-sm">
+                            {guestResponses.map(({ label, count }) => (
+                              <div key={label}>
+                                <dt className="text-muted-foreground">
+                                  {label}
+                                </dt>
+                                <dd className="font-semibold tabular-nums">
+                                  {count}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -317,6 +321,6 @@ export default function HomePage() {
         <HomepageSections />
       </main>
       <HomeFooter />
-    </>
+    </HomeSession>
   );
 }

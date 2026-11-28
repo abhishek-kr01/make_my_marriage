@@ -1,5 +1,7 @@
 "use client";
 
+import { WorkspacePageHeader } from "@/features/weddings/workspace-page-header";
+
 import {
   useEffect,
   useRef,
@@ -98,10 +100,10 @@ function OrganizerDialog({
         event.preventDefault();
         if (!pending) onClose();
       }}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-xl border bg-card p-5 text-foreground shadow-xl backdrop:bg-foreground/45 sm:p-6"
+      className="dialog-panel rounded-xl border bg-card text-foreground shadow-xl backdrop:bg-foreground/45"
     >
       <div className="mb-4 flex items-start justify-between gap-3">
-        <h2 id="organizer-dialog-title" className="font-editorial text-3xl">
+        <h2 id="organizer-dialog-title" className="dialog-title">
           {title}
         </h2>
         <button
@@ -288,26 +290,26 @@ export function OrganizerRoster({
                 : "Send a secure invitation to join this wedding workspace.";
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <h1 className="font-editorial text-4xl sm:text-5xl">Organizers</h1>
-          <p className="text-muted-foreground">
-            {admin
-              ? "Manage the people planning your wedding and their access."
-              : "See who’s planning this wedding with you."}
-          </p>
-        </div>
-        {admin && (
-          <button
-            className={primary + " w-full sm:w-auto"}
-            onClick={() => show({ kind: "invite" })}
-          >
-            <UserPlus size={17} aria-hidden="true" />
-            Invite organizer
-          </button>
-        )}
-      </header>
+    <div className="workspace-page">
+      <WorkspacePageHeader
+        title="Organizers"
+        description={
+          admin
+            ? "Manage the people planning your wedding and their access."
+            : "See who’s planning this wedding with you."
+        }
+        actions={
+          admin && (
+            <button
+              className={primary}
+              onClick={() => show({ kind: "invite" })}
+            >
+              <UserPlus size={17} aria-hidden="true" />
+              Invite organizer
+            </button>
+          )
+        }
+      />
       {notice && (
         <p
           role="status"
@@ -367,7 +369,7 @@ export function OrganizerRoster({
             <div
               aria-hidden="true"
               className={
-                "hidden gap-3 border-b bg-background px-5 py-3 text-xs font-semibold text-muted-foreground xl:grid " +
+                "hidden gap-3 border-b bg-background px-5 py-3 text-sm font-semibold text-muted-foreground xl:grid " +
                 rosterColumns
               }
             >

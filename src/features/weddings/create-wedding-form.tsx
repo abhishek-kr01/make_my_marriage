@@ -1,19 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Check, Heart } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, ArrowRight, Check, Heart, Pencil } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   defaultWeddingTimezone,
   weddingInput,
   type WeddingDTO,
+  type WeddingInput,
 } from "@/shared/contracts/wedding";
 import { displayWeddingDate, initials } from "@/shared/contracts/wedding-date";
 import { primaryAction, secondaryAction } from "./onboarding-frame";
 import { workspaceMutation } from "./workspace-request";
 
 const inputClass =
-  "mt-1 block min-h-11 w-full rounded-md border bg-card px-3 py-2 text-base aria-invalid:border-destructive";
+  "field-control mt-1.5 block w-full rounded-md border bg-card px-3 py-2 aria-invalid:border-destructive";
 const timezones = [
   [defaultWeddingTimezone, "India Standard Time"],
   ["Asia/Dubai", "Gulf Standard Time"],
@@ -30,20 +31,17 @@ export function CreateWeddingForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [conflict, setConflict] = useState(false);
+  const [draft, setDraft] = useState<WeddingInput>();
   const [created, setCreated] = useState<WeddingDTO>();
+  const formRef = useRef<HTMLFormElement>(null);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    if (!created) return;
-    const timer = window.setTimeout(
-      () => window.location.replace("/dashboard"),
-      2400,
-    );
-    return () => window.clearTimeout(timer);
-  }, [created]);
+    if (draft || created) stepHeading.current?.focus();
+  }, [draft, created]);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
     const form = event.currentTarget;
     const values = new FormData(form);
     const value = (field: string) => String(values.get(field) ?? "").trim();
@@ -81,17 +79,38 @@ export function CreateWeddingForm() {
       );
       setErrors(fields);
       const first = form.elements.namedItem(Object.keys(fields)[0]);
-      if (first instanceof HTMLElement) first.focus();
+      if (first instanceof HTMLElement) {
+        const details = first.closest("details");
+        if (details) details.open = true;
+        first.focus();
+      }
       return;
     }
 
     setErrors({});
+    setDraft(result.data);
+  }
+
+  function editDetails() {
+    setDraft(undefined);
+    setMessage("");
+    setConflict(false);
+    window.requestAnimationFrame(() => {
+      const field = formRef.current?.elements.namedItem("title");
+      if (field instanceof HTMLElement) field.focus();
+    });
+  }
+
+  async function createWedding() {
+    if (!draft || pending) return;
+    setMessage("");
+    setConflict(false);
     setPending(true);
     try {
       const response = await workspaceMutation(
         "/api/v1/weddings",
         "POST",
-        result.data,
+        draft,
       );
       const body = await response.json().catch(() => null);
       if (response.ok && body?.data?.id) {
@@ -123,10 +142,14 @@ export function CreateWeddingForm() {
 
   if (created)
     return (
-      <section className="mx-auto max-w-lg space-y-4 rounded-xl border bg-card p-6 sm:p-8">
+      <section className="mx-auto max-w-lg space-y-5 rounded-2xl border bg-card p-6 sm:p-8">
         <div role="status" className="space-y-3">
-          <Check size={24} className="text-primary" aria-hidden="true" />
-          <h1 className="font-editorial text-3xl">Your workspace is ready</h1>
+          <span className="inline-flex rounded-full bg-primary-tint p-3 text-primary">
+            <Check size={24} aria-hidden="true" />
+          </span>
+          <h1 ref={stepHeading} tabIndex={-1} className="page-title">
+            Your workspace is ready
+          </h1>
           <p className="break-words">
             {created.title} was created with you as its first Admin.
           </p>
@@ -184,24 +207,35 @@ export function CreateWeddingForm() {
   );
 
   return (
-    <div className="mx-auto max-w-xl space-y-5">
+    <div className="focused-content space-y-6">
       <Link
         href="/welcome"
         className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary"
       >
         <ArrowLeft size={16} aria-hidden="true" /> Back to onboarding
       </Link>
-      <section className="space-y-6 rounded-xl border bg-card p-5 sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-2">
-            <h1 className="font-editorial text-4xl">Create a wedding</h1>
-            <p className="text-sm text-muted-foreground">
-              Set up your workspace to start planning together.
+      <section className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b bg-linear-to-br from-primary-tint via-background to-secondary/55 p-5 sm:p-8">
+          <div className="min-w-0 space-y-2">
+            <p className="text-xs font-semibold text-primary">
+              Step {draft ? "2" : "1"} of 2
+            </p>
+            <h1
+              ref={draft ? stepHeading : undefined}
+              tabIndex={draft ? -1 : undefined}
+              className="page-title"
+            >
+              {draft ? "Review your wedding details" : "Create a wedding"}
+            </h1>
+            <p className="reading-measure text-muted-foreground">
+              {draft
+                ? "Check your details before creating your workspace."
+                : "Set up your workspace to start planning together."}
             </p>
           </div>
           <span
             aria-hidden="true"
-            className="grid size-12 shrink-0 place-items-center rounded-full bg-primary-tint font-editorial text-lg text-primary"
+            className="grid aspect-square w-14 shrink-0 place-items-center rounded-full border border-accent/70 bg-card font-editorial text-lg text-primary sm:w-18 sm:text-xl"
           >
             {partnerOne.trim() || partnerTwo.trim() ? (
               [
@@ -214,25 +248,16 @@ export function CreateWeddingForm() {
               <Heart size={19} />
             )}
           </span>
-        </div>
-        <form method="post" noValidate onSubmit={submit} className="space-y-4">
-          {message && (
-            <div
-              role="alert"
-              className="space-y-2 rounded-md border border-destructive/20 bg-primary-tint p-3 text-sm text-destructive"
-            >
-              <p>{message}</p>
-              {conflict && (
-                <Link
-                  href="/welcome"
-                  className="inline-block font-semibold underline"
-                >
-                  Open your existing workspace
-                </Link>
-              )}
-            </div>
-          )}
-          <fieldset disabled={pending} className="space-y-4">
+        </header>
+        <form
+          ref={formRef}
+          hidden={!!draft}
+          method="post"
+          noValidate
+          onSubmit={review}
+          className="space-y-4 p-5 sm:p-8"
+        >
+          <fieldset className="min-w-0 space-y-5">
             {field("title", "Wedding title", {
               required: true,
               maxLength: 120,
@@ -249,35 +274,39 @@ export function CreateWeddingForm() {
                 onChange: setPartnerTwo,
               })}
             </div>
-            {field("weddingDate", "Wedding date (optional)", { type: "date" })}
-            <div>
-              <label htmlFor="timezone" className="text-sm font-medium">
-                Time zone
-              </label>
-              <select
-                id="timezone"
-                name="timezone"
-                defaultValue={defaultWeddingTimezone}
-                className={inputClass}
-              >
-                {timezones.map(([zone, label]) => (
-                  <option key={zone} value={zone}>
-                    {label} ({zone})
-                  </option>
-                ))}
-              </select>
+            <div className="grid gap-4 border-t pt-5 sm:grid-cols-2">
+              {field("weddingDate", "Wedding date (optional)", {
+                type: "date",
+              })}
+              <div className="min-w-0">
+                <label htmlFor="timezone" className="text-sm font-medium">
+                  Time zone
+                </label>
+                <select
+                  id="timezone"
+                  name="timezone"
+                  defaultValue={defaultWeddingTimezone}
+                  className={inputClass}
+                >
+                  {timezones.map(([zone, label]) => (
+                    <option key={zone} value={zone}>
+                      {label} ({zone})
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             <details className="rounded-lg border bg-background px-4">
               <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-primary">
                 Optional wedding details
               </summary>
-              <div className="grid gap-4 pb-4">
+              <div className="grid gap-4 pb-4 sm:grid-cols-2">
                 {field("city", "City", { maxLength: 100 })}
                 {field("tradition", "Wedding tradition", { maxLength: 120 })}
                 {field("estimatedGuestCount", "Estimated guest count", {
                   type: "number",
                 })}
-                <div>
+                <div className="sm:col-span-2">
                   <label htmlFor="description" className="text-sm font-medium">
                     Description
                   </label>
@@ -296,11 +325,96 @@ export function CreateWeddingForm() {
                 Cancel
               </Link>
               <button type="submit" className={primaryAction}>
-                {pending ? "Creating wedding…" : "Create wedding"}
+                Review details <ArrowRight size={17} aria-hidden="true" />
               </button>
             </div>
           </fieldset>
         </form>
+        {draft && (
+          <div className="space-y-6 p-5 sm:p-8">
+            {message && (
+              <div
+                role="alert"
+                className="space-y-2 rounded-md border border-destructive/20 bg-primary-tint p-3 text-sm text-destructive"
+              >
+                <p>{message}</p>
+                {conflict && (
+                  <Link
+                    href="/welcome"
+                    className="inline-block font-semibold underline"
+                  >
+                    Open your existing workspace
+                  </Link>
+                )}
+              </div>
+            )}
+            <div className="space-y-4 rounded-xl border bg-background p-4 wrap-anywhere sm:p-6">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">
+                  Wedding title
+                </p>
+                <p className="card-title font-editorial">{draft.title}</p>
+              </div>
+              <dl className="grid gap-4 border-t pt-4 sm:grid-cols-2">
+                {[
+                  ["Partner 1", draft.couple.partnerOneName],
+                  ["Partner 2", draft.couple.partnerTwoName],
+                  [
+                    "Wedding date",
+                    draft.weddingDate
+                      ? displayWeddingDate(draft.weddingDate)
+                      : "Not set",
+                  ],
+                  [
+                    "Time zone",
+                    timezones.find(([zone]) => zone === draft.timezone)?.[1] ??
+                      draft.timezone,
+                  ],
+                  ["City", draft.location?.city],
+                  ["Wedding tradition", draft.tradition],
+                  ["Estimated guest count", draft.estimatedGuestCount],
+                ]
+                  .filter(([, value]) => value !== undefined)
+                  .map(([label, value]) => (
+                    <div key={label}>
+                      <dt className="text-xs font-medium text-muted-foreground">
+                        {label}
+                      </dt>
+                      <dd className="mt-1 text-sm font-medium">{value}</dd>
+                    </div>
+                  ))}
+              </dl>
+              {draft.description && (
+                <div className="reading-measure border-t pt-4">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Description
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap">
+                    {draft.description}
+                  </p>
+                </div>
+              )}
+            </div>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={pending}
+                onClick={editDetails}
+                className={secondaryAction}
+              >
+                <Pencil size={16} aria-hidden="true" /> Edit details
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => void createWedding()}
+                className={primaryAction}
+              >
+                {pending ? "Creating wedding…" : "Create wedding"}
+              </button>
+            </div>
+          </div>
+        )}
       </section>
       <p className="text-center text-sm text-muted-foreground">
         Joining an existing wedding?{" "}

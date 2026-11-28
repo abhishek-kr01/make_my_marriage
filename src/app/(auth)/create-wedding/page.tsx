@@ -29,9 +29,7 @@ export default async function CreateWeddingPage() {
         <WorkspaceUnavailable />
       ) : access.kind === "ready" ? (
         <section className="mx-auto max-w-lg space-y-4 rounded-xl border bg-card p-6 sm:p-8">
-          <h1 className="font-editorial text-3xl">
-            You already belong to a wedding
-          </h1>
+          <h1 className="page-title">You already belong to a wedding</h1>
           <p className="text-muted-foreground">
             Each organizer can belong to one active wedding at a time.
           </p>

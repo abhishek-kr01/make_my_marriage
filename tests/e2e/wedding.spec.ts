@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { mongo } from "mongoose";
+import {
+  displayWeddingDate,
+  localCalendarDate,
+} from "@/shared/contracts/wedding-date";
 
 test.skip(
   process.env.AUTH_E2E !== "1",
@@ -44,16 +48,33 @@ test("creates and reopens a real wedding workspace on mobile and desktop", async
   ).toBeVisible();
   await page.getByRole("link", { name: "Back to onboarding" }).click();
   await page.getByRole("link", { name: "Create a wedding" }).click();
-  await page.getByRole("button", { name: "Create wedding" }).click();
+  await page.getByRole("button", { name: "Review details" }).click();
   await expect(page.getByText("Enter a wedding title.")).toBeVisible();
   await expect(page.getByLabel("Wedding title")).toBeFocused();
 
-  await page.getByLabel("Wedding title").fill(title);
+  await page.getByLabel("Wedding title").fill("Draft wedding title");
   await page.getByLabel("Partner 1 name").fill(couple.partnerOneName);
   await page.getByLabel("Partner 2 name").fill(couple.partnerTwoName);
   await page.getByText("Optional wedding details").click();
   await page.getByLabel("City", { exact: true }).fill("Jaipur");
   await page.getByLabel("Estimated guest count").fill("175");
+  await page.getByRole("button", { name: "Review details" }).click();
+  const reviewHeading = page.getByRole("heading", {
+    name: "Review your wedding details",
+  });
+  await expect(reviewHeading).toBeFocused();
+  await expect(
+    page.getByText("Draft wedding title", { exact: true }),
+  ).toBeVisible();
+  expect((await page.request.get(weddings + "/current")).status()).toBe(404);
+  await page.getByRole("button", { name: "Edit details" }).click();
+  await expect(page.getByLabel("Wedding title")).toBeFocused();
+  await expect(page.getByLabel("City", { exact: true })).toHaveValue("Jaipur");
+  await expect(page.getByLabel("Estimated guest count")).toHaveValue("175");
+  await page.getByLabel("Wedding title").fill(title);
+  await page.getByRole("button", { name: "Review details" }).click();
+  await expect(reviewHeading).toBeFocused();
+  await expect(page.getByText(title, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Create wedding" }).click();
   await expect(
     page.getByRole("heading", { name: "Your workspace is ready" }),
@@ -63,6 +84,9 @@ test("creates and reopens a real wedding workspace on mobile and desktop", async
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await expect(page.getByText("Wedding date not set yet")).toBeVisible();
+  await expect(
+    page.getByRole("group", { name: "Wedding countdown" }),
+  ).toHaveCount(0);
   await expect(page.getByText("No upcoming events yet.")).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "Mobile workspace navigation" }),
@@ -70,24 +94,53 @@ test("creates and reopens a real wedding workspace on mobile and desktop", async
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
-  await page.getByRole("button", { name: "More" }).click();
+  const more = page.getByRole("button", { name: "More" });
+  await more.click();
   await expect(
     page.getByRole("link", { name: "Help & Support" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "More" }).click();
+  const calendar = page.getByRole("link", { name: "Calendar", exact: true });
+  await calendar.focus();
+  const [newTab] = await Promise.all([
+    page.context().waitForEvent("page"),
+    calendar.click({ modifiers: ["ControlOrMeta"] }),
+  ]);
+  try {
+    await expect(newTab).toHaveURL(/\/calendar$/);
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(more).toHaveAttribute("aria-expanded", "true");
+    await expect(calendar).toBeFocused();
+  } finally {
+    await newTab.close();
+  }
+  await calendar.click();
+  await expect(page).toHaveURL(/\/calendar$/);
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
 
+  const today = localCalendarDate(new Date(), "Asia/Kolkata");
+  const weddingDate = new Date(Date.parse(today) + 2 * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
   await page.getByText("Set wedding date", { exact: true }).click();
-  await page.getByLabel("Wedding date", { exact: true }).fill("2027-02-14");
+  await page.getByLabel("Wedding date", { exact: true }).fill(weddingDate);
   await page.getByRole("button", { name: "Save wedding date" }).click();
   await expect(
-    page.getByRole("main").getByText(/14 February 2027.*Jaipur/),
+    page
+      .getByRole("main")
+      .getByText(`${displayWeddingDate(weddingDate)} · Jaipur`, {
+        exact: true,
+      }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("group", { name: "Wedding countdown" }),
+  ).toContainText("2 days to go");
   const saved = await page.request.get(weddings + "/current");
   await expect(saved.json()).resolves.toMatchObject({
     data: {
       title,
       couple,
-      weddingDate: "2027-02-14",
+      weddingDate,
       timezone: "Asia/Kolkata",
       location: { city: "Jaipur", countryCode: "IN" },
       estimatedGuestCount: 175,
@@ -109,6 +162,25 @@ test("creates and reopens a real wedding workspace on mobile and desktop", async
     "Overview",
   );
   await page.getByRole("button", { name: "Expand sidebar" }).click();
+  await page.goto("/");
+  const dashboardLink = page
+    .getByRole("main")
+    .getByRole("link", { name: "Go to dashboard" });
+  await expect(dashboardLink).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Sign in", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Start Planning for Free" }),
+  ).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.locator("summary").filter({ hasText: "Menu" }).press("Enter");
+  await page
+    .getByRole("navigation", { name: "Mobile navigation" })
+    .getByRole("link", { name: "Go to dashboard" })
+    .click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/create-wedding");
   await expect(
     page.getByRole("heading", { name: "You already belong to a wedding" }),
@@ -122,6 +194,13 @@ test("creates and reopens a real wedding workspace on mobile and desktop", async
   await page.context().clearCookies({ name: "mmm_access" });
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
+
+  await page.getByText("Change wedding date", { exact: true }).click();
+  await page.getByLabel("Wedding date", { exact: true }).fill(today);
+  await page.getByRole("button", { name: "Save wedding date" }).click();
+  await expect(
+    page.getByRole("group", { name: "Wedding countdown" }),
+  ).toContainText("Wedding day is here");
 });
 
 test("serializes creation and keeps reads, writes and aggregates within the current wedding", async ({

@@ -21,7 +21,7 @@ export function OnboardingFrame({
   const frame = (
     <div className="min-h-dvh">
       <header className="border-b bg-card">
-        <div className="mx-auto flex min-h-17 max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-8">
+        <div className="onboarding-container flex min-h-17 flex-wrap items-center justify-between gap-3 py-2">
           <Link
             href="/"
             className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold sm:text-base"
@@ -32,9 +32,7 @@ export function OnboardingFrame({
           {signedIn && <SignOutButton compact />}
         </div>
       </header>
-      <main className="mx-auto max-w-4xl px-4 py-10 sm:px-8 sm:py-16">
-        {children}
-      </main>
+      <main className="onboarding-container py-8 sm:py-12">{children}</main>
     </div>
   );
   return signedIn ? <ProtectedSession>{frame}</ProtectedSession> : frame;
@@ -43,7 +41,7 @@ export function OnboardingFrame({
 export function WorkspaceUnavailable() {
   return (
     <section className="mx-auto max-w-lg space-y-4 rounded-xl border bg-card p-6 sm:p-8">
-      <h1 className="font-editorial text-3xl">Workspace access unavailable</h1>
+      <h1 className="page-title">Workspace access unavailable</h1>
       <p className="text-muted-foreground">
         This account can’t open its workspace right now. If you need help, visit
         Help &amp; Support.

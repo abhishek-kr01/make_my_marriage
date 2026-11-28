@@ -251,7 +251,7 @@ export function GuestInvitation({ credential }: { credential?: string }) {
   return (
     <div className="min-h-dvh bg-background">
       <header className="sticky top-0 z-10 border-b bg-card">
-        <div className="mx-auto flex min-h-16 max-w-5xl items-center justify-between gap-4 px-5">
+        <div className="invitation-container flex min-h-17 items-center justify-between gap-3">
           <span className="flex min-w-0 items-center gap-3 font-semibold">
             <BrandMark className="size-8 shrink-0 text-primary" />
             <span className="break-words">
@@ -264,12 +264,10 @@ export function GuestInvitation({ credential }: { credential?: string }) {
           </button>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:p-8">
-        <div className="space-y-4 rounded-2xl border bg-card p-6 text-center sm:p-12">
+      <main className="invitation-container space-y-7 py-6 sm:py-9">
+        <div className="space-y-3 rounded-2xl border bg-card p-6 text-center sm:p-9">
           <Heart aria-hidden="true" className="mx-auto text-primary" />
-          <h1 className="break-words font-editorial text-4xl sm:text-6xl">
-            {invitation.weddingTitle}
-          </h1>
+          <h1 className="public-title">{invitation.weddingTitle}</h1>
           {invitation.weddingDate && (
             <p className="text-muted-foreground">
               {displayWeddingDate(invitation.weddingDate)}
@@ -279,7 +277,7 @@ export function GuestInvitation({ credential }: { credential?: string }) {
             Dear {invitation.recipientName},
           </p>
           {invitation.invitationMessage && (
-            <p className="mx-auto max-w-xl break-words whitespace-pre-wrap">
+            <p className="public-lead mx-auto break-words whitespace-pre-wrap">
               {invitation.invitationMessage}
             </p>
           )}
@@ -310,18 +308,16 @@ export function GuestInvitation({ credential }: { credential?: string }) {
           )}
         </div>
         <section aria-labelledby="events-heading" className="space-y-4">
-          <h2 id="events-heading" className="font-editorial text-3xl">
+          <h2 id="events-heading" className="section-title">
             Your invited events
           </h2>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {invitation.events.map((event) => (
               <article
                 key={event.id}
                 className="min-w-0 space-y-2 rounded-xl border bg-card p-5"
               >
-                <h3 className="break-words font-editorial text-2xl">
-                  {event.name}
-                </h3>
+                <h3 className="card-title font-editorial">{event.name}</h3>
                 <p className="flex items-start gap-2 text-sm">
                   <CalendarDays
                     size={17}
@@ -379,13 +375,9 @@ export function GuestInvitation({ credential }: { credential?: string }) {
         <section
           id="rsvp"
           aria-labelledby="rsvp-heading"
-          className="scroll-mt-22 space-y-4 rounded-xl border bg-card p-5 sm:p-8"
+          className="focused-content scroll-mt-22 space-y-4 rounded-xl border bg-card p-5 sm:p-8"
         >
-          <h2
-            id="rsvp-heading"
-            tabIndex={-1}
-            className="font-editorial text-3xl"
-          >
+          <h2 id="rsvp-heading" tabIndex={-1} className="section-title">
             RSVP
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -527,12 +519,10 @@ export function GuestInvitation({ credential }: { credential?: string }) {
       {invitation.livestreams.length > 0 && (
         <section
           aria-label="Livestream and recordings"
-          className="mx-auto max-w-5xl space-y-4 px-4 pb-8 sm:px-8"
+          className="invitation-container space-y-4 pb-9"
         >
-          <h2 className="font-editorial text-3xl">
-            Livestream &amp; recordings
-          </h2>
-          <div className="grid gap-4 md:grid-cols-2">
+          <h2 className="section-title">Livestream &amp; recordings</h2>
+          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {invitation.livestreams.map((stream) => (
               <StreamPlayer
                 key={stream.eventId}

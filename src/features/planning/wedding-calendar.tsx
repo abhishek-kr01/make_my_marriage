@@ -1,4 +1,6 @@
 "use client";
+
+import { WorkspacePageHeader } from "@/features/weddings/workspace-page-header";
 import { useState } from "react";
 import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
@@ -79,19 +81,14 @@ export function WeddingCalendar({
     offsetDate(day, index - 3),
   );
   return (
-    <div className="space-y-5">
-      <header className="space-y-2">
-        <h1 className="font-editorial text-4xl sm:text-5xl">
-          Wedding calendar
-        </h1>
-        <p className="text-sm text-muted-foreground">{timezone}</p>
-      </header>
-      <section className="rounded-xl border bg-card">
+    <div className="workspace-page">
+      <WorkspacePageHeader title="Wedding calendar" description={timezone} />
+      <section className="@container rounded-xl border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
           <h2 className="font-editorial text-2xl">
             {monthLabel.format(first)}
           </h2>
-          <div className="flex flex-wrap gap-2">
+          <div className="min-w-0 max-w-full flex flex-wrap gap-2">
             <button
               type="button"
               aria-label="Previous month"
@@ -123,7 +120,7 @@ export function WeddingCalendar({
             </label>
             <select
               id="calendar-kind"
-              className="min-h-11 rounded-md border bg-card px-3 text-sm"
+              className="field-control max-w-full rounded-md border bg-card px-3"
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
             >
@@ -147,79 +144,83 @@ export function WeddingCalendar({
             </button>
           </div>
         ) : (
-          <>
-            <div className="hidden grid-cols-7 divide-x md:grid">
-              {weekdays.map((name) => (
-                <p
-                  key={name}
-                  className="border-b p-2 text-center text-sm text-muted-foreground"
-                >
-                  {name}
-                </p>
-              ))}
-              {days.map((date) => (
-                <button
-                  key={date}
-                  type="button"
-                  onClick={() => void show(date)}
-                  aria-label={displayWeddingDate(date)}
-                  aria-pressed={date === day}
-                  className={
-                    "min-h-27 min-w-0 space-y-1 overflow-hidden border-b p-2 text-left align-top hover:bg-primary-tint " +
-                    (date === day
-                      ? "bg-primary-tint "
-                      : date < from || date > to
-                        ? "bg-background "
-                        : "")
-                  }
-                >
-                  <span className="block text-xs font-semibold">
-                    {Number(date.slice(-2))}
-                  </span>
-                  {on(date)
-                    .slice(0, 2)
-                    .map((item) => (
-                      <span
-                        key={item.kind + item.id}
-                        className="block truncate rounded bg-secondary p-1 text-xs"
-                      >
-                        {item.title}
-                      </span>
-                    ))}
-                  {on(date).length > 2 && (
-                    <span className="text-xs">+{on(date).length - 2} more</span>
-                  )}
-                </button>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 gap-1 border-b p-2 md:hidden">
-              {sideDays.map((date) => (
-                <button
-                  key={date}
-                  type="button"
-                  aria-label={displayWeddingDate(date)}
-                  aria-pressed={date === day}
-                  onClick={() => void show(date)}
-                  className={
-                    "min-h-12 min-w-0 rounded-md text-xs " +
-                    (date === day
-                      ? "bg-primary text-primary-foreground"
-                      : "hover:bg-primary-tint")
-                  }
-                >
-                  <span className="block">
-                    {
-                      weekdays[
-                        (new Date(date + "T00:00:00Z").getUTCDay() + 6) % 7
-                      ]
+          <div className="@min-[70rem]:grid @min-[70rem]:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]">
+            <div className="min-w-0">
+              <div className="hidden grid-cols-7 divide-x md:grid">
+                {weekdays.map((name) => (
+                  <p
+                    key={name}
+                    className="border-b p-2 text-center text-sm text-muted-foreground"
+                  >
+                    {name}
+                  </p>
+                ))}
+                {days.map((date) => (
+                  <button
+                    key={date}
+                    type="button"
+                    onClick={() => void show(date)}
+                    aria-label={displayWeddingDate(date)}
+                    aria-pressed={date === day}
+                    className={
+                      "flex min-h-24 min-w-0 flex-col items-stretch gap-1 border-b p-2 text-left hover:bg-primary-tint " +
+                      (date === day
+                        ? "bg-primary-tint "
+                        : date < from || date > to
+                          ? "bg-background "
+                          : "")
                     }
-                  </span>
-                  <strong>{Number(date.slice(-2))}</strong>
-                </button>
-              ))}
+                  >
+                    <span className="block text-sm font-semibold">
+                      {Number(date.slice(-2))}
+                    </span>
+                    {on(date)
+                      .slice(0, 2)
+                      .map((item) => (
+                        <span
+                          key={item.kind + item.id}
+                          className="line-clamp-2 rounded bg-secondary px-1.5 py-0.5 text-xs wrap-anywhere"
+                        >
+                          {item.title}
+                        </span>
+                      ))}
+                    {on(date).length > 2 && (
+                      <span className="text-xs">
+                        +{on(date).length - 2} more
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1 border-b p-2 md:hidden">
+                {sideDays.map((date) => (
+                  <button
+                    key={date}
+                    type="button"
+                    aria-label={displayWeddingDate(date)}
+                    aria-pressed={date === day}
+                    onClick={() => void show(date)}
+                    className={
+                      "min-h-12 min-w-0 rounded-md text-xs " +
+                      (date === day
+                        ? "bg-primary text-primary-foreground"
+                        : "hover:bg-primary-tint")
+                    }
+                  >
+                    <span className="block">
+                      {
+                        weekdays[
+                          (new Date(date + "T00:00:00Z").getUTCDay() + 6) % 7
+                        ]
+                      }
+                    </span>
+                    <strong>{Number(date.slice(-2))}</strong>
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="space-y-3 p-4">
-              <h3 className="flex items-center gap-2 font-semibold">
+            <div className="space-y-3 p-4 @min-[70rem]:border-l">
+              <h3 className="card-title flex items-center gap-2">
                 <CalendarDays size={18} aria-hidden="true" />
                 {displayWeddingDate(day)}
               </h3>
@@ -253,7 +254,7 @@ export function WeddingCalendar({
                 </p>
               )}
             </div>
-          </>
+          </div>
         )}
       </section>
     </div>

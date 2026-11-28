@@ -324,8 +324,20 @@ test("public and invitation websites enforce event, livestream and cover visibil
       "Unassigned event",
     ]);
     expect(another.livestreams).toEqual([]);
-    await guestPage.setViewportSize({ width: 390, height: 844 });
+    await guestPage.setViewportSize({ width: 1920, height: 1080 });
     await guestPage.goto(credential.url);
+    const invitation = guestPage.getByRole("main");
+    const livestreams = guestPage.getByRole("region", {
+      name: "Livestream and recordings",
+    });
+    await expect(invitation).toBeVisible();
+    await expect(livestreams).toBeVisible();
+    const invitationBounds = await invitation.boundingBox();
+    const livestreamBounds = await livestreams.boundingBox();
+    expect(livestreamBounds?.x).toBe(invitationBounds?.x);
+    expect(livestreamBounds?.width).toBe(invitationBounds?.width);
+
+    await guestPage.setViewportSize({ width: 390, height: 844 });
     await guestPage
       .getByRole("button", { name: "View wedding website" })
       .click();
@@ -559,6 +571,12 @@ test("organizer editor, theme samples, publication and stream editing fit respon
   ).toBeVisible();
   await page.getByRole("button", { name: "Create website draft" }).click();
   await page.getByLabel("Welcome message").fill("Celebrate together.");
+  await page
+    .getByLabel("Couple introduction")
+    .fill("Our families brought us together.");
+  await page
+    .getByRole("combobox", { name: "Theme", exact: true })
+    .selectOption("MODERN_MINIMAL");
   await page.getByLabel("Who can view the website").selectOption("PUBLIC");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Website changes saved.")).toBeVisible();
@@ -595,7 +613,20 @@ test("organizer editor, theme samples, publication and stream editing fit respon
       .getByRole("link", { name: /\/w\// })
       .getAttribute("href");
     await visitor.goto(url!);
-    await expect(visitor.getByText("Celebrate together.")).toBeVisible();
+    const welcome = visitor.getByText("Celebrate together.");
+    await expect(welcome).toBeVisible();
+    const left = async (element: typeof welcome) =>
+      element.evaluate((node) => node.getBoundingClientRect().left);
+    expect(await left(welcome)).toBeCloseTo(
+      await left(visitor.getByRole("heading", { level: 1 })),
+    );
+    expect(
+      await left(visitor.getByText("Our families brought us together.")),
+    ).toBeCloseTo(
+      await left(
+        visitor.getByRole("heading", { name: "Wedding events", exact: true }),
+      ),
+    );
     await page.goto("/livestream");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "Add livestream" }).click();

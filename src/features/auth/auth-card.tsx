@@ -9,7 +9,7 @@ export function AuthCard({
   children: ReactNode;
 }) {
   return (
-    <main className="mx-auto grid min-h-dvh max-w-lg content-center gap-5 px-5 py-12 sm:px-8">
+    <main className="mx-auto grid min-h-dvh w-[calc(100%_-_2rem)] max-w-(--auth-content) content-center gap-5 py-12">
       <Link
         href="/"
         className="w-fit rounded text-sm font-semibold text-primary hover:underline"
@@ -22,7 +22,7 @@ export function AuthCard({
       >
         <h1
           id="account-heading"
-          className="font-editorial text-3xl font-medium wrap-anywhere tracking-tight sm:text-4xl"
+          className="page-title auth-title font-medium wrap-anywhere tracking-tight"
         >
           {title}
         </h1>

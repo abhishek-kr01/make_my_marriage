@@ -43,7 +43,7 @@ export default async function JoinWeddingPage() {
           <span className="inline-flex rounded-lg bg-primary-tint p-3 text-primary">
             <Mail size={22} aria-hidden="true" />
           </span>
-          <h1 className="font-editorial text-3xl">Join an existing wedding</h1>
+          <h1 className="page-title">Join an existing wedding</h1>
           <p className="text-muted-foreground">
             To protect wedding privacy, joining requires a secure invitation
             from a wedding Admin.

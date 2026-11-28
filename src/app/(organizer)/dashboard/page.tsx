@@ -5,6 +5,7 @@ import {
   CheckSquare,
   Heart,
   Store,
+  Timer,
   UsersRound,
   Wallet,
 } from "lucide-react";
@@ -18,6 +19,7 @@ import {
   WorkspaceUnavailable,
 } from "@/features/weddings/onboarding-frame";
 import { WorkspaceShell } from "@/features/weddings/workspace-shell";
+import { WorkspacePageHeader } from "@/features/weddings/workspace-page-header";
 import { WeddingDateForm } from "@/features/weddings/wedding-date-form";
 import {
   displayWeddingDate,
@@ -57,6 +59,8 @@ export default async function DashboardPage() {
   const days = wedding.weddingDate
     ? (Date.parse(wedding.weddingDate) - Date.parse(today)) / 86_400_000
     : null;
+  const showCountdown =
+    wedding.status === "PLANNING" && days !== null && days >= 0;
   const metrics = [
     {
       label: "Guests confirmed",
@@ -132,86 +136,117 @@ export default async function DashboardPage() {
       account={{ ...account, membership: access.membership }}
       wedding={wedding}
     >
-      <div className="space-y-6">
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-muted-foreground">
-            {displayWeddingDate(today)}
-          </p>
-          <h1 className="break-words font-editorial text-4xl sm:text-5xl">
-            Welcome, {firstName}.
-          </h1>
-          <p className="text-muted-foreground">
-            Here’s what’s happening in your wedding workspace.
-          </p>
-        </div>
-        <section
-          aria-labelledby="wedding-title"
-          className="flex flex-wrap items-start gap-4 rounded-xl border bg-card p-5 sm:p-6"
-        >
-          <span className="rounded-lg bg-primary-tint p-3 text-primary">
-            <Heart size={23} aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex-1 space-y-2">
-            <p className="break-words text-sm font-medium text-primary">
-              {wedding.couple.partnerOneName} &amp;{" "}
-              {wedding.couple.partnerTwoName}{" "}
-              <span className="ml-1 inline-block rounded-full bg-primary-tint px-2 py-1 text-xs">
-                {access.membership.role === "ADMIN" ? "Admin" : "Manager"}
-              </span>
-            </p>
-            <h2
-              id="wedding-title"
-              className="break-words font-editorial text-3xl"
+      <div className="workspace-page">
+        <WorkspacePageHeader
+          title={`Welcome, ${firstName}.`}
+          description="Here’s what’s happening in your wedding workspace."
+          actions={
+            <time
+              dateTime={today}
+              className="text-sm font-medium text-muted-foreground"
             >
-              {wedding.title}
-            </h2>
-            <p className="break-words text-sm text-muted-foreground">
-              {wedding.status === "COMPLETED" ? "Wedding completed · " : ""}
-              {wedding.weddingDate
-                ? displayWeddingDate(wedding.weddingDate)
-                : "Wedding date not set yet"}
-              {wedding.location?.city ? " · " + wedding.location.city : ""}
-              {days !== null && days > 0 && wedding.status === "PLANNING"
-                ? " · " + days + (days === 1 ? " day to go" : " days to go")
-                : ""}
-              {days === 0 && wedding.status === "PLANNING" ? " · Today" : ""}
-            </p>
-            {!wedding.weddingDate && (
-              <p className="text-sm text-muted-foreground">
-                Add your wedding date whenever you’re ready.
-              </p>
-            )}
-            <WeddingDateForm date={wedding.weddingDate} />
-          </div>
-        </section>
-        <div
-          aria-label="Wedding summary"
-          className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-5"
-        >
-          {metrics.map(({ label, value, detail, icon: Icon }) => (
+              {displayWeddingDate(today)}
+            </time>
+          }
+        />
+        <div className="space-y-4">
+          <div className="min-w-0">
             <section
-              key={label}
-              className="min-w-0 space-y-2 rounded-xl border bg-card p-3 sm:p-5"
+              aria-labelledby="wedding-title"
+              className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-2 rounded-xl border bg-card p-4 @sm:p-5 @2xl:grid-cols-[auto_minmax(0,1fr)_auto]"
             >
-              <Icon size={19} className="text-primary" aria-hidden="true" />
-              <h2 className="text-sm font-medium text-muted-foreground">
-                {label}
-              </h2>
-              <p className="break-words text-lg font-semibold tabular-nums sm:text-2xl">
-                {value}
-              </p>
-              <p className="text-xs text-muted-foreground">{detail}</p>
+              <span className="rounded-lg bg-primary-tint p-3 text-primary">
+                <Heart size={23} aria-hidden="true" />
+              </span>
+              <div className="min-w-0 space-y-1">
+                <p className="break-words text-sm font-medium text-primary">
+                  {wedding.couple.partnerOneName} &amp;{" "}
+                  {wedding.couple.partnerTwoName}{" "}
+                  <span className="ml-1 inline-block rounded-full bg-primary-tint px-2 py-1 text-xs">
+                    {access.membership.role === "ADMIN" ? "Admin" : "Manager"}
+                  </span>
+                </p>
+                <h2
+                  id="wedding-title"
+                  className="card-title font-editorial font-medium"
+                >
+                  {wedding.title}
+                </h2>
+                <p className="break-words text-sm text-muted-foreground">
+                  {wedding.status === "COMPLETED" ? "Wedding completed · " : ""}
+                  {wedding.weddingDate
+                    ? displayWeddingDate(wedding.weddingDate)
+                    : "Wedding date not set yet"}
+                  {wedding.location?.city ? " · " + wedding.location.city : ""}
+                </p>
+                {!wedding.weddingDate && (
+                  <p className="text-sm text-muted-foreground">
+                    Add your wedding date whenever you’re ready.
+                  </p>
+                )}
+              </div>
+              <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 @sm:col-span-1 @sm:col-start-2 @2xl:col-start-3 @2xl:row-start-1 @2xl:self-center @2xl:justify-end">
+                {showCountdown && (
+                  <div
+                    role="group"
+                    aria-label="Wedding countdown"
+                    className="flex min-w-0 items-center gap-3 rounded-lg bg-primary-tint px-4 py-2 text-primary"
+                  >
+                    <Timer size={20} aria-hidden="true" className="shrink-0" />
+                    <div className="min-w-0 wrap-anywhere">
+                      <p className="text-xs font-medium">Wedding countdown</p>
+                      {days === 0 ? (
+                        <p className="text-base font-semibold">
+                          Wedding day is here
+                        </p>
+                      ) : (
+                        <p className="text-sm font-medium">
+                          <span className="text-2xl leading-tight font-semibold tabular-nums">
+                            {count.format(days)}
+                          </span>{" "}
+                          {days === 1 ? "day to go" : "days to go"}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+                <WeddingDateForm date={wedding.weddingDate} />
+              </div>
             </section>
-          ))}
+          </div>
+          <div
+            aria-label="Wedding summary"
+            className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 wrap-anywhere @lg:grid-cols-3 @min-[56rem]:grid-cols-5 @min-[56rem]:gap-4"
+          >
+            {metrics.map(({ label, value, detail, icon: Icon }) => (
+              <section
+                key={label}
+                className="min-w-0 rounded-xl border bg-card p-3 @sm:p-4 @min-[68rem]:flex @min-[68rem]:items-start @min-[68rem]:gap-3"
+              >
+                <span className="mb-2 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-primary-tint text-primary @min-[68rem]:mb-0">
+                  <Icon size={18} aria-hidden="true" />
+                </span>
+                <div className="min-w-0 space-y-1">
+                  <h2 className="text-[0.875rem] font-medium text-muted-foreground">
+                    {label}
+                  </h2>
+                  <p className="break-words text-[1.625rem] leading-tight font-semibold tabular-nums @md:text-[1.75rem] @min-[68rem]:text-[2rem]">
+                    {value}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{detail}</p>
+                </div>
+              </section>
+            ))}
+          </div>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid items-start gap-4 @min-[48rem]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           {sections.map(({ title, empty, icon: Icon, items, href }) => (
             <section
               key={title}
-              className="min-w-0 space-y-4 rounded-xl border bg-card p-5"
+              className="workspace-card space-y-3 @min-[48rem]:first:row-span-2"
             >
-              <h2 className="flex items-center gap-2 font-semibold">
-                <Icon size={19} className="text-primary" aria-hidden="true" />
+              <h2 className="card-title flex items-center gap-2">
+                <Icon size={21} className="text-primary" aria-hidden="true" />
                 {title}
               </h2>
               {items.length ? (

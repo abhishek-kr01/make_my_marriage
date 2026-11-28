@@ -59,8 +59,19 @@ test("registers from the homepage, restores a session, and signs out", async ({
   const refresh = page.waitForResponse(
     (response) => new URL(response.url()).pathname === `${api}/refresh`,
   );
-  await page.goto("/login");
+  await page.goto("/");
   expect((await refresh).status()).toBe(200);
+  const setup = page
+    .getByRole("main")
+    .getByRole("link", { name: "Continue setup" });
+  await expect(setup).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Sign in", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Start Planning for Free" }),
+  ).toHaveCount(0);
+  await setup.click();
   await expect(page).toHaveURL(/\/welcome$/);
   await expect(welcome).toBeVisible();
 

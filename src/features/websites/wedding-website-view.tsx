@@ -80,6 +80,7 @@ export function WeddingWebsiteView({
   today?: string;
 }) {
   const style = themeStyles[site.theme];
+  const centered = style.align === "text-center" ? " mx-auto" : "";
   const accent = site.primaryColor ?? style.accent;
   const titleFont = site.fontKey ? fonts[site.fontKey] : style.title;
   const scheme = {
@@ -101,10 +102,10 @@ export function WeddingWebsiteView({
       className="@container min-w-0 text-[#252323]"
       style={{ ...scheme, backgroundColor: style.background }}
     >
-      <div className="mx-auto max-w-5xl space-y-8 p-4 @sm:space-y-11 @sm:p-8 @lg:p-12">
+      <div className="public-container [--public-content:75rem] [--public-gutter:clamp(16px,3.125cqi,40px)] space-y-8 py-4 @sm:space-y-10 @sm:py-7 @lg:py-9">
         {children}
         <header
-          className={`relative isolate overflow-hidden border-[var(--site-border)] bg-[var(--site-surface)] px-5 py-12 @sm:px-10 @sm:py-16 ${style.hero} ${style.align}`}
+          className={`relative isolate overflow-hidden border-[var(--site-border)] bg-[var(--site-surface)] px-5 py-10 @sm:px-8 @sm:py-13 ${style.hero} ${style.align}`}
         >
           <span
             aria-hidden="true"
@@ -116,7 +117,7 @@ export function WeddingWebsiteView({
             </p>
           )}
           <h1
-            className={`text-[clamp(2rem,7cqi,4.5rem)] leading-tight break-words ${titleFont}`}
+            className={`text-[clamp(2rem,1.4rem+3cqi,3.5rem)] leading-[1.1] break-words ${titleFont}`}
           >
             {title}
           </h1>
@@ -129,12 +130,19 @@ export function WeddingWebsiteView({
             <div
               role="img"
               aria-label="Wedding cover"
-              className="mx-auto mt-6 aspect-video max-w-2xl rounded-lg bg-cover bg-center"
+              className={
+                "mt-6 aspect-video max-w-2xl rounded-lg bg-cover bg-center" +
+                centered
+              }
               style={{ backgroundImage: `url("${site.heroUrl}")` }}
             />
           )}
           {site.welcomeMessage && (
-            <p className="mt-5 whitespace-pre-wrap break-words">
+            <p
+              className={
+                "public-lead mt-5 whitespace-pre-wrap break-words" + centered
+              }
+            >
               {site.welcomeMessage}
             </p>
           )}
@@ -147,9 +155,9 @@ export function WeddingWebsiteView({
           )}
         </header>
         {site.sections.introduction && site.coupleIntroduction && (
-          <section className={style.align}>
+          <section className={"reading-measure " + style.align + centered}>
             <h2 className={`text-3xl ${titleFont}`}>Our story</h2>
-            <p className="mt-3 whitespace-pre-wrap break-words">
+            <p className="reading-measure mt-3 whitespace-pre-wrap break-words">
               {site.coupleIntroduction}
             </p>
           </section>
@@ -157,15 +165,13 @@ export function WeddingWebsiteView({
         {site.sections.events && site.events.length > 0 && (
           <section className="space-y-4" aria-label="Wedding events">
             <h2 className={`text-3xl ${titleFont}`}>Wedding events</h2>
-            <div className="grid gap-3 @md:grid-cols-2">
+            <div className="grid gap-4 @md:grid-cols-2 @5xl:grid-cols-3">
               {site.events.map((event) => (
                 <article
                   key={event.id}
                   className="min-w-0 rounded-xl border border-[var(--site-border)] bg-[var(--site-surface)] p-5"
                 >
-                  <h3 className={`text-2xl break-words ${titleFont}`}>
-                    {event.name}
-                  </h3>
+                  <h3 className={`card-title ${titleFont}`}>{event.name}</h3>
                   {event.localStartDate && (
                     <p className="mt-3 flex items-start gap-2 text-sm">
                       <CalendarDays
@@ -219,7 +225,7 @@ export function WeddingWebsiteView({
                     </div>
                   )}
                   {event.description && (
-                    <p className="mt-3 whitespace-pre-wrap break-words">
+                    <p className="reading-measure mt-3 whitespace-pre-wrap break-words">
                       {event.description}
                     </p>
                   )}

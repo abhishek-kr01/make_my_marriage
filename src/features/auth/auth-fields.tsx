@@ -3,7 +3,7 @@
 import { useState, type ComponentProps } from "react";
 
 export const accountInputClass =
-  "mt-1 block min-h-12 w-full rounded-md border bg-card px-3.5 py-2 text-base placeholder:text-muted-foreground aria-invalid:border-destructive disabled:bg-background disabled:text-muted-foreground lg:min-h-11";
+  "field-control mt-1.5 block w-full rounded-md border bg-card px-3.5 py-2.5 placeholder:text-muted-foreground aria-invalid:border-destructive disabled:bg-background disabled:text-muted-foreground";
 
 export function PasswordInput(
   props: Omit<ComponentProps<"input">, "type" | "className">,

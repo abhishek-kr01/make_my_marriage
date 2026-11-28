@@ -1,4 +1,6 @@
 "use client";
+
+import { WorkspacePageHeader } from "@/features/weddings/workspace-page-header";
 import { useState, type FormEvent } from "react";
 import Image from "next/image";
 import { ChevronRight, UserPlus } from "lucide-react";
@@ -46,9 +48,8 @@ type Delivery = {
   purpose: string;
 };
 const api = "/api/v1/guests";
-const selectClass =
-  "min-h-11 max-w-full rounded-md border bg-card px-3 text-sm";
-const card = "min-w-0 rounded-xl border bg-card p-4";
+const selectClass = "field-control max-w-full rounded-md border bg-card px-3";
+const card = "workspace-card";
 const titles = {
   create: "Add guest group",
   import: "Import guest CSV",
@@ -269,20 +270,16 @@ export function GuestWorkspace({
   const all =
     rows.data.length > 0 && rows.data.every((row) => selected.includes(row.id));
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="font-editorial text-4xl sm:text-5xl">
-            {invitations ? "Invitations & RSVP" : "Guests"}
-          </h1>
-          <p className="text-muted-foreground">
-            {invitations
-              ? "Track invitation access, guest responses, and email delivery."
-              : "Each guest group has one invitation and one RSVP."}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {invitations ? (
+    <div className="workspace-page">
+      <WorkspacePageHeader
+        title={invitations ? "Invitations & RSVP" : "Guests"}
+        description={
+          invitations
+            ? "Track invitation access, guest responses, and email delivery."
+            : "Each guest group has one invitation and one RSVP."
+        }
+        actions={
+          invitations ? (
             <>
               <button
                 className={secondary}
@@ -321,9 +318,9 @@ export function GuestWorkspace({
                 Add guest
               </button>
             </>
-          )}
-        </div>
-      </header>
+          )
+        }
+      />
       {notice && (
         <p
           role="status"
@@ -334,7 +331,7 @@ export function GuestWorkspace({
       )}
       <section
         aria-label="Guest totals"
-        className="grid grid-cols-2 gap-3 xl:grid-cols-4"
+        className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 sm:grid-cols-4 xl:gap-4"
       >
         {(
           [
@@ -428,7 +425,7 @@ export function GuestWorkspace({
             className={card + " flex flex-wrap items-end gap-3"}
             onSubmit={filter}
           >
-            <label className="block min-w-0 max-w-full text-xs font-semibold">
+            <label className="block w-full min-w-0 text-sm font-semibold sm:w-64 xl:w-72">
               Search
               <input
                 type="search"
@@ -438,7 +435,7 @@ export function GuestWorkspace({
                 defaultValue={filters.q}
               />
             </label>
-            <label className="block min-w-0 max-w-full text-xs font-semibold">
+            <label className="block min-w-0 max-w-full text-sm font-semibold">
               Category
               <input
                 name="category"
@@ -447,7 +444,7 @@ export function GuestWorkspace({
                 defaultValue={filters.category}
               />
             </label>
-            <label className="grid max-w-full gap-1 text-xs font-semibold">
+            <label className="grid max-w-full gap-1 text-sm font-semibold">
               Family side
               <select
                 className={selectClass}
@@ -458,7 +455,7 @@ export function GuestWorkspace({
                 {options(familySides)}
               </select>
             </label>
-            <label className="grid max-w-full gap-1 text-xs font-semibold">
+            <label className="grid max-w-full gap-1 text-sm font-semibold">
               Event
               <select
                 className={selectClass}
@@ -473,7 +470,7 @@ export function GuestWorkspace({
                 ))}
               </select>
             </label>
-            <label className="grid max-w-full gap-1 text-xs font-semibold">
+            <label className="grid max-w-full gap-1 text-sm font-semibold">
               Invitation status
               <select
                 className={selectClass}
@@ -484,7 +481,7 @@ export function GuestWorkspace({
                 {options(invitationStates)}
               </select>
             </label>
-            <label className="grid max-w-full gap-1 text-xs font-semibold">
+            <label className="grid max-w-full gap-1 text-sm font-semibold">
               RSVP status
               <select
                 className={selectClass}
@@ -683,6 +680,7 @@ export function GuestWorkspace({
       {editor && (
         <GuestDialog
           title={titles[editor.type]}
+          wide={editor.type === "import"}
           pending={pending}
           close={() => open(null)}
         >

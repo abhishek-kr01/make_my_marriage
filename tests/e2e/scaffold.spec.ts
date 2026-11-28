@@ -240,6 +240,29 @@ test("keeps FAQ keyboard focus below the sticky header", async ({ page }) => {
   expect(target?.y).toBeGreaterThanOrEqual(header.y + header.height);
 });
 
+test("keeps the sample wedding anchor below a wrapped header", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("/");
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  await page.evaluate(() => document.fonts.ready);
+
+  await page.getByRole("link", { name: "See a sample wedding" }).click();
+  await expect(page).toHaveURL(/#sample-wedding$/);
+  await expect
+    .poll(() =>
+      page.locator("#sample-wedding").evaluate((section) => {
+        const header = document.querySelector(".home-header");
+        return (
+          section.getBoundingClientRect().top -
+          (header?.getBoundingClientRect().bottom ?? Infinity)
+        );
+      }),
+    )
+    .toBeGreaterThanOrEqual(0);
+});
+
 test("offers a route home from a missing page", async ({ page }) => {
   const response = await page.goto("/missing-page");
 

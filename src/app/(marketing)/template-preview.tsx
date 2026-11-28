@@ -28,9 +28,9 @@ export function TemplatePreview({
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
-        className="fixed inset-0 m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-auto rounded-2xl border bg-card p-5 text-foreground shadow-sm backdrop:bg-foreground/40 sm:p-6"
+        className="fixed inset-0 dialog-panel rounded-2xl border bg-card text-foreground shadow-sm backdrop:bg-foreground/40"
       >
-        <h3 id={titleId} className="font-editorial text-2xl sm:text-[1.75rem]">
+        <h3 id={titleId} className="dialog-title">
           {name} preview
         </h3>
         <div className={`mt-4 rounded-xl border p-5 text-center ${style}`}>

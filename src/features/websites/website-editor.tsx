@@ -1,5 +1,7 @@
 "use client";
 
+import { WorkspacePageHeader } from "@/features/weddings/workspace-page-header";
+
 import { useState, type FormEvent } from "react";
 import { Eye, Globe2, Monitor, Smartphone } from "lucide-react";
 import { accountInputClass } from "@/features/auth/auth-fields";
@@ -271,41 +273,42 @@ export function WebsiteEditor({
   );
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-editorial text-4xl">Wedding website</h1>
-          <p className="mt-1 text-muted-foreground">
-            Create and share your wedding website.
-          </p>
-        </div>
-        {saved && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-primary-tint px-3 py-1 text-sm font-medium text-primary">
-              {siteStatus[saved.status]}
-            </span>
-            <button className={secondary} onClick={() => setDialog("preview")}>
-              <Eye size={17} aria-hidden="true" /> Preview
-            </button>
-            {saved.status === "PUBLISHED" ? (
+    <div className="workspace-page">
+      <WorkspacePageHeader
+        title="Wedding website"
+        description="Create and share your wedding website."
+        actions={
+          saved && (
+            <>
+              <span className="rounded-full bg-primary-tint px-3 py-1 text-sm font-medium text-primary">
+                {siteStatus[saved.status]}
+              </span>
               <button
                 className={secondary}
-                onClick={() => setDialog("unpublish")}
+                onClick={() => setDialog("preview")}
               >
-                Unpublish
+                <Eye size={17} aria-hidden="true" /> Preview
               </button>
-            ) : (
-              <button
-                className={primary}
-                disabled={dirty || pending}
-                onClick={() => setDialog("publish")}
-              >
-                Review and publish
-              </button>
-            )}
-          </div>
-        )}
-      </header>
+              {saved.status === "PUBLISHED" ? (
+                <button
+                  className={secondary}
+                  onClick={() => setDialog("unpublish")}
+                >
+                  Unpublish
+                </button>
+              ) : (
+                <button
+                  className={primary}
+                  disabled={dirty || pending}
+                  onClick={() => setDialog("publish")}
+                >
+                  Review and publish
+                </button>
+              )}
+            </>
+          )
+        }
+      />
       {notice && (
         <p role="status" className="rounded-lg border bg-card p-3 text-sm">
           {notice}
@@ -316,7 +319,7 @@ export function WebsiteEditor({
         <section className="grid gap-5 rounded-2xl border bg-card p-6 md:grid-cols-2 md:p-9">
           <div className="space-y-4">
             <Globe2 className="text-primary" aria-hidden="true" />
-            <h2 className="font-editorial text-3xl">
+            <h2 className="section-title">
               A website as personal as your wedding.
             </h2>
             <p className="text-muted-foreground">
@@ -334,7 +337,7 @@ export function WebsiteEditor({
       )}
       {!saved && choosing && (
         <section className="space-y-4">
-          <h2 className="font-editorial text-3xl">Choose a website theme</h2>
+          <h2 className="section-title">Choose a website theme</h2>
           <div className="grid gap-4 lg:grid-cols-3">
             {websiteThemes.map((option) => (
               <article
@@ -343,7 +346,7 @@ export function WebsiteEditor({
               >
                 <ThemeThumbnail theme={option.key} />
                 <div className="space-y-3 p-4">
-                  <h3 className="font-editorial text-2xl">{option.name}</h3>
+                  <h3 className="card-title font-editorial">{option.name}</h3>
                   <p className="text-sm text-muted-foreground">
                     {option.description}
                   </p>
@@ -416,11 +419,11 @@ export function WebsiteEditor({
               )}
             </div>
           )}
-          <div className="grid items-start gap-5 xl:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)]">
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(20rem,24rem)_minmax(0,1fr)] 2xl:gap-6">
             <form className="min-w-0 space-y-4" onSubmit={save}>
               <fieldset disabled={pending} className="min-w-0 space-y-4">
                 <section className="space-y-3 rounded-xl border bg-card p-4">
-                  <h2 className="font-editorial text-2xl">
+                  <h2 className="card-title font-editorial">
                     Website appearance
                   </h2>
                   <div className="space-y-2">
@@ -537,7 +540,7 @@ export function WebsiteEditor({
                   </label>
                 </section>
                 <section className="space-y-3 rounded-xl border bg-card p-4">
-                  <h2 className="font-editorial text-2xl">
+                  <h2 className="card-title font-editorial">
                     Website information
                   </h2>
                   <label className="block text-sm font-semibold">
@@ -586,7 +589,7 @@ export function WebsiteEditor({
                   </label>
                 </section>
                 <section className="space-y-3 rounded-xl border bg-card p-4">
-                  <h2 className="font-editorial text-2xl">
+                  <h2 className="card-title font-editorial">
                     Sections &amp; visibility
                   </h2>
                   <div className="grid grid-cols-2 gap-x-2">

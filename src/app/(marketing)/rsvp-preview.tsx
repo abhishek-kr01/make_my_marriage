@@ -9,7 +9,7 @@ export function RsvpPreview() {
 
   return (
     <form
-      className="mx-auto w-full max-w-sm rounded-2xl border bg-secondary/75 p-3 sm:p-5"
+      className="mx-auto w-full min-w-0 max-w-sm rounded-2xl border bg-secondary/75 p-3 sm:p-5"
       onSubmit={(event) => {
         event.preventDefault();
         const count = 1 + additional;
@@ -38,11 +38,11 @@ export function RsvpPreview() {
             Heritage Pavilion, Udaipur
           </p>
         </div>
-        <fieldset className="mt-5">
+        <fieldset className="mt-5 min-w-0">
           <legend className="mb-2 text-sm font-semibold">
             Will you attend?
           </legend>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-2">
             {["accept", "decline"].map((value) => (
               <label
                 key={value}
@@ -80,7 +80,7 @@ export function RsvpPreview() {
                   setAdditional(additional - 1);
                   setFeedback("");
                 }}
-                className="grid size-9 cursor-pointer place-items-center rounded-md border bg-card text-lg text-primary disabled:cursor-default disabled:opacity-40"
+                className="grid size-[44px] cursor-pointer place-items-center rounded-md border bg-card text-lg text-primary disabled:cursor-default disabled:opacity-40"
               >
                 −
               </button>
@@ -95,7 +95,7 @@ export function RsvpPreview() {
                   setAdditional(additional + 1);
                   setFeedback("");
                 }}
-                className="grid size-9 cursor-pointer place-items-center rounded-md border bg-card text-lg text-primary disabled:cursor-default disabled:opacity-40"
+                className="grid size-[44px] cursor-pointer place-items-center rounded-md border bg-card text-lg text-primary disabled:cursor-default disabled:opacity-40"
               >
                 +
               </button>

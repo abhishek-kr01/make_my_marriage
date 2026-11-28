@@ -103,6 +103,33 @@ Phase 0 and Milestones 1A, 1B, and 2 are approved. Milestone 3 passed local veri
 - The default Turbopack production build passed with Node 24.22.3 and npm 11.18.0. Lint, formatting, TypeScript, the unit test, and all 46 Playwright tests passed against three disposable databases. Fresh and repeated migrations verified six migration entries and 63 secondary indexes across 21 collections. The new tests cover concurrent slug and revision writes, cover access, guest credential revocation, Manager removal, event and stream visibility, recording replacement, and organizer and theme layouts at 320, 390, 768, 1024, and 1440 px. The storage and YouTube tests used local fixtures.
 - Reviewed current desktop, tablet, and mobile Stitch designs read-only. Hosted R2 verification, real YouTube playback in staging, live Resend inbox delivery, the hosted signed webhook and recurring email processor, and approval and verification of the ownership-conflict support procedure remain release gates.
 
+### 28 November 2026 — Reference-based application layout and typography
+
+- Applied the supplied reference’s width hierarchy to the current app. Public content caps at 1200px and public chrome at 1320px. The dashboard, calendar, and website editor can reach 1560px, planning and guest modules 1250px, and organizers 1152px. The organizer shell keeps 24–32px desktop gutters beside a 216–240px sidebar.
+- The dashboard has a separate wedding summary and metric grid, with upcoming events beside the task and expense panels on wide screens. The sample workspace follows the compact composition, and the calendar shows a side agenda when the container fits both views. Authentication, onboarding, invites, RSVP, and dialogs use dedicated widths. The role-specific Geist and Fraunces scale is recorded in `AGENTS.md`.
+- Reviewed the supplied ZIP’s presentation source and current Stitch frames. The ZIP, extracted source, screenshot gallery, and measurements stay in the ignored `docs/design/` directory.
+- Compared 304 baseline and 304 updated Chromium captures across 38 screens and interaction states at eight widths from 320 to 2560px. All updated layout checks passed with no page-level horizontal overflow. Lint, formatting, TypeScript, the unit test, all 46 Playwright regressions, and the default Turbopack production build passed locally.
+- Applied both review fixes. Modern Minimal keeps its welcome text, cover, and story left-aligned. The mobile More menu closes on same-tab navigation and preserves the focused link when opening a destination in a new tab. Regression assertions cover both behaviors.
+
+### 28 November 2026 — Universal layout and sizing guide
+
+- Applied the supplied sizing guide to the existing Stitch-based UI. Standard public content uses a 1320px rail, the sample workspace can reach 1560px, and FAQs use an 896px rail. The dashboard remains capped at 1560px and the calendar, Kanban, and guest roster can use up to 1728px. Focused forms, RSVP, and wedding details keep dedicated widths.
+- Refined dialog title and width, mobile navigation targets, workspace gutters, and content-based grids. Added text wrapping for enlarged interface text and documented the standards in `AGENTS.md` and the ignored design manifest.
+- On 29 November, lint, formatting, TypeScript, the unit test, all 46 Playwright regressions, and the final Turbopack build passed. Chromium captured and passed 304 viewport checks across 38 screens and states, plus 27 representative checks with text enlarged to 200% at 320px, 390px, and 1280px. The local comparison includes computed widths and paired screenshots.
+
+### 29 November 2026 — Organizer workspace layout consistency
+
+- Unified the organizer content width, title hierarchy, header actions, and section spacing across Overview, Calendar, Events, Tasks & checklists, Expenses, My vendors, Guests, Invitations & RSVP, Wedding website, Livestream, and Organizers. Wide data views and focused controls adapt inside the common 1560px rail.
+- Help & Support points to the public FAQ. Discover vendors, Photo gallery, Reports, and Settings remain navigation placeholders.
+- Verified matching title position, title size, and content width across all 11 organizer routes at eight viewport widths. All 304 responsive captures and 27 enlarged-text checks passed in Chromium. The production build, TypeScript, lint, formatting, unit test, and 46 Playwright regressions passed locally.
+
+### 29 November 2026 — Onboarding review and correction
+
+- The homepage routes signed-in organizers to the dashboard or back to onboarding. The dashboard shows a countdown based on the saved wedding date and its timezone.
+- Wedding creation now includes a review step. Organizers can return to the form with all entered details intact and correct them before creation. The confirmation stays visible until the organizer chooses to enter the dashboard.
+- After creation, the dashboard supports changing or clearing the wedding date. The broader wedding settings slice still covers editing other saved details.
+- The production build, lint, formatting, the unit test, and all 47 local Playwright tests passed. Both onboarding steps passed checks at eight viewport widths and at 200% text enlargement on three representative widths.
+
 ## Next milestone
 
-Milestone 4 is approved for commit and push to `dev`. Receipt upload, download, and routine media cleanup remain in Milestone 5. Organizer-facing RSVP deadline settings and Places vendor discovery remain in Milestone 6.
+The Milestone 4 baseline at `f3438b1` passed GitHub Actions run `46159119235` with zero deployments. The application-wide layout and onboarding refinements are approved. Receipt upload, download, and routine media cleanup remain in Milestone 5. Editing saved wedding details, organizer-facing RSVP deadline settings, and Places vendor discovery remain in Milestone 6.

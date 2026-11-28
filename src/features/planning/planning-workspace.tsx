@@ -1,4 +1,6 @@
 "use client";
+
+import { WorkspacePageHeader } from "@/features/weddings/workspace-page-header";
 import {
   useEffect,
   useRef,
@@ -70,9 +72,9 @@ type Dependencies = Record<
   "tasks" | "expenses" | "vendors" | "guests" | "albums" | "livestreams",
   number
 >;
-const card = "min-w-0 rounded-xl border bg-card p-4 sm:p-5";
+const card = "workspace-card";
 const selectClass =
-  "min-h-11 max-w-full rounded-md border bg-card px-2.5 py-2 text-sm";
+  "field-control max-w-full rounded-md border bg-card px-3 py-2";
 const titleOf = (row: PlanningRecord) =>
   "name" in row
     ? row.name
@@ -108,13 +110,10 @@ function PlanningDialog({
         event.preventDefault();
         if (!pending) close();
       }}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-auto rounded-xl border bg-card p-5 text-foreground shadow-xl backdrop:bg-foreground/45 sm:p-6"
+      className="dialog-panel rounded-xl border bg-card text-foreground shadow-xl backdrop:bg-foreground/45"
     >
       <div className="mb-4 flex items-start justify-between gap-3">
-        <h2
-          id="planning-dialog-title"
-          className="break-words font-editorial text-3xl"
-        >
+        <h2 id="planning-dialog-title" className="dialog-title">
           {heading}
         </h2>
         <button
@@ -568,7 +567,7 @@ export function PlanningWorkspace({
           </span>
         )}
         {kind === "tasks" && status && (
-          <label className="mt-3 block text-xs font-medium">
+          <label className="mt-3 block text-sm font-medium">
             Change status
             <select
               aria-label={"Change status for " + titleOf(row)}
@@ -616,32 +615,32 @@ export function PlanningWorkspace({
   }
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <h1 className="font-editorial text-4xl sm:text-5xl">{title}</h1>
-          <p className="text-muted-foreground">{subtitle}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {kind === "tasks" && (
+    <div className="workspace-page">
+      <WorkspacePageHeader
+        title={title}
+        description={subtitle}
+        actions={
+          <>
+            {kind === "tasks" && (
+              <button
+                className={secondary}
+                type="button"
+                onClick={() => open({ type: "templates" })}
+              >
+                Browse templates
+              </button>
+            )}
             <button
-              className={secondary}
+              className={primary}
               type="button"
-              onClick={() => open({ type: "templates" })}
+              onClick={() => open({ type: "create" })}
             >
-              Browse templates
+              <Plus size={17} />
+              {add}
             </button>
-          )}
-          <button
-            className={primary}
-            type="button"
-            onClick={() => open({ type: "create" })}
-          >
-            <Plus size={17} />
-            {add}
-          </button>
-        </div>
-      </header>
+          </>
+        }
+      />
       {summary && (
         <section className={card + " space-y-3"} aria-label="Expense totals">
           <p className="font-semibold">
@@ -726,7 +725,7 @@ export function PlanningWorkspace({
         onSubmit={filter}
         className={card + " flex flex-wrap items-end gap-3"}
       >
-        <label className="block min-w-0 text-xs font-medium">
+        <label className="block w-full min-w-0 text-sm font-medium sm:w-64 xl:w-72">
           Search
           <input
             type="search"
@@ -737,7 +736,7 @@ export function PlanningWorkspace({
           />
         </label>
         {kind !== "expenses" && (
-          <label className="grid gap-1 text-xs font-medium">
+          <label className="grid gap-1 text-sm font-medium">
             Status
             <select
               name="status"
@@ -756,7 +755,7 @@ export function PlanningWorkspace({
           </label>
         )}
         {(kind === "expenses" || kind === "vendors") && (
-          <label className="grid gap-1 text-xs font-medium">
+          <label className="grid gap-1 text-sm font-medium">
             Category
             <select
               name="category"
@@ -769,7 +768,7 @@ export function PlanningWorkspace({
           </label>
         )}
         {kind !== "events" && (
-          <label className="grid min-w-0 gap-1 text-xs font-medium">
+          <label className="grid min-w-0 gap-1 text-sm font-medium">
             Event
             <select
               name="eventId"
@@ -786,7 +785,7 @@ export function PlanningWorkspace({
           </label>
         )}
         {kind === "events" && (
-          <label className="grid gap-1 text-xs font-medium">
+          <label className="grid gap-1 text-sm font-medium">
             Visibility
             <select
               name="visibility"
@@ -800,7 +799,7 @@ export function PlanningWorkspace({
         )}
         {(kind === "events" || kind === "expenses") &&
           ["from", "to"].map((date) => (
-            <label key={date} className="grid gap-1 text-xs font-medium">
+            <label key={date} className="grid gap-1 text-sm font-medium">
               {titleCase(date)}
               <input
                 className={selectClass}
@@ -812,7 +811,7 @@ export function PlanningWorkspace({
           ))}
         {kind === "expenses" && (
           <>
-            <label className="grid min-w-0 gap-1 text-xs font-medium">
+            <label className="grid min-w-0 gap-1 text-sm font-medium">
               Vendor
               <select
                 name="vendorId"
@@ -827,7 +826,7 @@ export function PlanningWorkspace({
                 ))}
               </select>
             </label>
-            <label className="grid gap-1 text-xs font-medium">
+            <label className="grid gap-1 text-sm font-medium">
               Payment method
               <select
                 name="paymentMethod"
@@ -842,7 +841,7 @@ export function PlanningWorkspace({
         )}
         {kind === "tasks" && (
           <>
-            <label className="grid gap-1 text-xs font-medium">
+            <label className="grid gap-1 text-sm font-medium">
               Priority
               <select
                 name="priority"
@@ -928,7 +927,7 @@ export function PlanningWorkspace({
         </p>
       ) : listing.data.length ? (
         board && kind === "tasks" ? (
-          <div className="grid gap-3 xl:grid-cols-3">
+          <div className="grid items-start gap-4 @min-[48rem]:grid-cols-3">
             {taskStatuses.map((status) => (
               <section
                 key={status}
@@ -953,9 +952,7 @@ export function PlanningWorkspace({
             ))}
           </div>
         ) : (
-          <ul className="grid gap-3 min-[1200px]:grid-cols-2">
-            {listing.data.map(rowCard)}
-          </ul>
+          <ul className="record-grid">{listing.data.map(rowCard)}</ul>
         )
       ) : (
         !loadError && (

@@ -36,20 +36,18 @@ export default async function WelcomePage() {
   return (
     <OnboardingFrame>
       <div className="mx-auto mb-8 max-w-2xl space-y-3 text-center sm:mb-10">
-        <h1 className="font-editorial text-4xl leading-tight sm:text-5xl">
-          Something beautiful is about to begin.
-        </h1>
+        <h1 className="page-title">Something beautiful is about to begin.</h1>
         <p className="text-pretty text-muted-foreground">
           Start a new wedding workspace or join an existing one with an
           organizer invitation.
         </p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="mx-auto grid max-w-[60rem] gap-4 sm:grid-cols-2 lg:gap-6">
         <section className="flex flex-col items-start gap-4 rounded-xl border bg-card p-5 sm:p-7">
           <span className="rounded-lg bg-primary-tint p-3 text-primary">
             <Plus aria-hidden="true" size={22} />
           </span>
-          <h2 className="font-editorial text-2xl">Create a wedding</h2>
+          <h2 className="card-title font-editorial">Create a wedding</h2>
           <p className="grow text-muted-foreground">
             Set up a shared workspace for your ceremonies, guests, and expenses.
             You’ll be its first Admin.
@@ -62,7 +60,7 @@ export default async function WelcomePage() {
           <span className="rounded-lg bg-secondary p-3 text-primary">
             <Mail aria-hidden="true" size={22} />
           </span>
-          <h2 className="font-editorial text-2xl">Join a wedding</h2>
+          <h2 className="card-title font-editorial">Join a wedding</h2>
           <p className="grow text-muted-foreground">
             Joining a partner or family member? Use the secure organizer
             invitation sent to your email.

@@ -97,18 +97,20 @@ function NavItem({
   collapsed = false,
   bottom = false,
   onHint,
+  onNavigate,
 }: {
   item: Item;
   collapsed?: boolean;
   bottom?: boolean;
   onHint?: (hint: Hint | null) => void;
+  onNavigate?: () => void;
 }) {
   const pathname = usePathname();
   const active = item.href === pathname;
   const classes = [
     "flex min-h-11 items-center rounded-md text-sm font-medium",
     bottom
-      ? "flex-col justify-center gap-1 px-1 py-1 text-xs"
+      ? "min-w-0 flex-col justify-center gap-1 py-1 text-center text-xs wrap-anywhere"
       : collapsed
         ? "justify-center px-2"
         : "gap-3 px-3",
@@ -120,7 +122,11 @@ function NavItem({
   ].join(" ");
   const content = (
     <>
-      <item.icon aria-hidden="true" size={18} className="shrink-0" />
+      <item.icon
+        aria-hidden="true"
+        size={bottom ? 20 : 19}
+        className="shrink-0"
+      />
       <span className={collapsed ? "sr-only" : "min-w-0"}>{item.label}</span>
     </>
   );
@@ -146,6 +152,7 @@ function NavItem({
       href={item.href}
       className={classes}
       aria-current={active ? "page" : undefined}
+      onNavigate={onNavigate}
       {...hintEvents}
     >
       {content}
@@ -203,7 +210,7 @@ export function WorkspaceShell({
     >
       <div className="min-h-dvh lg:flex">
         <aside
-          className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-card lg:flex ${collapsed ? "w-18" : "w-62"}`}
+          className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-card lg:flex ${collapsed ? "w-18" : "w-(--workspace-sidebar)"}`}
         >
           <div className="space-y-4 border-b px-3 py-4">
             <Link
@@ -238,7 +245,7 @@ export function WorkspaceShell({
           </div>
           <nav
             aria-label="Workspace navigation"
-            className="grow space-y-4 overflow-y-auto px-3 py-4"
+            className="grow space-y-4 overflow-y-auto overscroll-contain px-3 py-4 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]"
             onScroll={() => setHint(null)}
           >
             {groups.map((group) => (
@@ -274,9 +281,9 @@ export function WorkspaceShell({
             </span>
           )}
         </aside>
-        <div className="min-w-0 grow">
+        <div className="min-w-0 flex-1">
           <header className="sticky top-0 z-20 border-b bg-card">
-            <div className="mx-auto flex min-h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+            <div className="workspace-gutter flex min-h-16 items-center gap-3 lg:min-h-17">
               <button
                 type="button"
                 onClick={() => {
@@ -339,18 +346,24 @@ export function WorkspaceShell({
               </details>
             </div>
           </header>
-          <main className="mx-auto max-w-7xl px-4 py-6 pb-28 sm:px-6 lg:px-8 lg:pb-10">
+          <main className="workspace-gutter min-w-0 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pt-7 lg:pb-10">
             {children}
           </main>
         </div>
         <nav
           aria-label="Mobile workspace navigation"
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && more) {
+              setMore(false);
+              document.getElementById("workspace-more-toggle")?.focus();
+            }
+          }}
           className="fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
         >
           {more && (
             <div
               id="workspace-more"
-              className="max-h-[60dvh] overflow-y-auto border-b px-4 py-3"
+              className="max-h-[min(65dvh,32rem)] overflow-y-auto overscroll-contain border-b px-4 py-3"
             >
               {groups.map((group) => (
                 <div key={group.label} className="mb-3">
@@ -360,25 +373,35 @@ export function WorkspaceShell({
                   {group.items
                     .filter((item) => !primaryLabels.has(item.label))
                     .map((item) => (
-                      <NavItem key={item.label} item={item} />
+                      <NavItem
+                        key={item.label}
+                        item={item}
+                        onNavigate={() => setMore(false)}
+                      />
                     ))}
                 </div>
               ))}
               <SignOutButton compact />
             </div>
           )}
-          <div className="grid grid-cols-5 gap-1 px-2 py-1">
+          <div className="grid min-h-16 grid-cols-5 gap-1 px-2 py-1">
             {mobile.map((item) => (
-              <NavItem key={item.label} item={item} bottom />
+              <NavItem
+                key={item.label}
+                item={item}
+                bottom
+                onNavigate={() => setMore(false)}
+              />
             ))}
             <button
+              id="workspace-more-toggle"
               type="button"
               aria-expanded={more}
               aria-controls={more ? "workspace-more" : undefined}
               onClick={() => setMore(!more)}
               className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-md p-1 text-xs font-medium text-primary"
             >
-              <Menu aria-hidden="true" size={18} /> More
+              <Menu aria-hidden="true" size={20} /> More
             </button>
           </div>
         </nav>

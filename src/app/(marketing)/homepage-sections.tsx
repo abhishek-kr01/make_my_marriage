@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { HomeBrand } from "./home-brand";
+import { HomeGuestOnly, HomePlanningLink } from "./home-session";
 import { RsvpPreview } from "./rsvp-preview";
 import { TemplatePreview } from "./template-preview";
 
@@ -187,12 +188,11 @@ const qrPreview = [
   "1111100110010",
 ].join("");
 
-const sectionWidth = "mx-auto max-w-7xl px-5 md:px-8 lg:px-16";
-const sectionSpace = "py-16 md:py-28";
+const sectionWidth = "public-container";
+const sectionSpace = "py-12 md:py-20";
 const headingStyle =
-  "max-w-2xl font-editorial text-3xl/9 font-medium tracking-tight text-balance md:text-5xl/[1.125]";
-const detailStyle =
-  "mt-4 max-w-2xl text-base/6 text-pretty text-muted-foreground md:text-lg/7";
+  "section-title max-w-[30ch] font-medium tracking-tight text-balance";
+const detailStyle = "mt-3 public-lead text-pretty text-muted-foreground";
 
 function FeatureCard({
   label,
@@ -207,12 +207,10 @@ function FeatureCard({
 }) {
   return (
     <article
-      className={"min-w-0 rounded-xl border bg-card p-5 sm:p-7 " + className}
+      className={"min-w-0 rounded-xl border bg-card p-5 sm:p-6 " + className}
     >
       <p className="text-sm font-semibold text-primary">{label}</p>
-      <h3 className="mt-2 font-editorial text-2xl leading-tight sm:text-3xl">
-        {title}
-      </h3>
+      <h3 className="card-title mt-2 font-editorial font-medium">{title}</h3>
       <div className="mt-5">{children}</div>
     </article>
   );
@@ -305,7 +303,10 @@ function Features() {
                   ["Photography and film", "₹95,000"],
                   ["Decor and sound", "₹85,000"],
                 ].map(([category, amount]) => (
-                  <div key={category} className="flex justify-between gap-2">
+                  <div
+                    key={category}
+                    className="flex flex-wrap justify-between gap-2"
+                  >
                     <dt className="text-muted-foreground">{category}</dt>
                     <dd className="shrink-0 font-medium tabular-nums">
                       {amount}
@@ -463,7 +464,7 @@ function WebsiteTemplates() {
                   /w/aarav-meera
                 </div>
                 <div
-                  className={`flex min-h-44 flex-col justify-center p-3 lg:p-4 ${name === "Modern Minimal" ? "text-left" : "text-center"}`}
+                  className={`flex min-h-44 flex-col justify-center p-3 lg:min-h-48 lg:p-4 ${name === "Modern Minimal" ? "text-left" : "text-center"}`}
                 >
                   {monogram && (
                     <p
@@ -485,7 +486,7 @@ function WebsiteTemplates() {
                   {name === "Floral Romance" && (
                     <p className="mt-1 text-xs">12–14 January 2027 · Udaipur</p>
                   )}
-                  <div className="mt-3 flex flex-wrap justify-between gap-2 border-t pt-2 text-[0.6875rem]">
+                  <div className="mt-3 flex flex-wrap justify-between gap-2 border-t pt-2 text-xs">
                     {previewLinks.map((label) => (
                       <span key={label}>{label}</span>
                     ))}
@@ -520,7 +521,8 @@ function GuestExperience() {
     >
       <div
         className={
-          sectionWidth + " grid items-center gap-8 lg:grid-cols-2 lg:gap-16"
+          sectionWidth +
+          " grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-16"
         }
       >
         <div>
@@ -603,7 +605,7 @@ function GalleryPreview() {
             <p className="text-sm font-medium">Guest photo upload preview</p>
             <label
               htmlFor="sample-gallery-upload"
-              className="mt-1 block text-xs text-muted-foreground"
+              className="mt-1 block text-sm text-muted-foreground"
             >
               Sangeet album · 4 sample photos · 78%
             </label>
@@ -723,7 +725,7 @@ export function HomepageSections() {
             <div
               key={title}
               className={
-                "rounded-2xl border p-5 sm:p-7 " +
+                "rounded-2xl border p-5 sm:p-6 " +
                 (index === 0
                   ? "bg-secondary/30"
                   : "border-primary/20 bg-primary-tint")
@@ -864,12 +866,12 @@ export function HomepageSections() {
         id="faqs"
         tabIndex={-1}
         aria-labelledby="faqs-heading"
-        className={"mx-auto max-w-4xl px-5 md:px-8 lg:px-16 " + sectionSpace}
+        className={sectionWidth + " public-faq " + sectionSpace}
       >
         <h2 id="faqs-heading" className={headingStyle}>
           A few things you might be wondering.
         </h2>
-        <div className="mt-8 divide-y border-y md:mt-12">
+        <div className="mt-6 divide-y border-y md:mt-8">
           {faqs.map(([question, answer], index) => (
             <details
               key={question}
@@ -892,7 +894,9 @@ export function HomepageSections() {
                   <path d="m6 9 6 6 6-6" />
                 </svg>
               </summary>
-              <p className="pb-5 text-base/7 text-muted-foreground">{answer}</p>
+              <p className="reading-measure pb-5 text-base/7 text-muted-foreground">
+                {answer}
+              </p>
             </details>
           ))}
         </div>
@@ -900,31 +904,36 @@ export function HomepageSections() {
 
       <section
         aria-labelledby="closing-heading"
-        className={sectionWidth + " pb-16 md:pb-28"}
+        className={sectionWidth + " pb-14 md:pb-20"}
       >
-        <div className="rounded-[1.25rem] border border-primary/10 bg-primary-tint px-5 py-10 text-center md:px-8 md:py-16">
-          <h2 id="closing-heading" className={headingStyle + " mx-auto"}>
-            Less managing. More celebrating.
-          </h2>
-          <p className="mx-auto mt-4 max-w-xl text-base/7 text-muted-foreground">
-            See how your ceremonies, people, and plans can come together in one
-            wedding workspace.
-          </p>
-          <a
-            href="#sample-wedding"
-            className="mt-6 inline-flex min-h-12 items-center rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover"
-          >
-            Explore the sample workspace
-          </a>
-          <figure className="mx-auto mt-8 max-w-md border-t border-primary/15 pt-4">
+        <div className="grid items-center gap-8 rounded-[1.25rem] border border-primary/10 bg-primary-tint px-5 py-10 text-center md:px-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-10 lg:p-10 lg:text-left">
+          <div>
+            <h2
+              id="closing-heading"
+              className={headingStyle + " mx-auto lg:mx-0"}
+            >
+              Less managing. More celebrating.
+            </h2>
+            <p className="public-lead mx-auto mt-4 text-muted-foreground lg:mx-0">
+              See how your ceremonies, people, and plans can come together in
+              one wedding workspace.
+            </p>
+            <a
+              href="#sample-wedding"
+              className="mt-6 inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover"
+            >
+              Explore the sample workspace
+            </a>
+          </div>
+          <figure className="mx-auto w-full max-w-2xl border-t border-primary/15 pt-5 text-center lg:border-t-0 lg:border-l lg:py-4 lg:pl-7">
             <figcaption className="text-xs font-medium text-muted-foreground">
               Illustrative figures · example values for this preview
             </figcaption>
-            <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
+            <dl className="mt-4 grid grid-cols-3 gap-2 text-xs sm:text-sm">
               {illustrativeFigures.map(({ label, value }) => (
                 <div key={label} className="flex flex-col-reverse">
                   <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="font-semibold text-primary tabular-nums">
+                  <dd className="text-base font-semibold text-primary tabular-nums sm:text-xl">
                     {value}
                   </dd>
                 </div>
@@ -939,9 +948,9 @@ export function HomepageSections() {
 
 export function HomeFooter() {
   return (
-    <footer className="border-t bg-background">
-      <div className={sectionWidth + " py-10 md:py-12"}>
-        <div className="grid grid-cols-2 gap-x-5 gap-y-7 border-b pb-8 md:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
+    <footer className="border-t bg-background wrap-anywhere">
+      <div className="public-container py-10 md:py-12">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-7 border-b pb-8 md:grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))] xl:gap-x-7">
           <div className="col-span-2 md:col-span-1">
             <HomeBrand />
             <p className="mt-3 text-sm text-muted-foreground">
@@ -968,12 +977,12 @@ export function HomeFooter() {
             className="grid content-start gap-2 text-sm text-muted-foreground"
           >
             <p className="font-semibold text-foreground">Account</p>
-            <Link href="/signup" className="rounded hover:text-primary">
-              Start Planning for Free
-            </Link>
-            <Link href="/login" className="rounded hover:text-primary">
-              Sign in
-            </Link>
+            <HomePlanningLink className="rounded hover:text-primary" />
+            <HomeGuestOnly>
+              <Link href="/login" className="rounded hover:text-primary">
+                Sign in
+              </Link>
+            </HomeGuestOnly>
           </nav>
           <nav
             aria-label="Company and help"

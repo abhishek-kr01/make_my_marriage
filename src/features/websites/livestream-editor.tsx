@@ -1,5 +1,7 @@
 "use client";
 
+import { WorkspacePageHeader } from "@/features/weddings/workspace-page-header";
+
 import { useState, type FormEvent } from "react";
 import { Plus, Radio } from "lucide-react";
 import { accountInputClass } from "@/features/auth/auth-fields";
@@ -185,34 +187,30 @@ export function LivestreamEditor({
     });
   }
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-editorial text-4xl">Livestream</h1>
-          <p className="mt-1 text-muted-foreground">
-            Connect YouTube livestreams or recordings to your wedding events.
-          </p>
-        </div>
-        <button
-          type="button"
-          className={primary}
-          disabled={events.length === assigned.size}
-          onClick={() => edit()}
-        >
-          <Plus size={17} aria-hidden="true" /> Add livestream
-        </button>
-      </header>
+    <div className="workspace-page">
+      <WorkspacePageHeader
+        title="Livestream"
+        description="Connect YouTube livestreams or recordings to your wedding events."
+        actions={
+          <button
+            type="button"
+            className={primary}
+            disabled={events.length === assigned.size}
+            onClick={() => edit()}
+          >
+            <Plus size={17} aria-hidden="true" /> Add livestream
+          </button>
+        }
+      />
       {notice && (
         <p role="status" className="rounded-lg border bg-card p-3 text-sm">
           {notice}
         </p>
       )}
       {!rows.length ? (
-        <section className="space-y-3 rounded-xl border bg-card p-7">
+        <section className="workspace-card space-y-3">
           <Radio className="text-primary" aria-hidden="true" />
-          <h2 className="font-editorial text-2xl">
-            No livestreams connected yet
-          </h2>
+          <h2 className="card-title">No livestreams connected yet</h2>
           <p className="text-muted-foreground">
             {events.length
               ? "Add a YouTube link to an event to share it with eligible guests."
@@ -221,8 +219,8 @@ export function LivestreamEditor({
         </section>
       ) : (
         <section className="space-y-4">
-          <h2 className="font-editorial text-2xl">Configured event streams</h2>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <h2 className="section-title">Configured event streams</h2>
+          <div className="record-grid">
             {rows.map((row) => (
               <article
                 key={row.id}
@@ -236,9 +234,7 @@ export function LivestreamEditor({
                     {row.enabled ? "Enabled" : "Disabled"}
                   </span>
                 </div>
-                <h3 className="font-editorial text-2xl break-words">
-                  {row.title}
-                </h3>
+                <h3 className="card-title font-editorial">{row.title}</h3>
                 <p className="text-sm">
                   {events.find((item) => item.id === row.eventId)?.name} ·{" "}
                   {row.visibility === "INVITED_GUESTS"

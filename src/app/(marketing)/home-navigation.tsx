@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef } from "react";
+import { HomeGuestOnly, HomePlanningLink } from "./home-session";
 
 const links = [
   { href: "#features", label: "Features" },
@@ -21,7 +22,7 @@ export function HomeNavigation() {
     <>
       <nav
         aria-label="Main navigation"
-        className="hidden items-center gap-5 lg:flex xl:gap-8"
+        className="hidden flex-wrap items-center gap-x-5 lg:flex xl:gap-x-8"
       >
         {links.map(({ href, label }) => (
           <a
@@ -33,22 +34,19 @@ export function HomeNavigation() {
           </a>
         ))}
       </nav>
-      <div className="flex shrink-0 items-center gap-2">
-        <Link
-          href="/login"
-          className="inline-flex min-h-11 items-center rounded-md px-2.5 text-sm font-semibold whitespace-nowrap text-primary hover:bg-primary-tint sm:px-4"
-        >
-          Sign in
-        </Link>
-        <Link
-          href="/signup"
-          className="hidden min-h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold whitespace-nowrap text-primary-foreground hover:bg-primary-hover sm:inline-flex"
-        >
-          Start Planning for Free
-        </Link>
+      <div className="flex max-w-full flex-wrap items-center gap-2">
+        <HomeGuestOnly>
+          <Link
+            href="/login"
+            className="inline-flex min-h-11 items-center rounded-md px-2 text-sm font-semibold whitespace-nowrap text-primary hover:bg-primary-tint sm:px-4"
+          >
+            Sign in
+          </Link>
+        </HomeGuestOnly>
+        <HomePlanningLink className="hidden min-h-11 items-center rounded-md bg-primary px-4 text-center text-sm font-semibold text-primary-foreground hover:bg-primary-hover sm:inline-flex" />
         <details
           ref={mobileMenu}
-          className="lg:hidden"
+          className="group lg:hidden"
           onKeyDown={(event) => {
             if (event.key === "Escape" && mobileMenu.current?.open) {
               mobileMenu.current.open = false;
@@ -56,7 +54,7 @@ export function HomeNavigation() {
             }
           }}
         >
-          <summary className="grid size-10 cursor-pointer list-none place-items-center rounded-md border bg-card text-foreground [&::-webkit-details-marker]:hidden">
+          <summary className="grid size-11 cursor-pointer list-none place-items-center rounded-md border bg-card text-foreground [&::-webkit-details-marker]:hidden">
             <span className="sr-only">Menu</span>
             <svg
               aria-hidden="true"
@@ -72,15 +70,12 @@ export function HomeNavigation() {
           </summary>
           <nav
             aria-label="Mobile navigation"
-            className="absolute inset-x-0 top-full grid gap-1 border-b bg-background p-4 shadow-sm"
+            className="absolute inset-x-0 top-full hidden max-h-[70dvh] gap-1 overflow-y-auto border-b bg-background p-4 wrap-anywhere shadow-sm group-open:grid"
           >
-            <Link
-              href="/signup"
-              onClick={closeMenu}
+            <HomePlanningLink
               className="flex min-h-11 items-center rounded px-3 text-sm font-semibold text-primary hover:bg-secondary sm:hidden"
-            >
-              Start Planning for Free
-            </Link>
+              onNavigate={closeMenu}
+            />
             {[
               ...links,
               { href: "#sample-wedding", label: "Sample wedding" },

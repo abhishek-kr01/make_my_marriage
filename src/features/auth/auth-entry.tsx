@@ -11,9 +11,7 @@ export function AuthHeading({
 }) {
   return (
     <div className="space-y-2">
-      <h1 className="font-editorial text-[1.875rem]/9 font-medium tracking-tight lg:text-5xl/[1.125]">
-        {title}
-      </h1>
+      <h1 className="page-title auth-title font-medium">{title}</h1>
       <p className="text-pretty text-muted-foreground">{description}</p>
     </div>
   );
@@ -21,8 +19,8 @@ export function AuthHeading({
 
 export function AuthEntry({ children }: { children: ReactNode }) {
   return (
-    <div className="grid min-h-dvh lg:grid-cols-12">
-      <main className="flex min-h-dvh flex-col justify-between px-5 py-6 sm:px-12 lg:col-span-5 lg:border-r lg:bg-card lg:py-8">
+    <div className="grid min-h-dvh lg:grid-cols-2">
+      <main className="flex min-h-dvh min-w-0 flex-col justify-between px-5 py-6 sm:px-10 lg:border-r lg:bg-card lg:px-[var(--public-gutter)] lg:py-8">
         <Link
           href="/"
           className="inline-flex min-h-10 w-fit items-center gap-2 rounded text-sm font-medium text-muted-foreground hover:text-foreground"
@@ -42,7 +40,7 @@ export function AuthEntry({ children }: { children: ReactNode }) {
           Back to home
         </Link>
 
-        <div className="mx-auto w-full max-w-sm space-y-6 py-8 lg:py-12">
+        <div className="auth-content space-y-6 py-8 lg:py-12">
           <p className="flex items-center gap-3 text-xl font-semibold tracking-tight">
             <BrandMark className="size-8 shrink-0 text-primary" />
             Make My Marriage
@@ -64,10 +62,10 @@ export function AuthEntry({ children }: { children: ReactNode }) {
 
       <aside
         aria-label="Sample wedding invitation"
-        className="hidden flex-col items-center justify-center gap-8 p-12 text-center lg:col-span-7 lg:flex"
+        className="hidden min-w-0 flex-col items-center justify-center gap-6 px-[var(--public-gutter)] py-12 text-center lg:flex"
       >
-        <div className="w-full max-w-xs rounded-xl border bg-card p-3 shadow-sm">
-          <div className="flex flex-col items-center gap-4 rounded-lg border border-accent/40 px-6 py-12">
+        <div className="w-full max-w-[25rem] rounded-2xl border bg-card p-4 shadow-sm">
+          <div className="flex flex-col items-center gap-4 rounded-xl border border-accent/40 px-6 py-12">
             <p className="grid size-11 place-items-center rounded-full border border-accent/70 bg-background font-editorial text-lg text-primary">
               A&amp;M
             </p>
@@ -75,7 +73,7 @@ export function AuthEntry({ children }: { children: ReactNode }) {
               <p className="text-xs tracking-widest text-muted-foreground uppercase">
                 Together with their families
               </p>
-              <h2 className="font-editorial text-[1.75rem]/[2.125rem]">
+              <h2 className="section-title">
                 Aarav <em className="text-primary">&amp;</em> Meera
               </h2>
             </div>

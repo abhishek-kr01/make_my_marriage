@@ -1,16 +1,19 @@
 "use client";
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
 export function GuestDialog({
   title,
   pending,
   close,
   children,
+  wide = false,
 }: {
   title: string;
   pending: boolean;
   close: () => void;
   children: ReactNode;
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -28,13 +31,13 @@ export function GuestDialog({
         event.preventDefault();
         if (!pending) close();
       }}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-auto rounded-xl border bg-card p-5 text-foreground shadow-xl backdrop:bg-foreground/45 sm:p-6"
+      className={cn(
+        "dialog-panel rounded-xl border bg-card text-foreground shadow-xl backdrop:bg-foreground/45",
+        wide && "dialog-panel-wide",
+      )}
     >
       <div className="mb-4 flex items-center justify-between gap-2">
-        <h2
-          id="guest-dialog-title"
-          className="break-words font-editorial text-3xl"
-        >
+        <h2 id="guest-dialog-title" className="dialog-title">
           {title}
         </h2>
         <button

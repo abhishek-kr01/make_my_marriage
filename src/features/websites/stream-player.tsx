@@ -18,7 +18,7 @@ export function StreamPlayer({
       <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-primary">
         {stream.mode === "LIVE" ? "Livestream" : "Recording"}
       </p>
-      <h3 className="font-editorial text-2xl break-words">{stream.title}</h3>
+      <h3 className="card-title font-editorial">{stream.title}</h3>
       {stream.scheduledAt && (
         <p className="mt-1 text-sm text-muted-foreground">
           {new Intl.DateTimeFormat("en-IN", {

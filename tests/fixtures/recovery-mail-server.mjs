@@ -7,9 +7,9 @@ const server = createServer(async (request, response) => {
   const url = new URL(request.url, "http://127.0.0.1");
   response.setHeader("Content-Type", "application/json");
   if (request.method === "GET" && url.pathname === "/inbox") {
-    const delivery = [...deliveries.values()].find(({ to }) =>
-      to.includes(url.searchParams.get("recipient")),
-    );
+    const delivery = [...deliveries.values()]
+      .reverse()
+      .find(({ to }) => to.includes(url.searchParams.get("recipient")));
     response.end(JSON.stringify(delivery ?? null));
     return;
   }
@@ -31,7 +31,7 @@ const server = createServer(async (request, response) => {
       const message = JSON.parse(Buffer.concat(chunks).toString());
       const to = Array.isArray(message.to) ? message.to : [message.to];
       if (
-        to.some((email) => email.startsWith("recovery-retry-")) &&
+        to.some((email) => /^(recovery|organizer)-retry-/.test(email)) &&
         !failedOnce.has(key)
       ) {
         failedOnce.add(key);
@@ -41,9 +41,9 @@ const server = createServer(async (request, response) => {
         return;
       }
       const link = message.text?.match(
-        /https?:\/\/[^\s]+\/reset-password#token=[A-Za-z0-9_-]{43}/,
+        /https?:\/\/[^\s]+\/(?:reset-password|organizer-invite)#token=[A-Za-z0-9_-]{43}/,
       )?.[0];
-      if (!link) throw new Error("Missing reset link");
+      if (!link) throw new Error("Missing secure link");
       deliveries.set(key, { to, link, id: randomUUID() });
     } catch {
       response

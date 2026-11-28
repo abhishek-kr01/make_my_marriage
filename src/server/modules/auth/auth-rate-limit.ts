@@ -8,7 +8,11 @@ import { authStore } from "./auth-store";
 
 const windowMs = 60_000;
 
-function counterKey(operation: string, scope: string, windowStart: number) {
+export function counterKey(
+  operation: string,
+  scope: string,
+  windowStart: number,
+) {
   return createHmac("sha256", authConfig().accessKey)
     .update(JSON.stringify([operation, scope, windowStart]))
     .digest("hex");
@@ -23,7 +27,7 @@ function rateLimited(windowEnd: number) {
   );
 }
 
-async function consume(
+export async function consume(
   operation: string,
   scope: string,
   limit: number,

@@ -3,6 +3,12 @@ import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
 import { NextResponse, type NextRequest } from "next/server";
 import type { ZodType } from "zod";
+import { organizerEmailConfig } from "@/config/organizer-email-config";
+import { optionalRecoveryConfig } from "@/config/recovery-config";
+import {
+  expireOrganizerInvitations,
+  processOrganizerDelivery,
+} from "@/server/jobs/organizer-delivery";
 import {
   accessCookie,
   authApiPath,
@@ -116,7 +122,10 @@ export async function parseInput<T>(request: NextRequest, schema: ZodType<T>) {
   return result.data;
 }
 
-function setSessionCookies(response: NextResponse, tokens?: SessionTokens) {
+export function setSessionCookies(
+  response: NextResponse,
+  tokens?: SessionTokens,
+) {
   const options = {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -271,16 +280,26 @@ export const processJobs = endpoint(
         "This request requires authorization.",
       );
     }
-    await discardExpiredRecoveryDeliveries();
+    const recoveryEnabled = Boolean(optionalRecoveryConfig());
+    const organizerEnabled = Boolean(organizerEmailConfig());
+    if (!recoveryEnabled && !organizerEnabled) throw authUnavailable();
+    if (recoveryEnabled) await discardExpiredRecoveryDeliveries();
+    if (organizerEnabled) await expireOrganizerInvitations();
     await reconcileRecoveryEvents();
     const counts = { claimed: 0, completed: 0, deferred: 0, failed: 0 };
-    for (let i = 0; i < 3; i++) {
-      const state = await processRecoveryDelivery();
-      if (!state) break;
-      counts.claimed++;
-      if (state === "ACCEPTED" || state === "SKIPPED") counts.completed++;
-      else if (state === "PENDING") counts.deferred++;
-      else counts.failed++;
+    const processors = [
+      ...(recoveryEnabled ? [processRecoveryDelivery] : []),
+      ...(organizerEnabled ? [processOrganizerDelivery] : []),
+    ];
+    for (const process of processors) {
+      for (let i = 0; i < 3; i++) {
+        const state = await process();
+        if (!state) break;
+        counts.claimed++;
+        if (state === "ACCEPTED" || state === "SKIPPED") counts.completed++;
+        else if (state === "PENDING") counts.deferred++;
+        else counts.failed++;
+      }
     }
     return NextResponse.json({ data: counts });
   },

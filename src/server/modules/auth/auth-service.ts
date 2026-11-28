@@ -34,7 +34,10 @@ export function hashPassword(password: string) {
 const dummyHash =
   "$argon2id$v=19$m=19456,t=2,p=1$e5WWUBQqvGsnTimfdlmWJw$MZLieKORr1dFKc25zdvkuNr0GSyHtnz0/XPUniWLYlY";
 
-function meDto(user: AuthUser, membership: MeDTO["membership"] = null): MeDTO {
+export function meDto(
+  user: AuthUser,
+  membership: MeDTO["membership"] = null,
+): MeDTO {
   return {
     user: {
       id: user._id.toString(),
@@ -53,7 +56,7 @@ async function accountWithMembership(user: AuthUser) {
   return meDto(user, workspace.kind === "ready" ? workspace.membership : null);
 }
 
-async function prepareSession(user: AuthUser) {
+export async function prepareSession(user: AuthUser) {
   const _id = new Types.ObjectId();
   const now = new Date();
   const expiresAt = new Date(

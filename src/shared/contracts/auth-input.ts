@@ -4,7 +4,7 @@ import {
   minimumPasswordLength,
 } from "./password-policy";
 
-const email = z
+export const accountEmail = z
   .string()
   .trim()
   .max(254)
@@ -22,8 +22,8 @@ const password = z
     `Use valid text with at most ${maximumPasswordLength} characters.`,
   );
 
-export const loginInput = z.strictObject({ email, password });
-const newPassword = password.refine(
+export const loginInput = z.strictObject({ email: accountEmail, password });
+export const newPassword = password.refine(
   (value) => Array.from(value).length >= minimumPasswordLength,
   {
     message: `Use at least ${minimumPasswordLength} characters.`,
@@ -34,7 +34,7 @@ export const signupInput = loginInput.extend({
   name: z.string().trim().min(1).max(100),
   password: newPassword,
 });
-export const forgotPasswordInput = z.strictObject({ email });
+export const forgotPasswordInput = z.strictObject({ email: accountEmail });
 export const checkPasswordResetInput = z.strictObject({ token: resetToken });
 export const resetPasswordInput = checkPasswordResetInput.extend({
   newPassword,

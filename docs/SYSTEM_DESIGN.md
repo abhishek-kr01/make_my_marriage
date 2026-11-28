@@ -249,6 +249,14 @@ Password policy should allow passphrases, reject common compromised passwords wh
 
 No mandatory email verification is an approved UX decision, not evidence of mailbox ownership. An attacker can pre-register someone else's address. Require possession of the emailed organizer invitation before creating membership. For an existing unverified account, do not attach a wedding to the old credential/session merely because the email matches. Require mailbox-based account claim (via the invitation or password recovery), set fresh credentials and revoke all previous sessions atomically before joining. When recovery or secure claiming conflicts with an existing membership, keep the membership and revoke previous sessions, place workspace access on hold, and require authorized support resolution before granting access. Preserve the active membership slot and keep private wedding details out of conflict responses. Invite tokens consumed through mailbox proof may record that proof internally without adding a standalone verification screen. For new accounts created through an invitation, bind signup to its intended email and consume the token only during successful membership acceptance. Link scanners must not consume invitations on GET. Restrict high-volume sending for unverified public accounts using quotas and controlled enablement; otherwise the product becomes a spam relay. This is a recommended safety implementation of the approved no-verification rule, not a new signup step.
 
+#### Ownership-conflict resolution for release review
+
+1. Keep the hold active and give the requester a case reference. Verify mailbox control through the recovered account and verify prior workspace authorization separately through an independently established channel. Keep workspace details out of the case response. Never request a password, active invitation URL, or reset token.
+2. An authorized operator records the account and membership IDs, the evidence, and the approved decision in a restricted case record. If workspace authorization is established, restore only that membership. If the request is to end it, verify the workspace's authorization and preserve another usable Admin first. Escalate contested or sole-Admin cases and keep access held while unresolved.
+3. Apply the approved decision through a restricted, audited operation that rechecks the hold, account state, and membership version in a transaction. Preserve membership history. If ending the membership, unassign unfinished tasks. Advance the membership version and revoke previous sessions so the organizer signs in with fresh credentials. Any new wedding then requires a separate fresh invitation.
+
+Milestone 1B implements the hold. Public enablement requires approval of this procedure, a private support channel, and verification of the operator workflow.
+
 ### 6.3 Access decision matrix
 
 | Access path | Required context |

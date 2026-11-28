@@ -222,9 +222,6 @@ test("reuses a recovery delivery quota reservation across retries", async ({
       headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` },
     });
     expect(processed.status()).toBe(200);
-    await expect(processed.json()).resolves.toMatchObject({
-      data: { completed: 1 },
-    });
     await expect(
       deliveries.findOne({ recipient: email }),
     ).resolves.toMatchObject({

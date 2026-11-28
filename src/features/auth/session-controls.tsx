@@ -149,9 +149,11 @@ export function RestoreSession({
 export function ProtectedSession({
   children,
   weddingId,
+  weddingRole,
 }: {
   children: ReactNode;
   weddingId?: string;
+  weddingRole?: NonNullable<MeDTO["membership"]>["role"];
 }) {
   const [signedOut, setSignedOut] = useState(false);
 
@@ -172,6 +174,8 @@ export function ProtectedSession({
           if (!account) leaveProtectedPage();
           else if (weddingId && account.membership?.weddingId !== weddingId)
             leaveProtectedPage("/welcome");
+          else if (weddingRole && account.membership?.role !== weddingRole)
+            leaveProtectedPage(window.location.pathname);
         })
         .catch(() => {
           // A temporary request failure does not mean the session was revoked.
@@ -186,15 +190,21 @@ export function ProtectedSession({
 
     window.addEventListener("storage", checkStorage);
     window.addEventListener("pageshow", checkRestoredPage);
+    window.addEventListener("focus", checkVisibility);
     document.addEventListener("visibilitychange", checkVisibility);
+    const poll = weddingId
+      ? window.setInterval(checkVisibility, 20_000)
+      : undefined;
     verify();
     return () => {
       active = false;
+      window.clearInterval(poll);
       window.removeEventListener("storage", checkStorage);
       window.removeEventListener("pageshow", checkRestoredPage);
+      window.removeEventListener("focus", checkVisibility);
       document.removeEventListener("visibilitychange", checkVisibility);
     };
-  }, [weddingId]);
+  }, [weddingId, weddingRole]);
 
   return signedOut ? null : children;
 }

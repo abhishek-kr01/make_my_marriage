@@ -373,12 +373,15 @@ type AcceptOrganizerInput = {token:Token; name?:string; newPassword?:string};
 | POST | `/organizers/invitations/:invitationId/resend` | A | — | 200 OrganizerInviteDTO, email queued |
 | POST | `/organizers/invitations/:invitationId/cancel` | A | — | 200 OrganizerInviteDTO |
 | GET | `/public/organizer-invitations/:token` | PUB + token | — | 200 OrganizerInvitePreview |
+| POST | `/public/organizer-invitations/preview` | PUB + token | `{token:Token}` | 200 OrganizerInvitePreview |
 | POST | `/organizers/invitations/accept` | PUB + token; matching U when proven | AcceptOrganizerInput | 200 MeDTO + cookies when claim/signup |
 | PATCH | `/organizers/:membershipId` | A | `{role?,relationshipLabel?:string|null}` | 200 MembershipDTO |
 | DELETE | `/organizers/:membershipId` | A | — | 204 |
 | POST | `/organizers/leave` | O | `{confirmation:"LEAVE_WEDDING"}` | 204 |
 
 Invite creates single-use 7-day token and durable email intent; only Admin may assign another Admin. Resend rotates token; expired pending invitation must be transitioned or replaced. No guest account path here. Acceptance flow in §4.4: when no account exists require name/newPassword; when account is unproven require newPassword and revoke old sessions; when proven require matching logged-in session and reject newPassword in accept. Signup-through-invite and membership insert consume token atomically. GET preview may show only intended email to valid token holder; no account existence signal. A stale or consumed invite returns 404; concurrent acceptance never creates two memberships. Member role changes and removal serialize on membershipVersion; final Admin cannot be removed/demoted/leave. Admin can remove Managers; removing an Admin other than oneself is deferred for V1 (demote first, subject to last-Admin guard). Unassign unfinished tasks; preserve history. Leave does not delete account. Client clears wedding cache on successful departure/removal.
+
+Browser invitation links carry the credential in a URL fragment. The page uses a same-origin JSON preview and acceptance request so the credential stays out of its HTTP request path. Preview responses disable caching and referrers. Redact the token segment from access logs if exposing the GET compatibility route. The Admin invitation list reports invitation status and the current email delivery outcome independently.
 
 ### 6.4 Dashboard and calendar (M04, M08)
 

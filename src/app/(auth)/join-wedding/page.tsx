@@ -62,9 +62,6 @@ export default async function JoinWeddingPage() {
                 <li>Open the secure invitation from your inbox.</li>
                 <li>Confirm your role and accept the invitation.</li>
               </ol>
-              <p className="rounded-lg bg-primary-tint p-3 text-sm text-primary">
-                Organizer invitations will become available in a later release.
-              </p>
             </>
           )}
           <p className="text-sm text-muted-foreground">

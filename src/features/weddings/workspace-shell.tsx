@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   CalendarDays,
   Camera,
@@ -71,7 +72,7 @@ const groups: { label: string; items: Item[] }[] = [
   {
     label: "Management",
     items: [
-      { label: "Organizers", icon: UsersRound },
+      { label: "Organizers", icon: UsersRound, href: "/organizers" },
       { label: "Reports", icon: FileChartColumn },
       { label: "Settings", icon: Settings2 },
       { label: "Help & Support", icon: CircleHelp, href: "/#faqs" },
@@ -102,7 +103,8 @@ function NavItem({
   bottom?: boolean;
   onHint?: (hint: Hint | null) => void;
 }) {
-  const active = item.href === "/dashboard";
+  const pathname = usePathname();
+  const active = item.href === pathname;
   const classes = [
     "flex min-h-11 items-center rounded-md text-sm font-medium",
     bottom
@@ -174,6 +176,7 @@ export function WorkspaceShell({
   const [collapsed, setCollapsed] = useState(false);
   const [hint, setHint] = useState<Hint | null>(null);
   const [more, setMore] = useState(false);
+  const pathname = usePathname();
   const role = account.membership?.role === "ADMIN" ? "Admin" : "Manager";
   const monogram =
     initials(wedding.couple.partnerOneName).slice(0, 1) +
@@ -188,7 +191,10 @@ export function WorkspaceShell({
     "grid size-9 shrink-0 place-items-center rounded-full bg-primary-tint text-xs font-semibold text-primary";
 
   return (
-    <ProtectedSession weddingId={wedding.id}>
+    <ProtectedSession
+      weddingId={wedding.id}
+      weddingRole={account.membership?.role}
+    >
       <div className="min-h-dvh lg:flex">
         <aside
           className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-card lg:flex ${collapsed ? "w-18" : "w-62"}`}
@@ -283,9 +289,10 @@ export function WorkspaceShell({
               </button>
               <div className="min-w-0 grow">
                 <p className="hidden text-sm text-muted-foreground lg:block">
-                  Workspace <span aria-hidden="true">/</span>{" "}
+                  {pathname === "/organizers" ? "Management" : "Workspace"}{" "}
+                  <span aria-hidden="true">/</span>{" "}
                   <span className="font-semibold text-foreground">
-                    Overview
+                    {pathname === "/organizers" ? "Organizers" : "Overview"}
                   </span>
                 </p>
                 <div className="lg:hidden">

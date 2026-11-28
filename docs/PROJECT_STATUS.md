@@ -1,6 +1,6 @@
 # Project status
 
-Phase 0 and Milestone 1A are complete and approved. Milestone 1B is the current implementation slice.
+Phase 0 and Milestones 1A and 1B are complete and approved. Milestone 2 starts after the Milestone 1B push to `dev` and successful hosted CI.
 
 ## Delivered
 
@@ -59,9 +59,19 @@ Phase 0 and Milestone 1A are complete and approved. Milestone 1B is the current 
 - Verified the default Turbopack production build with Node 24.22.3 and npm 11.18.0 outside the Windows junction restriction. Lint, formatting, types, and the health unit test passed. The production dependency audit reported zero vulnerabilities.
 - Verified fresh and repeated migrations with 17 secondary indexes across eight collections. An upgrade rehearsal from migration `001` preserved an existing account. All 26 browser tests passed on the pinned production build with isolated MongoDB and local email. Coverage includes concurrent creation, cross-wedding isolation, lifecycle restrictions, recovery holds, session restoration and responsive navigation. Additional checks verified date clearing and recovery from a dashboard load failure.
 - Reviewed the latest available Stitch HTML and verified 36 onboarding and dashboard route and viewport combinations. Desktop and mobile application previews are kept in the local design directory. Hosted CI and live Resend delivery remain unverified.
+- Approved and committed on `dev` as `82777a6`. The private design directory was excluded.
+
+### 28 November 2026 — Milestone 1B organizer collaboration
+
+- Added Admin invitations with a seven-day credential, resend rotation, cancellation, expiry, and distinct provider delivery outcomes. Migration `003-organizer-collaboration` adds the invitation, delivery, and job collections. Existing password recovery still processes its own delivery records.
+- Acceptance supports new accounts, proven accounts with a matching session, and unproven accounts with fresh credentials. Claiming revokes prior sessions. An ownership conflict preserves the occupied membership slot and restricts access until authorized support resolves it. The conflict response keeps the prior wedding private.
+- Added Admin and Manager roster views, separate relationship and role edits, Manager removal, and self-service leave. Membership and invitation mutations use tenant scope and serialized guards. The final Admin is protected, unfinished tasks are unassigned on membership departure, and the next protected request checks current access.
+- The default Turbopack production build passed with Node 24.22.3 and npm 11.18.0 in an isolated Windows copy. Lint, formatting, TypeScript, and the health unit test passed. Fresh and repeated migrations verified 31 secondary indexes across 11 collections.
+- All 33 Playwright tests passed on the production build with isolated MongoDB and the local email fixture, including seven organizer collaboration tests. Verified the shared dashboard, membership changes and revocation, cross-wedding isolation, concurrent joins and departures, account claims, invitation rotation and expiry, delivery retries, and signed webhook reconciliation.
+- Reviewed 27 current Stitch HTML exports and checked 50 combinations of rendered screens and viewport widths from 320 px through 1440 px. Private desktop and mobile app captures are in the local design directory.
+- Updated CI coverage for an isolated MongoDB replica set and local email fixture. Live Resend inbox delivery, the hosted recurring processor and signed webhook, hosted CI, and approval and verification of the ownership-conflict support procedure are outstanding before public enablement.
+- Milestone 1B was approved for local commit and push to `dev`, contingent on verifying that the push will not trigger an unwanted deployment. The access hold and prior-session revocation remain in effect until the ownership-conflict procedure is approved and verified.
 
 ## Next milestone
 
-The [Milestone 1](SYSTEM_DESIGN.md#16-implementation-sequence) exit criterion is that two authenticated organizers can securely share one wedding workspace.
-
-Milestone 1B adds secure organizer invitations and membership administration. Review ownership-conflict support procedures before enabling affected flows publicly.
+Begin Milestone 2 planning work after confirming the `dev` deployment settings, pushing the approved commits, and verifying hosted CI.

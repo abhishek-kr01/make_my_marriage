@@ -21,6 +21,8 @@ Before enabling account or wedding access in a deployment, set `MONGODB_URI` in 
 
 Configure the recovery values in `.env.example` to enable password reset email. Use a verified Resend sender with click tracking disabled, a separate encryption key for queued reset links, and a daily sending limit within the domain’s provider allowance. The app reserves quota per delivery per UTC day and reuses that reservation for retries in the same window. Subscribe `/api/v1/webhooks/resend` to delivered, bounced, complained, failed, and suppressed email events. Schedule a recurring GET to `/api/internal/jobs/process` with `Authorization: Bearer <CRON_SECRET>` at an interval short enough to retry within the 15-minute link lifetime. The app also attempts the first delivery after returning the confirmation response.
 
+Organizer invitations use migration `003-organizer-collaboration`, a verified `ORGANIZER_EMAIL_FROM` sender with click tracking disabled, and their own 32-byte base64url `ORGANIZER_EMAIL_KEY`. Set `ORGANIZER_EMAIL_DAILY_LIMIT` so that organizer and recovery limits combined fit the Resend account allowance. The same job processor and webhook handle both flows. Resending rotates the invitation credential. The email delivery outcome remains separate from membership acceptance. Retain the encryption key while queued invitations drain. An ambiguous send is retained for operational reconciliation after bounded retries. Review the ownership-conflict support procedure described in the approved clarifications before exposing these flows publicly.
+
 ## Validation
 
 ```sh
@@ -33,13 +35,15 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Playwright serves the production build on port 3100. Run `npm run format` to apply Prettier formatting. GitHub Actions runs the full browser, account, and recovery suite on Linux with a disposable local replica set and email fixture.
+Playwright serves the production build on port 3100. Run `npm run format` to apply Prettier formatting. GitHub Actions is configured to run the browser, account, recovery, and organizer collaboration suites on Linux with a disposable replica set and a local email fixture.
 
 If the default build fails on Windows because Turbopack cannot create an external-package junction, run `npm run build -- --webpack` and then run Playwright against that build. CI continues to check the default build on Linux.
 
 To include the organizer account and wedding browser tests, run the suite with `AUTH_E2E=1`, `APP_ORIGIN=http://127.0.0.1:3100`, and `MONGODB_URI` pointing at a disposable test database on a replica set. The tests create accounts, sessions, weddings, and scoped dashboard fixture rows.
 
 Set `AUTH_RECOVERY_E2E=1` to include password recovery. Use the same isolated MongoDB setup and supply test values for `RECOVERY_EMAIL_FROM`, `RECOVERY_EMAIL_KEY`, `RECOVERY_EMAIL_DAILY_LIMIT`, `CRON_SECRET`, and `RESEND_WEBHOOK_SECRET` in the test process. The webhook secret must use the `whsec_` prefix followed by a base64 test key. Playwright uses a local email server and a test API key.
+
+Set `ORGANIZER_E2E=1` to include collaboration tests with the same replica set, test cron and webhook secret, and local email server. Supply test values for `ORGANIZER_EMAIL_FROM`, `ORGANIZER_EMAIL_KEY`, and `ORGANIZER_EMAIL_DAILY_LIMIT`. These tests exercise the email API contract through the fixture. A real inbox check uses the verified sender, live Resend credentials, signed webhook, and hosted recurring processor.
 
 ESLint 9 is end-of-life and is retained temporarily for the current Next.js preset. Several plugins in that preset still declare peer support only through ESLint 9. Revisit the upgrade when a supported configuration can pass strict peer resolution and preserve the existing lint coverage.
 

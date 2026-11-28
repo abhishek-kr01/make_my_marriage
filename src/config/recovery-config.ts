@@ -1,7 +1,7 @@
 import "server-only";
 import { authUnavailable } from "@/server/auth/auth-errors";
 
-export function recoveryConfig() {
+export function optionalRecoveryConfig() {
   const { RESEND_API_KEY, RECOVERY_EMAIL_FROM, RECOVERY_EMAIL_KEY } =
     process.env;
   const dailyLimit = Number(process.env.RECOVERY_EMAIL_DAILY_LIMIT);
@@ -13,7 +13,7 @@ export function recoveryConfig() {
     !Number.isSafeInteger(dailyLimit) ||
     dailyLimit < 1
   ) {
-    throw authUnavailable();
+    return null;
   }
   return {
     apiKey: RESEND_API_KEY,
@@ -21,4 +21,10 @@ export function recoveryConfig() {
     dailyLimit,
     key,
   };
+}
+
+export function recoveryConfig() {
+  const config = optionalRecoveryConfig();
+  if (!config) throw authUnavailable();
+  return config;
 }

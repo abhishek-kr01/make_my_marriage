@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PublicStream } from "./websites";
 import { planningId } from "./planning";
 import { accountEmail } from "./auth-input";
 import type { EventDTO } from "./planning";
@@ -153,7 +154,8 @@ export type GuestInvitationView = {
     >
   >;
   invitationMessage?: string;
-  livestreams: [];
+  website?: { slug: string; url: string };
+  livestreams: PublicStream[];
   rsvp: PublicRSVP;
   maxAdditionalGuests: number;
   rsvpDeadlineAt?: string;

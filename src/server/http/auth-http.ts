@@ -59,7 +59,7 @@ function sameOrigin(request: NextRequest) {
   }
 }
 
-export async function readBody(request: NextRequest, limit: number) {
+export async function readBytes(request: NextRequest, limit: number) {
   const reader = request.body?.getReader();
   const malformed = new AuthError(
     400,
@@ -84,14 +84,21 @@ export async function readBody(request: NextRequest, limit: number) {
       data.set(value, used);
       used += value.length;
     }
-    return new TextDecoder("utf-8", { fatal: true }).decode(
-      data.subarray(0, used),
-    );
+    return data.subarray(0, used);
   } catch (error) {
     if (error instanceof AuthError) throw error;
     throw malformed;
   } finally {
     reader.releaseLock();
+  }
+}
+
+export async function readBody(request: NextRequest, limit: number) {
+  const data = await readBytes(request, limit);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(data);
+  } catch {
+    throw new AuthError(400, "BAD_REQUEST", "The request could not be read.");
   }
 }
 

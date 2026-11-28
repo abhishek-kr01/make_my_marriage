@@ -47,7 +47,7 @@ jobs:
             sleep 1
           done
           exit 1
-      - name: Test browser, account, recovery, organizer and guest flows
+      - name: Test browser, account, recovery, organizer, guest and website flows
         env:
           AUTH_E2E: "1"
           AUTH_RECOVERY_E2E: "1"
@@ -69,5 +69,6 @@ jobs:
           export GUEST_EMAIL_KEY="$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))')"
           export CRON_SECRET="$(openssl rand -hex 32)"
           export RESEND_WEBHOOK_SECRET="whsec_$(openssl rand -base64 32)"
-          npm run test:e2e -- 'tests/e2e/(?!guests\.spec\.ts)'
+          npm run test:e2e -- 'tests/e2e/(?!(guests|websites)\.spec\.ts)'
           GUEST_E2E=1 MONGODB_URI='mongodb://127.0.0.1:27018/mmm_ci_guests?replicaSet=mmm-ci' npm run test:e2e -- tests/e2e/guests.spec.ts
+          WEBSITE_E2E=1 MONGODB_URI='mongodb://127.0.0.1:27018/mmm_ci_websites?replicaSet=mmm-ci' npm run test:e2e -- tests/e2e/websites.spec.ts

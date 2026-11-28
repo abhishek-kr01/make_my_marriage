@@ -710,6 +710,7 @@ Only active albums with guestVisible enabled are available using the gallery tok
 |---|---|
 | `{weddingId:1, albumId:1, status:1, createdAt:-1, _id:-1}` | Cursor-paginated album photos |
 | `{weddingId:1, purpose:1, status:1}` | Tenant media lookup and quota reconciliation |
+| `{weddingId:1, purpose:1, cleanupAfter:1}` | Bounded cleanup during website cover replacement |
 | `{ownerUserId:1, purpose:1, status:1}` | User profile assets |
 | `{'upload.stagingKey':1}` U | Unique staging objects |
 | `{status:1, cleanupAfter:1}` | Cleanup worker eligibility |

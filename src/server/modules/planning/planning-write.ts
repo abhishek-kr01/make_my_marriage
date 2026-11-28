@@ -457,12 +457,16 @@ export async function deletePlanning(
           "EVENT_DEPENDENCIES",
           "Confirm that linked records should be detached before deleting this event.",
         );
-      if (links.albums || links.livestreams)
+      if (links.albums)
         throw planningConflict(
           "EVENT_DEPENDENCIES",
-          "Resolve the linked album or livestream before deleting this event.",
+          "Resolve the linked album before deleting this event.",
         );
       await checkGuestImpact(db, row, null, Boolean(detach), session);
+      if (links.livestreams)
+        await db
+          .collection("livestreams")
+          .deleteOne({ weddingId, eventId: row._id }, options);
       await db
         .collection("tasks")
         .updateMany(

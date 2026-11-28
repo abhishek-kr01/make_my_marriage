@@ -15,6 +15,35 @@ import type {
 } from "@/shared/contracts/guests";
 import { displayWeddingDate } from "@/shared/contracts/wedding-date";
 import { zonedTime } from "@/features/planning/planning-display";
+import { StreamPlayer } from "@/features/websites/stream-player";
+import { WeddingWebsiteView } from "@/features/websites/wedding-website-view";
+import type { PublicWebsite } from "@/shared/contracts/websites";
+
+const unavailableWebsite =
+  "The wedding website is unavailable. You can still view your invitation.";
+
+async function loadWebsite(token: string) {
+  const { data } = await organizerRequest<{ data: PublicWebsite }>(
+    "/api/v1/public/invitations/website",
+    "POST",
+    { token },
+  );
+  let heroUrl: string | undefined;
+  if (data.heroUrl) {
+    try {
+      const image = await fetch("/api/v1/public/invitations/website/cover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (image.ok) heroUrl = URL.createObjectURL(await image.blob());
+    } catch {
+      /* The invitation website can render without a cover. */
+    }
+  }
+  return { ...data, heroUrl };
+}
 
 export function GuestInvitation({ credential }: { credential?: string }) {
   const [state, setState] = useState<{ data: Invitation; token: string }>();
@@ -25,6 +54,17 @@ export function GuestInvitation({ credential }: { credential?: string }) {
   const [response, setResponse] = useState<"ACCEPTED" | "DECLINED">("ACCEPTED");
   const [count, setCount] = useState(0);
   const [editing, setEditing] = useState(false);
+  const [website, setWebsite] = useState<PublicWebsite>();
+  const [loadingWebsite, setLoadingWebsite] = useState(false);
+  const [websiteProblem, setWebsiteProblem] = useState("");
+  const coverObjectUrl = website?.heroUrl;
+  useEffect(
+    () => () => {
+      if (coverObjectUrl?.startsWith("blob:"))
+        URL.revokeObjectURL(coverObjectUrl);
+    },
+    [coverObjectUrl],
+  );
   useEffect(() => {
     let open = true;
     const token =
@@ -43,6 +83,26 @@ export function GuestInvitation({ credential }: { credential?: string }) {
             data.rsvp.status === "DECLINED" ? "DECLINED" : "ACCEPTED",
           );
           setCount(data.rsvp.additionalGuests);
+          if (
+            data.website &&
+            new URLSearchParams(window.location.search).get("view") ===
+              "website"
+          ) {
+            setLoadingWebsite(true);
+            void loadWebsite(token)
+              .then(
+                (site) => {
+                  if (open) setWebsite(site);
+                  else if (site.heroUrl) URL.revokeObjectURL(site.heroUrl);
+                },
+                () => {
+                  if (open) setWebsiteProblem(unavailableWebsite);
+                },
+              )
+              .finally(() => {
+                if (open) setLoadingWebsite(false);
+              });
+          }
         }
       },
       () => {
@@ -127,6 +187,42 @@ export function GuestInvitation({ credential }: { credential?: string }) {
     document.getElementById("rsvp-heading")?.focus({ preventScroll: true });
     document.getElementById("rsvp")?.scrollIntoView();
   }
+  async function openWebsite() {
+    if (!state) return;
+    setLoadingWebsite(true);
+    setWebsiteProblem("");
+    try {
+      setWebsite(await loadWebsite(state.token));
+      window.scrollTo(0, 0);
+    } catch {
+      setWebsiteProblem(unavailableWebsite);
+    } finally {
+      setLoadingWebsite(false);
+    }
+  }
+  if (website)
+    return (
+      <main>
+        <WeddingWebsiteView
+          site={website}
+          rsvpAction={
+            <button
+              className={secondary}
+              onClick={() => {
+                setWebsite(undefined);
+                requestAnimationFrame(goToRsvp);
+              }}
+            >
+              Return to your RSVP
+            </button>
+          }
+        >
+          <button className={secondary} onClick={() => setWebsite(undefined)}>
+            Back to invitation
+          </button>
+        </WeddingWebsiteView>
+      </main>
+    );
   if (!state)
     return (
       <main className="mx-auto max-w-md space-y-4 px-5 py-20 text-center">
@@ -192,9 +288,26 @@ export function GuestInvitation({ credential }: { credential?: string }) {
               RSVP by {deadline} ({invitation.timezone})
             </p>
           )}
-          <button type="button" className={primary} onClick={goToRsvp}>
-            RSVP for your group
-          </button>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button type="button" className={primary} onClick={goToRsvp}>
+              RSVP for your group
+            </button>
+            {invitation.website && (
+              <button
+                type="button"
+                className={secondary}
+                disabled={loadingWebsite}
+                onClick={() => void openWebsite()}
+              >
+                {loadingWebsite ? "Opening website…" : "View wedding website"}
+              </button>
+            )}
+          </div>
+          {websiteProblem && (
+            <p role="alert" className="text-sm text-destructive">
+              {websiteProblem}
+            </p>
+          )}
         </div>
         <section aria-labelledby="events-heading" className="space-y-4">
           <h2 id="events-heading" className="font-editorial text-3xl">
@@ -411,6 +524,25 @@ export function GuestInvitation({ credential }: { credential?: string }) {
           </div>
         </section>
       </main>
+      {invitation.livestreams.length > 0 && (
+        <section
+          aria-label="Livestream and recordings"
+          className="mx-auto max-w-5xl space-y-4 px-4 pb-8 sm:px-8"
+        >
+          <h2 className="font-editorial text-3xl">
+            Livestream &amp; recordings
+          </h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            {invitation.livestreams.map((stream) => (
+              <StreamPlayer
+                key={stream.eventId}
+                stream={stream}
+                timezone={invitation.timezone}
+              />
+            ))}
+          </div>
+        </section>
+      )}
       <footer className="border-t p-6 text-center text-sm text-muted-foreground">
         <Link href="/" className="text-primary hover:underline">
           Make My Marriage

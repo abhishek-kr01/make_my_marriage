@@ -18,6 +18,8 @@ Each slice updates the relevant domain schema or indexes, API contract, accessib
 
 Milestone 3 enforces configured RSVP deadlines and displays RSVP confirmation on the guest page. Organizer-facing deadline settings belong to Milestone 6; RSVP confirmation emails are deferred.
 
+Milestone 4 adds optional private website covers with the website editor. Milestone 5 extends the storage capability to shared albums, guest uploads, and receipt files, and adds routine cleanup and storage reconciliation.
+
 Milestone 2 planning is approved. Expense records can attach and detach validated private receipts. Receipt upload, download, and cleanup remain pending the shared private media capability in Milestone 5.
 
 Before organizer collaboration ships, review the secure ownership-conflict resolution procedure and live email enablement. Introduce shared `email_deliveries` and `jobs` with an additive migration. Keep legacy recovery processing and webhook matching available until outstanding records are terminal or reconciled. Preserve idempotency keys and provider event IDs throughout that transition.

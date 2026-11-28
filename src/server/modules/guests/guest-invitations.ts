@@ -19,10 +19,14 @@ import {
   type PlanningRow,
 } from "@/server/modules/planning/planning-store";
 import {
-  planningDto,
   invalidPlanning,
   planningConflict,
 } from "@/server/modules/planning/planning-read";
+import {
+  publicEvent,
+  visibleStreams,
+} from "@/server/modules/websites/livestream-service";
+import { invitationWebsiteLink } from "@/server/modules/websites/website-service";
 import {
   guestToken,
   type GuestInvitationView,
@@ -274,33 +278,7 @@ function view(
       partnerTwoName: wedding.couple.partnerTwoName,
     },
     timezone: wedding.timezone,
-    events: events.map((event) => {
-      const dto = planningDto("events", event, wedding.timezone);
-      const {
-        id,
-        name,
-        status,
-        description,
-        localStartDate,
-        localEndDate,
-        startsAt,
-        endsAt,
-        location,
-        dressCode,
-      } = dto;
-      return {
-        id,
-        name,
-        status,
-        description,
-        localStartDate,
-        localEndDate,
-        startsAt,
-        endsAt,
-        location,
-        dressCode,
-      };
-    }),
+    events: events.map((event) => publicEvent(event, wedding.timezone)),
     livestreams: [],
     invitationMessage: guest.invitationMessage,
     rsvp: publicRsvp(guest, issued),
@@ -366,11 +344,18 @@ async function checkedDigest(raw: string, action: string) {
   await consume(action, digest, 45);
   return digest;
 }
-export async function publicInvitation(raw: string) {
-  const { wedding, guest, events } = await context(
-    await checkedDigest(raw, "guest-invite-read"),
+export function invitationWebsiteContext(raw: string) {
+  return checkedDigest(raw, "guest-invite-read").then((digest) =>
+    context(digest),
   );
-  return view(wedding, guest, events, true);
+}
+export async function publicInvitation(raw: string) {
+  const { wedding, guest, events } = await invitationWebsiteContext(raw);
+  const [website, livestreams] = await Promise.all([
+    invitationWebsiteLink(wedding),
+    visibleStreams(wedding._id, events, false),
+  ]);
+  return { ...view(wedding, guest, events, true), website, livestreams };
 }
 function rsvpFields(row: GuestRow, input: OrganizerResponse, actor?: string) {
   if (

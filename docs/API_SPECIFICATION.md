@@ -638,10 +638,15 @@ type PublicWebsiteDTO = {slug:string;theme:Theme;weddingTitle:string;couple:{par
 | POST | `/websites` | O | WebsiteInput | 201 WebsiteDTO |
 | PATCH | `/websites/current` | O | WebsitePatch + RevisionCheck | 200 WebsiteDTO |
 | GET | `/websites/current/preview` | O | — | 200 PublicWebsiteDTO preview |
+| GET | `/websites/current/cover` | O | — | 200 current authorized image |
+| POST | `/websites/current/cover` | O | `expectedRevision` query; JPEG, PNG or WebP bytes (max 3 MiB) | 200 updated WebsiteDTO |
 | POST | `/websites/current/publish` | O | RevisionCheck | 200 WebsiteDTO |
 | POST | `/websites/current/unpublish` | O | RevisionCheck | 200 WebsiteDTO |
 | GET | `/public/websites/:slug` | W (public only on this path) | — | 200 PublicWebsiteDTO |
+| GET | `/public/websites/:slug/cover` | W (public only on this path) | — | 200 current authorized image |
 | GET | `/public/invitations/:token/website` | I | — | 200 PublicWebsiteDTO |
+| POST | `/public/invitations/website` | I | `{token:string}` | 200 PublicWebsiteDTO |
+| POST | `/public/invitations/website/cover` | I | `{token:string}` | 200 current authorized image |
 
 One website per wedding; default invitation-only and a predefined theme. Slug generated from couple names + date if present, normalized with unique index and bounded collision retries (`-2`, `-3`). Explicit custom slug collision returns 409. Keep slug stable after publication (V1 does not allow editing a previously published slug). Colors limited to valid hex, fonts from allowlist, no arbitrary CSS/HTML/iframe or uploaded templates. Draft preview is organizer-only. Publishing validates configured assets and visibility; explicit save on a published website updates current configuration (no separate revision history). Public response must include only published and guest-eligible data. On public route, `PUBLISHED_WEBSITE` events only; on invitation route, same wedding and invited event IDs plus otherwise public data where appropriate, never organizer-only events. Unpublished/unauthorized website returns 404; public site does not reveal private site existence. Contact details appear only if explicitly entered and section enabled. Gallery and RSVP buttons must not embed shared gallery token or personal invitation in public markup. Guest gallery access uses the separate shared link or QR. Website and invitation payloads do not carry that credential. Theme previews are static assets. Public wedding page path is `/w/:slug`; invitation-scoped website view is reachable from invitation UI without requiring a second login.
 

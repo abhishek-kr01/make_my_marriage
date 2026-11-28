@@ -1,6 +1,6 @@
 # Project status
 
-Phase 0 and Milestones 1A, 1B, and 2 are approved. Milestone 3 follows the Milestone 2 push and successful hosted CI.
+Phase 0 and Milestones 1A, 1B, and 2 are approved. Milestone 3 passed local verification and awaits review.
 
 ## Delivered
 
@@ -81,7 +81,18 @@ Phase 0 and Milestones 1A, 1B, and 2 are approved. Milestone 3 follows the Miles
 - The pinned Turbopack production build, lint, formatting, types, the unit test, and all 36 Playwright tests passed locally. Fresh and repeated migrations verified 46 secondary indexes across 15 collections. Milestone 2 is approved for the `dev` push and hosted CI.
 - Referenced current Stitch designs and verified 25 combinations of five planning screens and five viewport widths from 320 px through 1440 px. App captures and the reference list remain in the ignored local design directory.
 - Private receipt association and detachment are supported for validated wedding assets. Upload, download, and file cleanup depend on the shared private media capability in Milestone 5. Resend staging checks and the ownership-conflict support procedure remain release gates.
+- Pushed `d58faaf` to `origin/dev` with automatic Vercel deployments disabled for `dev`. GitHub Actions run `46125026976` passed on the exact commit. GitHub recorded zero deployments for that commit.
+
+### 28 November 2026 — Milestone 3 guests, invitations, and RSVP
+
+- Added event-scoped guest groups, filters, CSV preview and partial import, personalized messages, and guest and RSVP CSV reporting. Migration `005-guest-invitations` adds indexes for guest groups, invitation credentials, email campaigns, and delivery lookups.
+- Added issue, preview, private link and local QR creation, manual WhatsApp sharing, rotation and revocation, login-free RSVP with companion limits and deadlines, reminder opt-out, and organizer overrides. Current dashboard and event attendance reflect valid, eligible credentials and persisted responses.
+- Added invitation and manual reminder campaigns with a frozen selection, checkpointed preparation, leased jobs, provider idempotency, quotas, retry eligibility, and signed delivery reconciliation. Bulk sending requires platform approval. Live Resend delivery, the hosted webhook and recurring processor, and ownership-conflict support approval remain release gates.
+- The pinned default Turbopack production build, lint, formatting, TypeScript, the unit test, and all 41 Playwright tests passed. Fresh and repeated migrations verified 58 indexes across 18 collections. The guest tests used an isolated database and local mail fixture. They cover the login-free journey, Admin and Manager permissions, credential rotation, revocation and expiration, attendee calculations, concurrent replies, partial CSV import, manual reminders, and signed provider event replay.
+- Checked the Guests, Invitations & RSVP, and login-free invitation screens at five viewport widths from 320 px through 1440 px. Stitch was used as a read-only reference. Screenshots and the reference inventory remain in the ignored local design directory.
+- Closeout aligned the guest and confirmed guest CSV headers, companion counts and assigned event names with the API specification. The approved bulk flow previews recipients, confirms draft-link issuance, refreshes eligibility, and confirms sending separately. The production build, lint, format check, TypeScript, the unit test and all 42 Playwright tests passed. The suite verified two distinct invitation links and delivery records in the local email fixture, with a third ineligible group excluded.
+- Guests receive confirmation on the RSVP page. RSVP confirmation email is deferred and organizer-facing deadline settings remain in Milestone 6. Live Resend inbox delivery, the hosted signed webhook and recurring processor, and the approved ownership-conflict support procedure are still release gates.
 
 ## Next milestone
 
-Start Milestone 3 after the Milestone 2 push and hosted verification. Receipt upload and download use the shared private media capability in Milestone 5. Vendor discovery uses the separate Places integration in Milestone 6.
+Milestone 3 is approved for commit and push to `dev`. Verify hosted CI before moving to Milestone 4 website and livestream. Receipt upload and download use the shared private media capability in Milestone 5. Vendor discovery uses the separate Places integration in Milestone 6.

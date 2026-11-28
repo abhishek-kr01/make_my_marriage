@@ -4,6 +4,8 @@ import { after } from "next/server";
 import { NextResponse, type NextRequest } from "next/server";
 import type { ZodType } from "zod";
 import { organizerEmailConfig } from "@/config/organizer-email-config";
+import { guestEmailConfig } from "@/config/guest-email-config";
+import { processGuestDelivery } from "@/server/jobs/guest-delivery";
 import { optionalRecoveryConfig } from "@/config/recovery-config";
 import {
   expireOrganizerInvitations,
@@ -57,7 +59,7 @@ function sameOrigin(request: NextRequest) {
   }
 }
 
-async function readBody(request: NextRequest, limit: number) {
+export async function readBody(request: NextRequest, limit: number) {
   const reader = request.body?.getReader();
   const malformed = new AuthError(
     400,
@@ -93,7 +95,11 @@ async function readBody(request: NextRequest, limit: number) {
   }
 }
 
-export async function parseInput<T>(request: NextRequest, schema: ZodType<T>) {
+export async function parseInput<T>(
+  request: NextRequest,
+  schema: ZodType<T>,
+  limit = maxBodyBytes,
+) {
   if (
     request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
     "application/json"
@@ -104,7 +110,7 @@ export async function parseInput<T>(request: NextRequest, schema: ZodType<T>) {
       "Send the request as JSON.",
     );
   }
-  const payload = await readBody(request, maxBodyBytes);
+  const payload = await readBody(request, limit);
   let input: unknown;
   try {
     input = JSON.parse(payload);
@@ -282,7 +288,9 @@ export const processJobs = endpoint(
     }
     const recoveryEnabled = Boolean(optionalRecoveryConfig());
     const organizerEnabled = Boolean(organizerEmailConfig());
-    if (!recoveryEnabled && !organizerEnabled) throw authUnavailable();
+    const guestEnabled = Boolean(guestEmailConfig());
+    if (!recoveryEnabled && !organizerEnabled && !guestEnabled)
+      throw authUnavailable();
     if (recoveryEnabled) await discardExpiredRecoveryDeliveries();
     if (organizerEnabled) await expireOrganizerInvitations();
     await reconcileRecoveryEvents();
@@ -290,6 +298,7 @@ export const processJobs = endpoint(
     const processors = [
       ...(recoveryEnabled ? [processRecoveryDelivery] : []),
       ...(organizerEnabled ? [processOrganizerDelivery] : []),
+      ...(guestEnabled ? [processGuestDelivery] : []),
     ];
     for (const process of processors) {
       for (let i = 0; i < 3; i++) {

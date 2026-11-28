@@ -147,6 +147,7 @@ export async function dashboardOverview(
                   ...scope,
                   status: { $in: ["SCHEDULED", "COMPLETED"] },
                   visibility: { $in: ["INVITED_GUESTS", "PUBLISHED_WEBSITE"] },
+                  localStartDate: { $type: "string" },
                 },
               },
               { $limit: 1 },

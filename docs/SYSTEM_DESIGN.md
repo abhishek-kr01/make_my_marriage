@@ -377,7 +377,7 @@ Expense receipts initially accept validated JPEG, PNG and WebP images. Media per
 
 ### 10.1 Email delivery scope
 
-Resend and React Email handle password recovery, organizer invitations, wedding invitations/resends, manual RSVP reminders and RSVP confirmations where an email address exists. No registration verification, automated reminder scheduler, SMS or automated WhatsApp. Use a verified sender domain, SPF/DKIM and an appropriate DMARC policy. Provide manual link sharing as a fallback. Protect recipient data and avoid exposing other recipients. Honor optional reminder opt-outs and suppress known permanent bounces/complaints. Confirm explicit user action before large sends.
+Resend and React Email handle password recovery, organizer invitations, wedding invitations/resends, and manual RSVP reminders. RSVP confirmation emails are deferred; the guest page confirms the saved response. No registration verification, automated reminder scheduler, SMS or automated WhatsApp. Use a verified sender domain, SPF/DKIM and an appropriate DMARC policy. Provide manual link sharing as a fallback. Protect recipient data and avoid exposing other recipients. Honor optional reminder opt-outs and suppress known permanent bounces/complaints. Confirm explicit user action before large sends.
 
 ### 10.2 Persistent bounded jobs
 

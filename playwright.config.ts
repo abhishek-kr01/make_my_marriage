@@ -2,7 +2,10 @@ import { defineConfig, devices } from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:3100";
 const recoveryE2e = process.env.AUTH_RECOVERY_E2E === "1";
-const mailE2e = recoveryE2e || process.env.ORGANIZER_E2E === "1";
+const mailE2e =
+  recoveryE2e ||
+  process.env.ORGANIZER_E2E === "1" ||
+  process.env.GUEST_E2E === "1";
 const accountE2e = process.env.AUTH_E2E === "1" || mailE2e;
 const inboxUrl = "http://127.0.0.1:3195";
 

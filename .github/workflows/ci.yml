@@ -52,17 +52,22 @@ jobs:
           AUTH_E2E: "1"
           AUTH_RECOVERY_E2E: "1"
           ORGANIZER_E2E: "1"
+          GUEST_E2E: "1"
           APP_ORIGIN: http://127.0.0.1:3100
           MONGODB_URI: mongodb://127.0.0.1:27018/mmm_ci?replicaSet=mmm-ci
           RECOVERY_EMAIL_FROM: Make My Marriage Test <reset@example.invalid>
           RECOVERY_EMAIL_DAILY_LIMIT: "100"
           ORGANIZER_EMAIL_FROM: Make My Marriage Test <invite@example.invalid>
           ORGANIZER_EMAIL_DAILY_LIMIT: "100"
+          GUEST_EMAIL_FROM: Make My Marriage Test <guest@example.invalid>
+          GUEST_EMAIL_DAILY_LIMIT: "100"
         run: |
           export AUTH_ACCESS_SECRET="$(openssl rand -hex 32)"
           export AUTH_REFRESH_SECRET="$(openssl rand -hex 32)"
           export RECOVERY_EMAIL_KEY="$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))')"
           export ORGANIZER_EMAIL_KEY="$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))')"
+          export GUEST_INVITATION_KEY="$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))')"
+          export GUEST_EMAIL_KEY="$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))')"
           export CRON_SECRET="$(openssl rand -hex 32)"
           export RESEND_WEBHOOK_SECRET="whsec_$(openssl rand -base64 32)"
           npm run test:e2e

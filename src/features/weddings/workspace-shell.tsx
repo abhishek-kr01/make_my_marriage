@@ -57,8 +57,8 @@ const groups: { label: string; items: Item[] }[] = [
   {
     label: "Guest management",
     items: [
-      { label: "Guests", icon: UsersRound },
-      { label: "Invitations & RSVP", icon: Mail },
+      { label: "Guests", icon: UsersRound, href: "/guests" },
+      { label: "Invitations & RSVP", icon: Mail, href: "/invitations" },
     ],
   },
   {

@@ -2,8 +2,8 @@ import "server-only";
 import { z } from "zod";
 import { verifyResendWebhook } from "@/server/integrations/resend/resend-client";
 import { authStore } from "@/server/modules/auth/auth-store";
-import { organizerEmailConfig } from "@/config/organizer-email-config";
-import { organizerStore } from "@/server/modules/organizers/organizer-store";
+import type { OrganizerDelivery } from "@/server/modules/organizers/organizer-store";
+import type { CampaignDelivery } from "@/server/modules/guests/guest-mail-store";
 
 const eventSchema = z.object({
   type: z.enum([
@@ -40,20 +40,20 @@ export async function recordRecoveryEvent(payload: string, headers: Headers) {
 
 export async function applyRecoveryEvents(providerEmailId: string) {
   const { connection, emailEvents, resetDeliveries } = await authStore();
-  const organizerDeliveries = organizerEmailConfig()
-    ? (await organizerStore()).deliveries
-    : null;
+  const weddingDeliveries = connection.db?.collection<
+    OrganizerDelivery | CampaignDelivery
+  >("email_deliveries");
   await connection.transaction(async (session) => {
     const recovery = await resetDeliveries
       .exists({ providerEmailId })
       .session(session);
-    const organizer = recovery
+    const weddingDelivery = recovery
       ? null
-      : await organizerDeliveries?.findOne(
-          { providerEmailId, purpose: "ORGANIZER_INVITATION" },
+      : await weddingDeliveries?.findOne(
+          { providerEmailId, scope: "WEDDING" },
           { session },
         );
-    if (!recovery && !organizer) return;
+    if (!recovery && !weddingDelivery) return;
     const event = await emailEvents
       .findOne({ providerEmailId, applied: false })
       .sort({ eventAt: -1, _id: -1 })
@@ -77,10 +77,10 @@ export async function applyRecoveryEvents(providerEmailId: string) {
         { session },
       );
     if (
-      organizer &&
-      organizerDeliveries &&
-      (!organizer.lastProviderEventAt ||
-        organizer.lastProviderEventAt < event.eventAt)
+      weddingDelivery &&
+      weddingDeliveries &&
+      (!weddingDelivery.lastProviderEventAt ||
+        weddingDelivery.lastProviderEventAt < event.eventAt)
     ) {
       const status =
         event.status === "email.delivered"
@@ -88,8 +88,8 @@ export async function applyRecoveryEvents(providerEmailId: string) {
           : event.status === "email.bounced"
             ? "BOUNCED"
             : "FAILED";
-      await organizerDeliveries.updateOne(
-        { _id: organizer._id },
+      await weddingDeliveries.updateOne(
+        { _id: weddingDelivery._id },
         {
           $set: {
             status,
@@ -111,7 +111,6 @@ export async function applyRecoveryEvents(providerEmailId: string) {
 
 export async function reconcileRecoveryEvents() {
   const { emailEvents, resetDeliveries } = await authStore();
-  const includeOrganizer = Boolean(organizerEmailConfig());
   const waiting = await emailEvents.aggregate<{ _id: string }>([
     { $match: { applied: false } },
     { $group: { _id: "$providerEmailId" } },
@@ -123,25 +122,19 @@ export async function reconcileRecoveryEvents() {
         as: "delivery",
       },
     },
-    ...(includeOrganizer
-      ? [
-          {
-            $lookup: {
-              from: "email_deliveries",
-              localField: "_id",
-              foreignField: "providerEmailId",
-              as: "organizerDelivery",
-            },
-          },
-        ]
-      : []),
+    {
+      $lookup: {
+        from: "email_deliveries",
+        localField: "_id",
+        foreignField: "providerEmailId",
+        as: "weddingDelivery",
+      },
+    },
     {
       $match: {
         $or: [
           { "delivery.0": { $exists: true } },
-          ...(includeOrganizer
-            ? [{ "organizerDelivery.0": { $exists: true } }]
-            : []),
+          { "weddingDelivery.0": { $exists: true } },
         ],
       },
     },

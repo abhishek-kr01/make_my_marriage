@@ -31,7 +31,7 @@ const server = createServer(async (request, response) => {
       const message = JSON.parse(Buffer.concat(chunks).toString());
       const to = Array.isArray(message.to) ? message.to : [message.to];
       if (
-        to.some((email) => /^(recovery|organizer)-retry-/.test(email)) &&
+        to.some((email) => /^(recovery|organizer|guest)-retry-/.test(email)) &&
         !failedOnce.has(key)
       ) {
         failedOnce.add(key);
@@ -41,7 +41,7 @@ const server = createServer(async (request, response) => {
         return;
       }
       const link = message.text?.match(
-        /https?:\/\/[^\s]+\/(?:reset-password|organizer-invite)#token=[A-Za-z0-9_-]{43}/,
+        /https?:\/\/[^\s]+\/(?:reset-password|organizer-invite|invite)#token=[A-Za-z0-9_-]{43}/,
       )?.[0];
       if (!link) throw new Error("Missing secure link");
       deliveries.set(key, { to, link, id: randomUUID() });

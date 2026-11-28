@@ -1647,7 +1647,7 @@ Support essential communication without introducing an in-app notification syste
 | Wedding invitation          | Guest     |
 | Wedding invitation resend   | Guest     |
 | RSVP reminder               | Guest     |
-| RSVP confirmation           | Guest     |
+| RSVP confirmation (deferred) | Guest     |
 
 ## Functional Requirements
 
@@ -1658,7 +1658,7 @@ Support essential communication without introducing an in-app notification syste
 | MAIL-03 | Send organizer invitations.                                 |
 | MAIL-04 | Send personalized wedding invitations.                      |
 | MAIL-05 | Send manual RSVP reminders.                                 |
-| MAIL-06 | Send RSVP confirmation emails when an email address exists. |
+| MAIL-06 | Deferred: send RSVP confirmation emails when an email address exists. Milestone 3 displays confirmation on the guest page. |
 | MAIL-07 | Display communication delivery status where available.      |
 | MAIL-08 | Retry eligible temporary sending failures.                  |
 | MAIL-09 | Enforce email sending limits.                               |

@@ -804,7 +804,7 @@ Create a bounded selection snapshot. Duplicate request key with different finger
   guestId?: Id;
   organizerInvitationId?: Id;
   purpose: 'PASSWORD_RESET' | 'ORGANIZER_INVITATION' |
-           'GUEST_INVITATION' | 'RSVP_REMINDER' | 'RSVP_CONFIRMATION';
+           'GUEST_INVITATION' | 'RSVP_REMINDER';
   recipientEmail: string;
   dedupeKey: string; // one intended logical delivery
   credentialGeneration?: Int;
@@ -830,7 +830,7 @@ Create a bounded selection snapshot. Duplicate request key with different finger
 | `{weddingId:1, guestId:1, createdAt:-1}` | Invitation history |
 | `{purgeAt:1}` TTL | Retention cleanup after reconciliation |
 
-ACCOUNT scope is for global password recovery and is never exposed to wedding endpoints. RSVP confirmation without email is omitted. Delivery payload snapshots may contain sensitive guest information or tokens: encrypt, minimize and remove after the retry/reconciliation window. Before first dispatch, verify current credential generation, RSVP reminder eligibility, wedding suspension and quotas. An email already accepted by Resend cannot reliably be recalled. Manual WhatsApp sharing is not recorded as email delivery. Provider acceptance is not equivalent to delivery. `UNKNOWN` denotes an ambiguous send outcome and requires reconciliation rather than blind retries. Do not overwrite a terminal provider outcome with an older webhook event. Preserve both delivery/bounce timestamps when useful; suppress further optional email to permanently bounced addresses until corrected.
+ACCOUNT scope is for global password recovery and is never exposed to wedding endpoints. RSVP confirmation emails are deferred from Milestone 3. Delivery payload snapshots may contain sensitive guest information or tokens: encrypt, minimize and remove after the retry/reconciliation window. Before first dispatch, verify current credential generation, RSVP reminder eligibility, wedding suspension and quotas. An email already accepted by Resend cannot reliably be recalled. Manual WhatsApp sharing is not recorded as email delivery. Provider acceptance is not equivalent to delivery. `UNKNOWN` denotes an ambiguous send outcome and requires reconciliation rather than blind retries. Do not overwrite a terminal provider outcome with an older webhook event. Preserve both delivery/bounce timestamps when useful; suppress further optional email to permanently bounced addresses until corrected.
 
 ### 6.20 `jobs` — Bounded persistent processor
 

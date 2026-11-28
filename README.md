@@ -25,6 +25,8 @@ Organizer invitations use migration `003-organizer-collaboration`, a verified `O
 
 Wedding planning routes use migration `004-wedding-planning` for events, tasks, vendors, and expenses. The calendar and dashboard read those records directly. Both organizer roles can update planning records. Checklist items are deduplicated by wedding, template, item, and event. Expense amounts use integer paise. Expense receipt links accept only validated private receipt assets owned by the wedding. Upload and download depend on the shared private media milestone.
 
+Guest workflows use migration `005-guest-invitations`. Set a distinct 32-byte `GUEST_INVITATION_KEY` to enable personalized links. Configure `GUEST_EMAIL_FROM`, `GUEST_EMAIL_KEY`, and `GUEST_EMAIL_DAILY_LIMIT` for campaigns with a verified sender and click tracking disabled. Campaigns use the existing signed Resend webhook and authorized recurring job endpoint. Bulk sending requires platform approval. Set `GUEST_E2E=1` and use disposable keys and the local email fixture for the guest suite. Supply the organizer email fixture settings for the test that invites a Manager. Production readiness still requires a live Resend test and hosted job verification.
+
 ## Validation
 
 ```sh

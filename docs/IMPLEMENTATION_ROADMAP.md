@@ -16,4 +16,6 @@ This roadmap follows the [approved product scope](PRD.md#6-product-scope), [syst
 
 Each slice updates the relevant domain schema or indexes, API contract, accessible responsive UI, security tests, and project status together. Review desktop and mobile references before frontend changes. Keep visual review records and private references in the local design directory.
 
+Milestone 2 planning is approved. Expense records can attach and detach validated private receipts. Receipt upload, download, and cleanup remain pending the shared private media capability in Milestone 5.
+
 Before organizer collaboration ships, review the secure ownership-conflict resolution procedure and live email enablement. Introduce shared `email_deliveries` and `jobs` with an additive migration. Keep legacy recovery processing and webhook matching available until outstanding records are terminal or reconciled. Preserve idempotency keys and provider event IDs throughout that transition.

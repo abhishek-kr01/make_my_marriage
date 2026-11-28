@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import {
   CalendarDays,
   CheckSquare,
   Heart,
+  Store,
   UsersRound,
   Wallet,
 } from "lucide-react";
@@ -21,17 +23,12 @@ import {
   displayWeddingDate,
   localCalendarDate,
 } from "@/shared/contracts/wedding-date";
+import { formatPaise } from "@/shared/contracts/wedding-money";
 
 export const metadata = {
   title: "Wedding overview | Make My Marriage",
   robots: { index: false },
 };
-const currency = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  maximumFractionDigits: 2,
-  minimumFractionDigits: 0,
-});
 const count = new Intl.NumberFormat("en-IN");
 const percentLabel = (value: number | null) =>
   value === null ? "—" : Math.round(value) + "%";
@@ -69,7 +66,7 @@ export default async function DashboardPage() {
     },
     {
       label: "Actual expenses",
-      value: currency.format(overview.expenses.totalInPaise / 100),
+      value: formatPaise(overview.expenses.totalInPaise),
       detail: overview.recentExpenses.length
         ? "Recorded wedding expenses"
         : "No expenses recorded",
@@ -90,12 +87,19 @@ export default async function DashboardPage() {
       detail: overview.events.upcoming + " upcoming",
       icon: CalendarDays,
     },
+    {
+      label: "Vendors",
+      value: count.format(overview.vendors.total),
+      detail: overview.vendors.confirmed + " confirmed",
+      icon: Store,
+    },
   ];
   const sections = [
     {
       title: "Upcoming events",
       empty: "No upcoming events yet.",
       icon: CalendarDays,
+      href: "/events",
       items: overview.upcomingEvents.map((event) => ({
         ...event,
         detail: displayWeddingDate(event.localStartDate),
@@ -105,6 +109,7 @@ export default async function DashboardPage() {
       title: "Overdue tasks",
       empty: "No overdue tasks.",
       icon: CheckSquare,
+      href: "/tasks",
       items: overview.overdueTasks.map((task) => ({
         ...task,
         detail: displayWeddingDate(task.dueDate),
@@ -114,9 +119,10 @@ export default async function DashboardPage() {
       title: "Recent expenses",
       empty: "No expenses recorded.",
       icon: Wallet,
+      href: "/expenses",
       items: overview.recentExpenses.map((expense) => ({
         ...expense,
-        detail: currency.format(expense.amountInPaise / 100),
+        detail: formatPaise(expense.amountInPaise),
       })),
     },
   ];
@@ -180,7 +186,7 @@ export default async function DashboardPage() {
         </section>
         <div
           aria-label="Wedding summary"
-          className="grid grid-cols-2 gap-3 xl:grid-cols-4"
+          className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-5"
         >
           {metrics.map(({ label, value, detail, icon: Icon }) => (
             <section
@@ -199,7 +205,7 @@ export default async function DashboardPage() {
           ))}
         </div>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {sections.map(({ title, empty, icon: Icon, items }) => (
+          {sections.map(({ title, empty, icon: Icon, items, href }) => (
             <section
               key={title}
               className="min-w-0 space-y-4 rounded-xl border bg-card p-5"
@@ -215,9 +221,12 @@ export default async function DashboardPage() {
                       key={item.id}
                       className="flex min-w-0 flex-wrap justify-between gap-2 py-2 text-sm"
                     >
-                      <span className="break-words font-medium">
+                      <Link
+                        className="break-words font-medium text-primary hover:underline"
+                        href={href + "?record=" + item.id}
+                      >
                         {item.name}
-                      </span>
+                      </Link>
                       <span className="text-muted-foreground">
                         {item.detail}
                       </span>

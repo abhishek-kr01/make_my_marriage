@@ -8,7 +8,7 @@ const mapsUrl = z.url({
   hostname:
     /^(?:(?:www|maps)\.google\.(?:com|co\.in|co\.uk)|maps\.app\.goo\.gl|goo\.gl)$/,
 });
-const locationInput = z
+export const locationInput = z
   .strictObject({
     venueName: text(120).optional(),
     addressLine1: text(200).optional(),

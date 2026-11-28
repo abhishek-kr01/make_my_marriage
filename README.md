@@ -23,6 +23,8 @@ Configure the recovery values in `.env.example` to enable password reset email. 
 
 Organizer invitations use migration `003-organizer-collaboration`, a verified `ORGANIZER_EMAIL_FROM` sender with click tracking disabled, and their own 32-byte base64url `ORGANIZER_EMAIL_KEY`. Set `ORGANIZER_EMAIL_DAILY_LIMIT` so that organizer and recovery limits combined fit the Resend account allowance. The same job processor and webhook handle both flows. Resending rotates the invitation credential. The email delivery outcome remains separate from membership acceptance. Retain the encryption key while queued invitations drain. An ambiguous send is retained for operational reconciliation after bounded retries. Review the ownership-conflict support procedure described in the approved clarifications before exposing these flows publicly.
 
+Wedding planning routes use migration `004-wedding-planning` for events, tasks, vendors, and expenses. The calendar and dashboard read those records directly. Both organizer roles can update planning records. Checklist items are deduplicated by wedding, template, item, and event. Expense amounts use integer paise. Expense receipt links accept only validated private receipt assets owned by the wedding. Upload and download depend on the shared private media milestone.
+
 ## Validation
 
 ```sh
@@ -39,7 +41,7 @@ Playwright serves the production build on port 3100. Run `npm run format` to app
 
 If the default build fails on Windows because Turbopack cannot create an external-package junction, run `npm run build -- --webpack` and then run Playwright against that build. CI continues to check the default build on Linux.
 
-To include the organizer account and wedding browser tests, run the suite with `AUTH_E2E=1`, `APP_ORIGIN=http://127.0.0.1:3100`, and `MONGODB_URI` pointing at a disposable test database on a replica set. The tests create accounts, sessions, weddings, and scoped dashboard fixture rows.
+To include the organizer account, wedding, and planning browser tests, run the suite with `AUTH_E2E=1`, `APP_ORIGIN=http://127.0.0.1:3100`, and `MONGODB_URI` pointing at a disposable test database on a replica set. The tests create accounts, sessions, weddings, and scoped planning and dashboard records.
 
 Set `AUTH_RECOVERY_E2E=1` to include password recovery. Use the same isolated MongoDB setup and supply test values for `RECOVERY_EMAIL_FROM`, `RECOVERY_EMAIL_KEY`, `RECOVERY_EMAIL_DAILY_LIMIT`, `CRON_SECRET`, and `RESEND_WEBHOOK_SECRET` in the test process. The webhook secret must use the `whsec_` prefix followed by a base64 test key. Playwright uses a local email server and a test API key.
 

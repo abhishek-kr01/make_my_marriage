@@ -1,6 +1,6 @@
 # Project status
 
-Phase 0 and Milestones 1A and 1B are complete and approved. Milestone 2 starts after the Milestone 1B push to `dev` and successful hosted CI.
+Phase 0 and Milestones 1A, 1B, and 2 are approved. Milestone 3 follows the Milestone 2 push and successful hosted CI.
 
 ## Delivered
 
@@ -69,9 +69,19 @@ Phase 0 and Milestones 1A and 1B are complete and approved. Milestone 2 starts a
 - The default Turbopack production build passed with Node 24.22.3 and npm 11.18.0 in an isolated Windows copy. Lint, formatting, TypeScript, and the health unit test passed. Fresh and repeated migrations verified 31 secondary indexes across 11 collections.
 - All 33 Playwright tests passed on the production build with isolated MongoDB and the local email fixture, including seven organizer collaboration tests. Verified the shared dashboard, membership changes and revocation, cross-wedding isolation, concurrent joins and departures, account claims, invitation rotation and expiry, delivery retries, and signed webhook reconciliation.
 - Reviewed 27 current Stitch HTML exports and checked 50 combinations of rendered screens and viewport widths from 320 px through 1440 px. Private desktop and mobile app captures are in the local design directory.
-- Updated CI coverage for an isolated MongoDB replica set and local email fixture. Live Resend inbox delivery, the hosted recurring processor and signed webhook, hosted CI, and approval and verification of the ownership-conflict support procedure are outstanding before public enablement.
+- Updated CI coverage for an isolated MongoDB replica set and local email fixture. Live Resend inbox delivery, the hosted recurring processor and signed webhook, and approval and verification of the ownership-conflict support procedure are outstanding before public enablement.
 - Milestone 1B was approved for local commit and push to `dev`, contingent on verifying that the push will not trigger an unwanted deployment. The access hold and prior-session revocation remain in effect until the ownership-conflict procedure is approved and verified.
+- Pushed the approved changes and the branch-specific Vercel deployment guard in `84c739e`. GitHub Actions run `46112813829` passed on that exact `dev` commit, and GitHub recorded zero deployments for it.
+
+### 28 November 2026 — Milestone 2 wedding planning
+
+- Added events with ceremony suggestions, timezone-aware scheduling, visibility, coordinator assignment, and dependency-aware deletion. Added tasks with a list, Kanban status changes, organizer assignment, overdue rules, and deduplicated checklist templates. The calendar reads dated events and tasks from the wedding workspace.
+- Added a manual vendor directory and actual INR expenses with linked events and vendors, historical labels, and filterable summaries. The dashboard reads current source records. Migration `004-wedding-planning` adds the supporting indexes, including checklist deduplication and exclusive receipt attachment.
+- Tested cross-wedding access boundaries, Admin and Manager planning permissions, concurrent edits and checklist application, event and vendor detachment, calendar date ranges, and expense arithmetic with an isolated MongoDB replica set.
+- The pinned Turbopack production build, lint, formatting, types, the unit test, and all 36 Playwright tests passed locally. Fresh and repeated migrations verified 46 secondary indexes across 15 collections. Milestone 2 is approved for the `dev` push and hosted CI.
+- Referenced current Stitch designs and verified 25 combinations of five planning screens and five viewport widths from 320 px through 1440 px. App captures and the reference list remain in the ignored local design directory.
+- Private receipt association and detachment are supported for validated wedding assets. Upload, download, and file cleanup depend on the shared private media capability in Milestone 5. Resend staging checks and the ownership-conflict support procedure remain release gates.
 
 ## Next milestone
 
-Begin Milestone 2 planning work after confirming the `dev` deployment settings, pushing the approved commits, and verifying hosted CI.
+Start Milestone 3 after the Milestone 2 push and hosted verification. Receipt upload and download use the shared private media capability in Milestone 5. Vendor discovery uses the separate Places integration in Milestone 6.

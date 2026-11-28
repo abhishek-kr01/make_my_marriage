@@ -36,6 +36,7 @@ export async function dashboardOverview(
     status: "SCHEDULED",
     $or: [
       { endsAt: { $gte: now } },
+      { endsAt: { $exists: false }, localEndDate: { $gte: today } },
       { endsAt: { $exists: false }, startsAt: { $gte: now } },
       {
         startsAt: { $exists: false },

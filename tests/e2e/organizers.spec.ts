@@ -486,6 +486,7 @@ test("claims an unproven account, then uses sign-in to accept as a proven accoun
         await accept(holder, origin, second, { newPassword: oldPassword })
       ).status(),
     ).toBe(401);
+    await page.goto("/");
     expect(
       (await holder.post("/api/v1/auth/logout", mutation(origin))).status(),
     ).toBe(204);

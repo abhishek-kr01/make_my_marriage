@@ -41,16 +41,16 @@ const groups: { label: string; items: Item[] }[] = [
     label: "Workspace",
     items: [
       { label: "Overview", icon: LayoutDashboard, href: "/dashboard" },
-      { label: "Calendar", icon: CalendarDays },
+      { label: "Calendar", icon: CalendarDays, href: "/calendar" },
     ],
   },
   {
     label: "Wedding planning",
     items: [
-      { label: "Events", icon: CalendarDays },
-      { label: "Tasks & checklists", icon: CheckSquare },
-      { label: "Expenses", icon: Wallet },
-      { label: "My vendors", icon: Store },
+      { label: "Events", icon: CalendarDays, href: "/events" },
+      { label: "Tasks & checklists", icon: CheckSquare, href: "/tasks" },
+      { label: "Expenses", icon: Wallet, href: "/expenses" },
+      { label: "My vendors", icon: Store, href: "/vendors" },
       { label: "Discover vendors", icon: MapPin },
     ],
   },
@@ -81,8 +81,8 @@ const groups: { label: string; items: Item[] }[] = [
 ];
 const mobile = [
   groups[0].items[0],
-  { label: "Events", icon: CalendarDays },
-  { label: "Tasks", icon: CheckSquare },
+  groups[1].items[0],
+  { ...groups[1].items[1], label: "Tasks" },
   groups[2].items[0],
 ];
 const primaryLabels = new Set([
@@ -177,6 +177,12 @@ export function WorkspaceShell({
   const [hint, setHint] = useState<Hint | null>(null);
   const [more, setMore] = useState(false);
   const pathname = usePathname();
+  const currentGroup = groups.find((group) =>
+    group.items.some((item) => item.href === pathname),
+  );
+  const currentPage = currentGroup?.items.find(
+    (item) => item.href === pathname,
+  );
   const role = account.membership?.role === "ADMIN" ? "Admin" : "Manager";
   const monogram =
     initials(wedding.couple.partnerOneName).slice(0, 1) +
@@ -289,10 +295,10 @@ export function WorkspaceShell({
               </button>
               <div className="min-w-0 grow">
                 <p className="hidden text-sm text-muted-foreground lg:block">
-                  {pathname === "/organizers" ? "Management" : "Workspace"}{" "}
+                  {currentGroup?.label ?? "Workspace"}{" "}
                   <span aria-hidden="true">/</span>{" "}
                   <span className="font-semibold text-foreground">
-                    {pathname === "/organizers" ? "Organizers" : "Overview"}
+                    {currentPage?.label ?? "Overview"}
                   </span>
                 </p>
                 <div className="lg:hidden">

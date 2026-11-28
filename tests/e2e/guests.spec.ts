@@ -584,6 +584,13 @@ test("Send All confirms draft issuance, then queues each eligible recipient once
   await expect(page.getByText("Campaign queued.")).toBeVisible();
   await expect
     .poll(async () => (await campaigns())[0]?.counts.ACCEPTED)
+    .toBeGreaterThan(0);
+  const worker = await request.get("/api/internal/jobs/process", {
+    headers: { Authorization: "Bearer " + process.env.CRON_SECRET },
+  });
+  expect(worker.status()).toBe(200);
+  await expect
+    .poll(async () => (await campaigns())[0]?.counts.ACCEPTED)
     .toBe(2);
   const [campaign] = await campaigns();
   const deliveries = (

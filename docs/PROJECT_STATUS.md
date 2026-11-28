@@ -130,6 +130,10 @@ Phase 0 and Milestones 1A, 1B, and 2 are approved. Milestone 3 passed local veri
 - After creation, the dashboard supports changing or clearing the wedding date. The broader wedding settings slice still covers editing other saved details.
 - The production build, lint, formatting, the unit test, and all 47 local Playwright tests passed. Both onboarding steps passed checks at eight viewport widths and at 200% text enlargement on three representative widths.
 
+### 29 November 2026 — UI/UX refinement approved
+
+- The layout, typography, responsive behavior, and onboarding changes are approved. `AGENTS.md` records the shared standards for subsequent milestones. The initial UI commit `1e5a103` passed GitHub Actions run `46191526356` with zero deployments.
+
 ## Next milestone
 
 The Milestone 4 baseline at `f3438b1` passed GitHub Actions run `46159119235` with zero deployments. The application-wide layout and onboarding refinements are approved. Receipt upload, download, and routine media cleanup remain in Milestone 5. Editing saved wedding details, organizer-facing RSVP deadline settings, and Places vendor discovery remain in Milestone 6.

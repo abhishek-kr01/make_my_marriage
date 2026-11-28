@@ -47,12 +47,11 @@ jobs:
             sleep 1
           done
           exit 1
-      - name: Test browser, account, recovery and organizer flows
+      - name: Test browser, account, recovery, organizer and guest flows
         env:
           AUTH_E2E: "1"
           AUTH_RECOVERY_E2E: "1"
           ORGANIZER_E2E: "1"
-          GUEST_E2E: "1"
           APP_ORIGIN: http://127.0.0.1:3100
           MONGODB_URI: mongodb://127.0.0.1:27018/mmm_ci?replicaSet=mmm-ci
           RECOVERY_EMAIL_FROM: Make My Marriage Test <reset@example.invalid>
@@ -70,4 +69,5 @@ jobs:
           export GUEST_EMAIL_KEY="$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))')"
           export CRON_SECRET="$(openssl rand -hex 32)"
           export RESEND_WEBHOOK_SECRET="whsec_$(openssl rand -base64 32)"
-          npm run test:e2e
+          npm run test:e2e -- 'tests/e2e/(?!guests\.spec\.ts)'
+          GUEST_E2E=1 MONGODB_URI='mongodb://127.0.0.1:27018/mmm_ci_guests?replicaSet=mmm-ci' npm run test:e2e -- tests/e2e/guests.spec.ts

@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { accountInputClass } from "@/features/auth/auth-fields";
+import { uploadImage } from "@/features/media/media-client";
+import { imageTypes } from "@/shared/contracts/media";
 import { primary, secondary } from "@/features/organizers/organizer-client";
 import {
   eventStatuses,
@@ -82,6 +84,7 @@ export function PlanningForm({
   today,
   template,
   customCategories,
+  receiptEnabled,
   busy,
   onSave,
   onCancel,
@@ -93,6 +96,7 @@ export function PlanningForm({
   today: string;
   template?: string;
   customCategories: string[];
+  receiptEnabled: boolean;
   busy: boolean;
   onSave: (data: Data) => void;
   onCancel: () => void;
@@ -100,6 +104,28 @@ export function PlanningForm({
   const data = (row ?? {}) as Data;
   const [name, setName] = useState(String(data.name ?? template ?? ""));
   const [formError, setFormError] = useState("");
+  const [receiptFile, setReceiptFile] = useState<File>();
+  const [receiptAsset, setReceiptAsset] = useState<string>();
+  const [receiptPending, setReceiptPending] = useState(false);
+  const [receiptError, setReceiptError] = useState("");
+
+  async function uploadReceipt() {
+    if (!receiptFile || receiptPending) return;
+    setReceiptError("");
+    setReceiptPending(true);
+    try {
+      setReceiptAsset(await uploadImage(receiptFile, { purpose: "RECEIPT" }));
+      setReceiptFile(undefined);
+    } catch (failure) {
+      setReceiptError(
+        failure instanceof Error
+          ? failure.message
+          : "The receipt could not be saved.",
+      );
+    } finally {
+      setReceiptPending(false);
+    }
+  }
   const [status, setStatus] = useState(
     String(
       data.status ??
@@ -165,6 +191,7 @@ export function PlanningForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (receiptPending) return;
     setFormError("");
     const form = new FormData(event.currentTarget);
     const fields: Data = { ...(row ? { expectedRevision: row.revision } : {}) };
@@ -287,7 +314,8 @@ export function PlanningForm({
         else if (row && data.paidByLabel !== undefined)
           fields.paidByLabel = null;
         money("amountInPaise", "amount");
-        if (row && data.receiptAssetId && form.has("detachReceipt"))
+        if (receiptAsset) fields.receiptAssetId = receiptAsset;
+        else if (row && data.receiptAssetId && form.has("detachReceipt"))
           fields.receiptAssetId = null;
       }
       if (row) {
@@ -512,12 +540,64 @@ export function PlanningForm({
           Confirm changes that affect issued invitations
         </label>
       )}
-      {kind === "expenses" && typeof data.receiptAssetId === "string" && (
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" name="detachReceipt" />
-          Detach private receipt
-        </label>
+      {kind === "expenses" && receiptEnabled && (
+        <section className="rounded-lg border bg-background p-3">
+          <h3 className="font-semibold">Private receipt</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Choose a JPEG, PNG or WebP image up to 8 MB. Only organizers can
+            access it.
+          </p>
+          <label className="mt-3 block text-sm font-medium">
+            Receipt image
+            <input
+              type="file"
+              accept={imageTypes.join(",")}
+              className={accountInputClass}
+              disabled={busy || receiptPending}
+              onChange={(event) => {
+                setReceiptFile(event.target.files?.[0]);
+                setReceiptError("");
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            className={secondary + " mt-2"}
+            disabled={!receiptFile || busy || receiptPending}
+            onClick={() => void uploadReceipt()}
+          >
+            {receiptPending ? "Processing receipt…" : "Upload receipt"}
+          </button>
+          {receiptAsset && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <p role="status" className="text-sm">
+                Receipt ready to attach when you save.
+              </p>
+              <button
+                type="button"
+                className={secondary}
+                disabled={busy || receiptPending}
+                onClick={() => setReceiptAsset(undefined)}
+              >
+                Remove selected receipt
+              </button>
+            </div>
+          )}
+          {receiptError && (
+            <p className="mt-2 text-sm text-destructive" role="alert">
+              {receiptError}
+            </p>
+          )}
+        </section>
       )}
+      {kind === "expenses" &&
+        !receiptAsset &&
+        typeof data.receiptAssetId === "string" && (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="detachReceipt" />
+            Detach private receipt
+          </label>
+        )}
       {formError && (
         <p role="alert" className="text-sm text-destructive">
           {formError}
@@ -527,12 +607,12 @@ export function PlanningForm({
         <button
           type="button"
           className={secondary}
-          disabled={busy}
+          disabled={busy || receiptPending}
           onClick={onCancel}
         >
           Go back
         </button>
-        <button className={primary} disabled={busy}>
+        <button className={primary} disabled={busy || receiptPending}>
           {busy
             ? "Saving…"
             : row

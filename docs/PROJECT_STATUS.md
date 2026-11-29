@@ -80,7 +80,7 @@ Phase 0 and Milestones 1A, 1B, and 2 are approved. Milestone 3 passed local veri
 - Tested cross-wedding access boundaries, Admin and Manager planning permissions, concurrent edits and checklist application, event and vendor detachment, calendar date ranges, and expense arithmetic with an isolated MongoDB replica set.
 - The pinned Turbopack production build, lint, formatting, types, the unit test, and all 36 Playwright tests passed locally. Fresh and repeated migrations verified 46 secondary indexes across 15 collections. Milestone 2 is approved for the `dev` push and hosted CI.
 - Referenced current Stitch designs and verified 25 combinations of five planning screens and five viewport widths from 320 px through 1440 px. App captures and the reference list remain in the ignored local design directory.
-- Private receipt association and detachment are supported for validated wedding assets. Upload, download, and file cleanup depend on the shared private media capability in Milestone 5. Resend staging checks and the ownership-conflict support procedure remain release gates.
+- Private receipt association and detachment are supported for validated wedding assets. Milestone 5 adds upload, download, and file cleanup through shared private media. Resend staging checks and the ownership-conflict support procedure remain release gates.
 - Pushed `d58faaf` to `origin/dev` with automatic Vercel deployments disabled for `dev`. GitHub Actions run `46125026976` passed on the exact commit. GitHub recorded zero deployments for that commit.
 
 ### 28 November 2026 — Milestone 3 guests, invitations, and RSVP
@@ -120,7 +120,7 @@ Phase 0 and Milestones 1A, 1B, and 2 are approved. Milestone 3 passed local veri
 ### 29 November 2026 — Organizer workspace layout consistency
 
 - Unified the organizer content width, title hierarchy, header actions, and section spacing across Overview, Calendar, Events, Tasks & checklists, Expenses, My vendors, Guests, Invitations & RSVP, Wedding website, Livestream, and Organizers. Wide data views and focused controls adapt inside the common 1560px rail.
-- Help & Support points to the public FAQ. Discover vendors, Photo gallery, Reports, and Settings remain navigation placeholders.
+- Help & Support points to the public FAQ. Milestone 5 activates Photo gallery. Discover vendors, Reports, and Settings remain navigation placeholders.
 - Verified matching title position, title size, and content width across all 11 organizer routes at eight viewport widths. All 304 responsive captures and 27 enlarged-text checks passed in Chromium. The production build, TypeScript, lint, formatting, unit test, and 46 Playwright regressions passed locally.
 
 ### 29 November 2026 — Onboarding review and correction
@@ -132,8 +132,18 @@ Phase 0 and Milestones 1A, 1B, and 2 are approved. Milestone 3 passed local veri
 
 ### 29 November 2026 — UI/UX refinement approved
 
-- The layout, typography, responsive behavior, and onboarding changes are approved. `AGENTS.md` records the shared standards for subsequent milestones. The initial UI commit `1e5a103` passed GitHub Actions run `46191526356` with zero deployments.
+- The layout, typography, responsive behavior, and onboarding changes are approved. `AGENTS.md` records the shared standards for subsequent milestones. The closure commit `98c6d83` was pushed to `origin/dev` and passed GitHub Actions run `46192016276` with zero deployments.
+
+### 29 November 2026 — Milestone 5 private media and gallery
+
+- Added migration `007-private-media`, bucket-private uploads and downloads, quota reservations, and durable processing. JPEG, PNG, and WebP inputs are decoded, validated, stripped of metadata, and normalized to WebP. Cleanup retries cover abandoned staging files, deleted photos and albums, replaced covers, and unattached assets.
+- Added organizer albums and private photos, optional event association, album covers, and gallery settings. An active gallery link and QR code let guests view permitted photos, upload to permitted albums, and submit abuse reports without accounts. Rotating or revoking the link blocks new grants. Previously issued signed downloads remain valid until their short expiry.
+- Expense receipts and new website covers use the shared private media pipeline. User-owned media is scoped to the authenticated account for future profile editing.
+- All 5 Playwright media tests and 47 browser regressions passed locally with isolated fixtures. Coverage includes signature enforcement, image validation, tenant isolation, link revocation, receipt and cover uploads, and all five review findings. Reviewed 24 Chromium captures across the organizer gallery, guest gallery, and receipt dialog at widths from 320px to 2560px with no document-level horizontal overflow. Lint, formatting, TypeScript, the unit test, and the Turbopack production build passed.
+- Review fixes issue grants when transfers can start, reuse existing upload IDs after interrupted requests, and prevent retries of completed photos. Album views ignore late results for other selections. Storage cleanup waits for interrupted writes to settle. Guest image refresh reauthorizes the current shared link, album visibility, and asset before issuing another signed URL.
+- Closed Milestone 5 after the live Cloudflare R2 development check passed. Chromium received a successful CORS preflight and uploaded a disposable gallery photo from the configured local origin. The application processed and published it as WebP, authorized the browser download, and denied an anonymous grant request. The cleanup job removed the staging file, original, and thumbnail, confirmed by R2 HEAD responses. The test used an isolated loopback database and the existing environment credentials.
+- Hosted R2 browser CORS and recurring job execution, storage lifecycle and backup checks, gallery URL log redaction, real YouTube playback, actual Resend inbox delivery and signed webhook verification, and approval of the ownership-conflict support procedure remain release gates. Resend accepted the simulator request. `RESEND_WEBHOOK_SECRET` still needs configuration for webhook verification.
 
 ## Next milestone
 
-The Milestone 4 baseline at `f3438b1` passed GitHub Actions run `46159119235` with zero deployments. The application-wide layout and onboarding refinements are approved. Receipt upload, download, and routine media cleanup remain in Milestone 5. Editing saved wedding details, organizer-facing RSVP deadline settings, and Places vendor discovery remain in Milestone 6.
+Milestone 6 covers Settings, Reports and Platform Operations, including editing saved wedding details, organizer-facing RSVP deadline settings, and Places vendor discovery.

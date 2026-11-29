@@ -716,10 +716,12 @@ For gallery photos, list is album-specific and defaults to AVAILABLE; organizer 
 |---|---|---|---|---|
 | GET | `/public/galleries/:token` | G | — | 200 PublicGallery |
 | GET | `/public/galleries/:token/albums/:albumId/photos` | G | cursor, limit | 200 CursorPage<PublicPhoto> |
+| GET | `/public/galleries/:token/albums/:albumId/cover` | G | — | 307 to a fresh signed cover URL |
 | POST | `/public/galleries/:token/albums/:albumId/uploads` | G + upload permission | `{items:Array<{filename,contentType,sizeBytes}>}` | 201 UploadResult (200 if none authorized) |
 | POST | `/public/galleries/:token/uploads/:assetId/finalize` | G + upload permission | FinalizeInput | 202 `{id,status}` or 200 AVAILABLE |
 | GET | `/public/galleries/:token/uploads/:assetId` | G + matching upload scope | — | 200 `{id,status,failureCode?}` |
 | POST | `/public/galleries/:token/photos/:assetId/download` | G | — | 200 DownloadGrant |
+| GET | `/public/galleries/:token/photos/:assetId/thumbnail` | G | — | 307 to a fresh signed thumbnail URL |
 | POST | `/public/galleries/:token/photos/:assetId/report` | G | `{category,description,contactEmail?}` | 202 Ack |
 
 Guest upload purpose/album scope derived server-side; no arbitrary object keys, user ownership or other media purposes. Only active guest-visible albums and AVAILABLE photos visible in normal guest listing. Pending upload status/finalization requires the asset be a guest upload in this wedding, current gallery generation, and a guest-visible authorized album. Since the shared link is not individual identity, holders of the same link may share access to an upload ID; no claim of individual uploader isolation. If needed, add a separate per-upload completion credential in future. Guests cannot edit/delete photos or read internal metadata. Reports create minimal abuse report (not a manual moderation queue). Validated images auto-publish; technical validation is mandatory.
@@ -727,11 +729,11 @@ Guest upload purpose/album scope derived server-side; no arbitrary object keys, 
 #### Direct upload protocol (normative)
 
 1. Initiate: validate MIME allowlist (JPEG/PNG/WebP initially), filename, declared bytes (proposed 15 MB max), max 20 items per batch, ownership, gallery policy and quota. Allocate unique asset ID, staging key and upload generation, atomically reserve bytes + thumbnail allowance + photo slot. Return per-item grants/errors, short-lived PUT URLs and exact required headers; no raw R2 credentials.
-2. Browser performs direct PUT to `uploadUrl` using returned headers and raw file body, no application auth cookies. R2 CORS allows only configured frontend origins and required methods/headers. The declared file size is not a reliable enforcement mechanism at storage upload time; verify actual size and bounded reads afterward.
+2. Browser requests a grant when the file has a transfer slot, then performs direct PUT to `uploadUrl` using returned headers and raw file body, no application auth cookies. R2 CORS allows only configured frontend origins and required methods/headers. The declared file size is not a reliable enforcement mechanism at storage upload time; verify actual size and bounded reads afterward.
 3. Finalize: authorize again, verify upload generation, check actual stored size/object, persist a unique media processing job, and return 202. Duplicate finalize returns current status; if upload not present yet return 409 `UPLOAD_NOT_FOUND` and allow safe retry. Expired grant requires a new upload, not acceptance of stale data.
 4. Processor validates signatures, decodes with Sharp and bounds pixel count, dimensions, memory/time, strips unnecessary metadata, writes immutable final variants. Never publish the mutable staging key. Recheck wedding/album/gallery generation and quotas before atomic AVAILABLE transition and counter reconciliation. If validation fails, return stable failure code in polling response and release reserved resources via cleanup.
 5. Poll media status with bounded intervals; stop on AVAILABLE, FAILED or deletion. Guest response exposes only safe status. Attach assets through corresponding module PATCH after AVAILABLE. For private download, fresh authorization mints a short-lived signed GET (proposed 2–5 minutes); revoked link prevents new grants, not already issued URLs until expiry.
-6. Expired/failed uploads and unused keys are removed by bounded cleanup; late uploads require staging lifecycle safety margin. Original bytes and thumbnails count toward storage. Public website asset delivery uses separate explicitly authorized projection/short-lived URL; no public bucket exposing receipts/private galleries. Receipt PDFs and HEIC are not guaranteed in V1; image formats first, add safe support only after validation tests.
+6. Expired/failed uploads and unused keys are removed by bounded cleanup. Preserve keys from interrupted processing attempts until their storage writes have had time to settle. Late staging uploads require a lifecycle safety margin. Original bytes and thumbnails count toward storage. Public website asset delivery uses separate explicitly authorized projection/short-lived URL; no public bucket exposing receipts/private galleries. Receipt PDFs and HEIC are not guaranteed in V1; image formats first, add safe support only after validation tests.
 
 ```mermaid
 sequenceDiagram

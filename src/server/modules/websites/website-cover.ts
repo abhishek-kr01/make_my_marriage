@@ -1,12 +1,14 @@
 import "server-only";
-import {
-  DeleteObjectCommand,
-  GetObjectCommand,
-  PutObjectCommand,
-  S3Client,
-} from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { Types, type ClientSession } from "mongoose";
-import sharp from "sharp";
+import {
+  privateStorage as storage,
+  privateStorageAvailable,
+  readStoredImage,
+  StoredImageInvalid,
+  storageTimeout as timeout,
+} from "@/server/integrations/r2/private-storage";
+import { normalizeImage } from "@/server/modules/media/image-processing";
 import { authUnavailable } from "@/server/auth/auth-errors";
 import type { SessionIdentity } from "@/server/auth/auth-tokens";
 import { organizerMutation } from "@/server/modules/organizers/organizer-members";
@@ -26,52 +28,7 @@ import {
 
 export const coverLimitBytes = 3 * 1024 * 1024;
 const types = ["image/jpeg", "image/png", "image/webp"];
-const timeout = () => ({ abortSignal: AbortSignal.timeout(8000) });
-
-function config() {
-  const {
-    R2_ACCOUNT_ID,
-    R2_ACCESS_KEY_ID,
-    R2_SECRET_ACCESS_KEY,
-    R2_BUCKET,
-    R2_FIXTURE_ORIGIN,
-  } = process.env;
-  const endpoint =
-    R2_FIXTURE_ORIGIN === "http://127.0.0.1:3196"
-      ? R2_FIXTURE_ORIGIN
-      : R2_ACCOUNT_ID && /^[a-f0-9]{32}$/i.test(R2_ACCOUNT_ID)
-        ? "https://" + R2_ACCOUNT_ID + ".r2.cloudflarestorage.com"
-        : undefined;
-  if (!endpoint || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET)
-    return;
-  return {
-    endpoint,
-    bucket: R2_BUCKET,
-    credentials: {
-      accessKeyId: R2_ACCESS_KEY_ID,
-      secretAccessKey: R2_SECRET_ACCESS_KEY,
-    },
-  };
-}
-export function coverUploadAvailable() {
-  return Boolean(config());
-}
-function storage() {
-  const settings = config();
-  if (!settings) throw authUnavailable();
-  return {
-    bucket: settings.bucket,
-    client: new S3Client({
-      region: "auto",
-      credentials: settings.credentials,
-      endpoint: settings.endpoint,
-      forcePathStyle: true,
-      maxAttempts: 2,
-      requestChecksumCalculation: "WHEN_REQUIRED",
-      responseChecksumValidation: "WHEN_REQUIRED",
-    }),
-  };
-}
+export const coverUploadAvailable = privateStorageAvailable;
 type CoverAsset = {
   _id: Types.ObjectId;
   weddingId: Types.ObjectId;
@@ -146,7 +103,7 @@ export async function retireWebsiteCover(
       purpose: "WEBSITE_HERO",
       status: "AVAILABLE",
     },
-    { $set: { cleanupAfter: new Date() } },
+    [{ $set: { cleanupAfter: { $ifNull: ["$stagingCleanupAt", "$$NOW"] } } }],
     { session },
   );
 }
@@ -158,6 +115,7 @@ async function cleanRetiredCovers(weddingId: Types.ObjectId) {
     weddingId,
     purpose: "WEBSITE_HERO" as const,
     cleanupAfter: { $lte: new Date() },
+    "upload.stagingKey": { $not: /^staging\// },
   };
   const rows = await assets
     .find(filter)
@@ -207,49 +165,19 @@ export async function websiteCover(site: WebsiteRow) {
   const asset = await findCover(site.weddingId, site.customization.heroAssetId);
   const object = asset?.variants?.original;
   if (!object) throw websiteMissing();
-  const { client, bucket } = storage();
   try {
-    const response = await client.send(
-      new GetObjectCommand({ Bucket: bucket, Key: object.key }),
-      timeout(),
-    );
-    if (!response.Body || response.ContentLength !== object.bytes)
-      throw websiteMissing();
-    const bytes = await response.Body.transformToByteArray();
-    if (bytes.byteLength !== object.bytes) throw websiteMissing();
+    const bytes = await readStoredImage(object.key, object.bytes);
     return { bytes, contentType: object.contentType };
   } catch (error) {
-    if (
-      error instanceof Error &&
-      ["NoSuchKey", "NotFound"].includes(error.name)
-    )
-      throw websiteMissing();
+    if (error instanceof StoredImageInvalid) throw websiteMissing();
     throw error;
-  } finally {
-    client.destroy();
   }
 }
 async function normalize(bytes: Uint8Array, type: string) {
   if (!types.includes(type))
     throw invalidPlanning("Choose a JPEG, PNG or WebP cover image.");
   try {
-    const input = sharp(bytes, {
-      limitInputPixels: 24_000_000,
-      failOn: "error",
-    });
-    const metadata = await input.metadata();
-    if ("image/" + metadata.format !== type || (metadata.pages ?? 1) !== 1)
-      throw new Error("Unexpected image format");
-    const result = await input
-      .rotate()
-      .resize({
-        width: 1800,
-        height: 1400,
-        fit: "inside",
-        withoutEnlargement: true,
-      })
-      .webp({ quality: 82 })
-      .toBuffer({ resolveWithObject: true });
+    const result = await normalizeImage(bytes, type, 1800, 1400);
     if (result.data.length > coverLimitBytes)
       throw new Error("Processed image exceeded the limit");
     return result;

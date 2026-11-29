@@ -65,7 +65,7 @@ const groups: { label: string; items: Item[] }[] = [
     label: "Wedding experience",
     items: [
       { label: "Wedding website", icon: Globe2, href: "/website" },
-      { label: "Photo gallery", icon: Camera },
+      { label: "Photo gallery", icon: Camera, href: "/gallery" },
       { label: "Livestream", icon: Radio, href: "/livestream" },
     ],
   },

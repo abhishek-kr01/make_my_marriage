@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { Eye, Globe2, Monitor, Smartphone } from "lucide-react";
 import { accountInputClass } from "@/features/auth/auth-fields";
 import { GuestDialog } from "@/features/guests/guest-dialog";
+import { uploadImage } from "@/features/media/media-client";
 import {
   OrganizerRequestError,
   organizerRequest,
@@ -163,22 +164,16 @@ export function WebsiteEditor({
     return apply(async () => {
       if (file.size > 3 * 1024 * 1024)
         throw new Error("Choose a cover image under 3 MB.");
-      const response = await fetch(
-        endpoint + "/cover?expectedRevision=" + saved.revision,
+      const assetId = await uploadImage(file, { purpose: "WEBSITE_HERO" });
+      const { data } = await organizerRequest<{ data: WebsiteDto }>(
+        endpoint,
+        "PATCH",
         {
-          method: "POST",
-          body: file,
-          headers: { "Content-Type": file.type },
-          signal: AbortSignal.timeout(25_000),
+          expectedRevision: saved.revision,
+          customization: { heroAssetId: assetId },
         },
       );
-      const result = await response.json();
-      if (!response.ok)
-        throw new OrganizerRequestError(
-          result.error?.code,
-          result.error?.message ?? "The cover image could not be saved.",
-        );
-      await sync(result.data as WebsiteDto);
+      await sync(data);
       setCoverFile(undefined);
       setNotice("Cover image saved.");
     });

@@ -1,6 +1,8 @@
 import "server-only";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
+import { privateStorageAvailable } from "@/server/integrations/r2/private-storage";
+import { cleanMedia, processMediaJob } from "@/server/modules/media/media-jobs";
 import { NextResponse, type NextRequest } from "next/server";
 import type { ZodType } from "zod";
 import { organizerEmailConfig } from "@/config/organizer-email-config";
@@ -296,8 +298,20 @@ export const processJobs = endpoint(
     const recoveryEnabled = Boolean(optionalRecoveryConfig());
     const organizerEnabled = Boolean(organizerEmailConfig());
     const guestEnabled = Boolean(guestEmailConfig());
-    if (!recoveryEnabled && !organizerEnabled && !guestEnabled)
+    const mediaEnabled = privateStorageAvailable();
+    if (!recoveryEnabled && !organizerEnabled && !guestEnabled && !mediaEnabled)
       throw authUnavailable();
+    if (mediaEnabled) {
+      after(async () => {
+        try {
+          await Promise.all([processMediaJob(), cleanMedia()]);
+        } catch (error) {
+          console.error("Media maintenance deferred", {
+            error: error instanceof Error ? error.name : "UnknownError",
+          });
+        }
+      });
+    }
     if (recoveryEnabled) await discardExpiredRecoveryDeliveries();
     if (organizerEnabled) await expireOrganizerInvitations();
     await reconcileRecoveryEvents();

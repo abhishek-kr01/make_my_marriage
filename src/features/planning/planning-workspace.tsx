@@ -11,6 +11,7 @@ import {
 import { useSearchParams } from "next/navigation";
 import { CalendarDays, ChevronRight, Plus, X } from "lucide-react";
 import { accountInputClass } from "@/features/auth/auth-fields";
+import { downloadImage } from "@/features/media/media-client";
 import {
   organizerRequest,
   OrganizerRequestError,
@@ -268,6 +269,7 @@ export function PlanningWorkspace({
   timezone,
   today,
   customCategories,
+  receiptEnabled,
 }: {
   kind: PlanningKind;
   initial: Page<PlanningRecord>;
@@ -276,6 +278,7 @@ export function PlanningWorkspace({
   timezone: string;
   today: string;
   customCategories: string[];
+  receiptEnabled: boolean;
 }) {
   const params = useSearchParams();
   const queryId = params.get("record");
@@ -1052,6 +1055,7 @@ export function PlanningWorkspace({
               timezone={timezone}
               today={today}
               customCategories={customCategories}
+              receiptEnabled={receiptEnabled}
               template={editor.type === "create" ? editor.template : undefined}
               busy={pending}
               onSave={(fields) => void save(fields, editorRow)}
@@ -1090,7 +1094,21 @@ export function PlanningWorkspace({
                 </p>
               )}
               {"receiptAssetId" in editor.row && editor.row.receiptAssetId && (
-                <p className="text-sm">Private receipt attached</p>
+                <button
+                  type="button"
+                  className={secondary}
+                  onClick={() => {
+                    if (
+                      "receiptAssetId" in editor.row &&
+                      editor.row.receiptAssetId
+                    )
+                      void downloadImage(editor.row.receiptAssetId).catch(
+                        recordFailure,
+                      );
+                  }}
+                >
+                  Download private receipt
+                </button>
               )}
               {"websiteUrl" in editor.row && editor.row.websiteUrl && (
                 <a

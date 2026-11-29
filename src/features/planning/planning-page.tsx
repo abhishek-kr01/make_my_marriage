@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { WorkspaceShell } from "@/features/weddings/workspace-shell";
+import { privateStorageAvailable } from "@/server/integrations/r2/private-storage";
 import { RestoreSession } from "@/features/auth/session-controls";
 import {
   OnboardingFrame,
@@ -89,6 +90,7 @@ export async function PlanningPage({
         timezone={wedding.timezone}
         today={localToday}
         customCategories={categories}
+        receiptEnabled={kind === "expenses" && privateStorageAvailable()}
       />
     );
   }

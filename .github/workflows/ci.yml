@@ -69,7 +69,8 @@ jobs:
           export GUEST_EMAIL_KEY="$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))')"
           export CRON_SECRET="$(openssl rand -hex 32)"
           export RESEND_WEBHOOK_SECRET="whsec_$(openssl rand -base64 32)"
-          npm run test:e2e -- 'tests/e2e/(?!(guests|websites|media)\.spec\.ts)'
+          npm run test:e2e -- 'tests/e2e/(?!(guests|websites|media|settings)\.spec\.ts)'
+          MONGODB_URI='mongodb://127.0.0.1:27018/mmm_ci_settings?replicaSet=mmm-ci' npm run test:e2e -- tests/e2e/settings.spec.ts
           GUEST_E2E=1 MONGODB_URI='mongodb://127.0.0.1:27018/mmm_ci_guests?replicaSet=mmm-ci' npm run test:e2e -- tests/e2e/guests.spec.ts
           WEBSITE_E2E=1 MONGODB_URI='mongodb://127.0.0.1:27018/mmm_ci_websites?replicaSet=mmm-ci' npm run test:e2e -- tests/e2e/websites.spec.ts
           export GALLERY_LINK_KEY="$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))')"

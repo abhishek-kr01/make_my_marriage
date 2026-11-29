@@ -379,6 +379,8 @@ Expense receipts initially accept validated JPEG, PNG and WebP images. Media per
 
 Resend and React Email handle password recovery, organizer invitations, wedding invitations/resends, and manual RSVP reminders. RSVP confirmation emails are deferred; the guest page confirms the saved response. No registration verification, automated reminder scheduler, SMS or automated WhatsApp. Use a verified sender domain, SPF/DKIM and an appropriate DMARC policy. Provide manual link sharing as a fallback. Protect recipient data and avoid exposing other recipients. Honor optional reminder opt-outs and suppress known permanent bounces/complaints. Confirm explicit user action before large sends.
 
+Organizers review ready and skipped recipients before confirming a campaign. Individual and bulk requests use the same tenant-scoped transaction to guard against overlapping delivery. Manual reminder follow-ups become eligible 24 hours after provider acceptance, subject to current RSVP status, opt-out, credential validity, and quotas. Visit and RSVP access use the guest invitation credential. Organizer invitations continue to require mailbox verification.
+
 ### 10.2 Persistent bounded jobs
 
 ```mermaid

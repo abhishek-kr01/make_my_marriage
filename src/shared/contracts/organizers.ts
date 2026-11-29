@@ -81,6 +81,8 @@ export type OrganizerInvitationDTO = {
   expiresAt: string;
   acceptedAt?: string;
   emailStatus?: OrganizerEmailStatus;
+  emailFailureCode?: string;
+  emailNeedsReview?: boolean;
   createdAt: string;
   updatedAt: string;
 };

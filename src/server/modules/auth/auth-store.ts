@@ -90,6 +90,7 @@ const resetDeliverySchema = new Schema(
     leaseId: String,
     quotaWindowStart: Date,
     providerEmailId: String,
+    failureCode: String,
     deliveryStatus: String,
     deliveryEventAt: Date,
   },

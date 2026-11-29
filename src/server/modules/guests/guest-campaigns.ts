@@ -3,23 +3,24 @@ import { createHash } from "node:crypto";
 import { Types, type ClientSession } from "mongoose";
 import { requireGuestEmail } from "@/config/guest-email-config";
 import type { SessionIdentity } from "@/server/auth/auth-tokens";
-import { encryptRecoveryToken } from "@/server/auth/recovery-secret";
+import {
+  decryptRecoveryToken,
+  encryptRecoveryToken,
+} from "@/server/auth/recovery-secret";
 import { organizerMutation } from "@/server/modules/organizers/organizer-members";
 import { requireWeddingAccess } from "@/server/modules/weddings/wedding-access";
 import {
   weddingStore,
   type WeddingRecord,
 } from "@/server/modules/weddings/wedding-store";
-import {
-  invalidPlanning,
-  planningConflict,
-} from "@/server/modules/planning/planning-read";
+import { planningConflict } from "@/server/modules/planning/planning-read";
 import { planningId } from "@/server/modules/planning/planning-store";
 import { guestEmail } from "@/server/integrations/resend/guest-email";
 import {
   deliveryStates,
   type CampaignDto,
   type CampaignInput,
+  type CampaignPreview,
   type CampaignType,
   type CampaignState,
   type DeliveryState,
@@ -88,27 +89,31 @@ export async function guestEmailEligibility(
   );
   return new Map(
     rows.map((row) => {
-      const reason = !row.email
+      const invitationReason = !row.email
         ? "EMAIL_REQUIRED"
         : suppressed.has(row.email)
           ? "ADDRESS_SUPPRESSED"
-          : previewDrafts &&
-              row.invitationState === "DRAFT" &&
-              row.invitedEventIds.some((id) => events.has(String(id)))
-            ? "READY_TO_ISSUE"
-            : row.invitationState !== "ISSUED" ||
-                row.invitationGeneration !== generations.get(String(row._id))
-              ? "INVITATION_UNAVAILABLE"
-              : !row.invitedEventIds.some((id) => events.has(String(id)))
-                ? "EVENT_UNAVAILABLE"
-                : type === "RSVP_REMINDER" &&
-                    (row.rsvp.status !== "PENDING" ||
-                      row.remindersOptedOutAt ||
-                      (wedding.settings?.rsvpDeadlineAt &&
-                        wedding.settings.rsvpDeadlineAt <= new Date()))
-                  ? "REMINDER_INELIGIBLE"
-                  : null;
-      return [String(row._id), reason];
+          : !row.invitedEventIds.some((id) => events.has(String(id)))
+            ? "EVENT_UNAVAILABLE"
+            : previewDrafts && row.invitationState === "DRAFT"
+              ? "READY_TO_ISSUE"
+              : row.invitationState !== "ISSUED" ||
+                  row.invitationGeneration !== generations.get(String(row._id))
+                ? "INVITATION_UNAVAILABLE"
+                : null;
+      if (invitationReason || type !== "RSVP_REMINDER")
+        return [String(row._id), invitationReason];
+      const deadline = wedding.settings?.rsvpDeadlineAt;
+      return [
+        String(row._id),
+        row.remindersOptedOutAt
+          ? "REMINDERS_OPTED_OUT"
+          : row.rsvp.status !== "PENDING"
+            ? "RSVP_ALREADY_RECORDED"
+            : deadline && deadline <= new Date()
+              ? "RSVP_DEADLINE_PASSED"
+              : null,
+      ];
     }),
   );
 }
@@ -154,14 +159,130 @@ async function selection(
   if (ids && rows.length !== ids.length) throw guestMissing();
   return rows;
 }
-export async function previewCampaign(userId: string, input: CampaignInput) {
+async function campaignSendStatus(
+  wedding: WeddingRecord,
+  rows: GuestRow[],
+  type: CampaignType,
+  session?: ClientSession,
+) {
+  const recipients = rows.flatMap((row) =>
+    row.email
+      ? [
+          {
+            guestId: row._id,
+            recipientEmail: row.email,
+            credentialGeneration: row.invitationGeneration,
+          },
+        ]
+      : [],
+  );
+  const building = new Set<string>();
+  const latest = new Map<
+    string,
+    { id: string; status: DeliveryState; sentAt: Date }
+  >();
+  if (!recipients.length) return { building, latest };
+  const { campaigns, deliveries } = await guestMailStore();
+  const pending = await campaigns
+    .find(
+      {
+        weddingId: wedding._id,
+        type,
+        status: "BUILDING",
+        guestIds: { $in: recipients.map((row) => row.guestId) },
+      },
+      { session, projection: { guestIds: 1, buildCursor: 1 } },
+    )
+    .toArray();
+  for (const campaign of pending)
+    for (const id of campaign.guestIds.slice(campaign.buildCursor))
+      building.add(String(id));
+
+  const history = await deliveries
+    .aggregate<{
+      _id: Types.ObjectId;
+      id: Types.ObjectId;
+      status: DeliveryState;
+      sentAt: Date;
+    }>(
+      [
+        {
+          $match: {
+            weddingId: wedding._id,
+            purpose: type,
+            status: { $ne: "SKIPPED" },
+            $or: recipients,
+          },
+        },
+        { $sort: { createdAt: -1, _id: -1 } },
+        {
+          $group: {
+            _id: "$guestId",
+            id: { $first: "$_id" },
+            status: { $first: "$status" },
+            sentAt: { $first: { $ifNull: ["$acceptedAt", "$createdAt"] } },
+          },
+        },
+      ],
+      { session },
+    )
+    .toArray();
+  for (const row of history)
+    latest.set(String(row._id), {
+      id: String(row.id),
+      status: row.status,
+      sentAt: row.sentAt,
+    });
+  return { building, latest };
+}
+
+const resendable = (status?: DeliveryState) =>
+  status === "ACCEPTED" || status === "DELIVERED";
+
+function sendBlock(building: boolean, status?: DeliveryState) {
+  if (building || status === "PENDING" || status === "SENDING")
+    return "EMAIL_IN_PROGRESS";
+  if (status === "UNKNOWN") return "EMAIL_NEEDS_REVIEW";
+  if (status === "FAILED") return "EMAIL_FAILED";
+  if (status) return "ALREADY_EMAILED";
+  return null;
+}
+const reminderCooldownMs = 24 * 60 * 60 * 1000;
+function recipientHash(rows: GuestRow[]) {
+  return createHash("sha256")
+    .update(
+      JSON.stringify(
+        rows.map((row) => [
+          String(row._id),
+          row.email ?? null,
+          row.invitationGeneration,
+        ]),
+      ),
+    )
+    .digest("hex");
+}
+function reminderBlock(
+  building: boolean,
+  delivery?: { status: DeliveryState; sentAt: Date },
+) {
+  const reason = sendBlock(building, delivery?.status);
+  if (reason !== "ALREADY_EMAILED") return reason;
+  return delivery && Date.now() - delivery.sentAt.getTime() < reminderCooldownMs
+    ? "REMINDER_RECENT"
+    : null;
+}
+
+export async function previewCampaign(
+  userId: string,
+  input: CampaignInput,
+): Promise<CampaignPreview> {
   const { wedding } = await requireWeddingAccess(userId);
   const rows = await selection(wedding, input);
   const bulkAllowed = Boolean(wedding.settings?.bulkEmailEnabled);
   const guideIssuance =
     bulkAllowed &&
     input.type === "GUEST_INVITATION" &&
-    input.selection.mode === "ALL_ELIGIBLE";
+    (input.selection.mode === "ALL_ELIGIBLE" || rows.length > 1);
   const eligible = await guestEmailEligibility(
     wedding,
     rows,
@@ -169,6 +290,38 @@ export async function previewCampaign(userId: string, input: CampaignInput) {
     undefined,
     guideIssuance,
   );
+  let individual: CampaignPreview["individual"];
+  const { building, latest } = await campaignSendStatus(
+    wedding,
+    rows,
+    input.type,
+  );
+  const row = rows[0];
+  if (row && rows.length === 1 && input.selection.mode === "SELECTED") {
+    const id = String(row._id);
+    const latestDelivery = latest.get(id);
+    individual = {
+      recipientEmail: row.email ?? undefined,
+      invitationGeneration: row.invitationGeneration,
+      latestDelivery: latestDelivery && {
+        id: latestDelivery.id,
+        status: latestDelivery.status,
+      },
+      canResend:
+        input.type === "GUEST_INVITATION" &&
+        !eligible.get(id) &&
+        !building.has(id) &&
+        resendable(latestDelivery?.status),
+    };
+  }
+  for (const [id, reason] of eligible)
+    if (!reason)
+      eligible.set(
+        id,
+        input.type === "RSVP_REMINDER"
+          ? reminderBlock(building.has(id), latest.get(id))
+          : sendBlock(building.has(id), latest.get(id)?.status),
+      );
   const reasons: Record<string, number> = {};
   const draftGuestIds: string[] = [];
   for (const [id, reason] of eligible) {
@@ -183,6 +336,19 @@ export async function previewCampaign(userId: string, input: CampaignInput) {
     skipped,
     reasons,
     bulkAllowed,
+    reviewedRecipientHash: recipientHash(
+      rows.filter((row) => !eligible.get(String(row._id))),
+    ),
+    individual,
+    recipients: rows.map((row) => ({
+      id: String(row._id),
+      name: row.name,
+      email: row.email,
+      phone: row.phone,
+      category: row.category,
+      familySide: row.familySide,
+      reason: eligible.get(String(row._id)) ?? null,
+    })),
   };
 }
 
@@ -191,9 +357,19 @@ export async function campaignDto(campaign: Campaign): Promise<CampaignDto> {
   const scoped = { campaignId: campaign._id, weddingId: campaign.weddingId };
   const [outcomes, next] = await Promise.all([
     deliveries
-      .aggregate<{ _id: DeliveryState; count: number }>([
+      .aggregate<{ _id: DeliveryState; count: number; withPayload: number }>([
         { $match: scoped },
-        { $group: { _id: "$status", count: { $sum: 1 } } },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+            withPayload: {
+              $sum: {
+                $cond: [{ $ifNull: ["$encryptedPayload", false] }, 1, 0],
+              },
+            },
+          },
+        },
       ])
       .toArray(),
     jobs.findOne(
@@ -223,6 +399,8 @@ export async function campaignDto(campaign: Campaign): Promise<CampaignDto> {
     status,
     expectedDeliveryCount: campaign.guestIds.length,
     counts,
+    retryableFailedCount:
+      outcomes.find((row) => row._id === "FAILED")?.withPayload ?? 0,
     createdAt: campaign.createdAt.toISOString(),
     updatedAt: campaign.updatedAt.toISOString(),
     completedAt: campaign.completedAt?.toISOString(),
@@ -353,6 +531,19 @@ export async function createCampaign(
         input.selection.mode === "SELECTED"
           ? [...new Set(input.selection.guestIds)].sort()
           : null,
+        ...(input.confirmation
+          ? [
+              [
+                input.confirmation.recipientEmail,
+                input.confirmation.invitationGeneration,
+                input.confirmation.resendDeliveryId ?? null,
+              ],
+            ]
+          : []),
+        ...(input.reviewedGuestIds
+          ? [[...new Set(input.reviewedGuestIds)].sort()]
+          : []),
+        ...(input.reviewedRecipientHash ? [input.reviewedRecipientHash] : []),
       ]),
     )
     .digest("hex");
@@ -374,17 +565,6 @@ export async function createCampaign(
         return existing;
       }
       let rows = await selection(wedding, input, session);
-      if (input.selection.mode === "ALL_ELIGIBLE") {
-        const eligible = await guestEmailEligibility(
-          wedding,
-          rows,
-          input.type,
-          session,
-        );
-        rows = rows.filter((row) => eligible.get(String(row._id)) === null);
-      }
-      if (!rows.length)
-        throw invalidPlanning("There are no eligible guest groups to send to.");
       if (
         !wedding.settings?.bulkEmailEnabled &&
         (rows.length > 1 || input.selection.mode === "ALL_ELIGIBLE")
@@ -393,6 +573,95 @@ export async function createCampaign(
           "BULK_EMAIL_DISABLED",
           "Bulk email requires platform approval. Select one guest group.",
         );
+      const confirmation = input.confirmation;
+      if (input.reviewedGuestIds) {
+        const reviewed = new Set(input.reviewedGuestIds);
+        rows = rows.filter((row) => reviewed.has(String(row._id)));
+      }
+      if (
+        input.reviewedRecipientHash &&
+        recipientHash(rows) !== input.reviewedRecipientHash
+      )
+        throw planningConflict(
+          "RECIPIENT_CHANGED",
+          "A reviewed email address or invitation link changed. Preview the recipients again.",
+        );
+      const row = rows[0];
+      if (
+        confirmation &&
+        (row?.email !== confirmation.recipientEmail ||
+          row.invitationGeneration !== confirmation.invitationGeneration)
+      )
+        throw planningConflict(
+          "RECIPIENT_CHANGED",
+          "The email address or invitation link changed. Review the guest before sending.",
+        );
+      if (input.type === "GUEST_INVITATION") {
+        const eligible = await guestEmailEligibility(
+          wedding,
+          rows,
+          input.type,
+          session,
+        );
+        const { building, latest } = await campaignSendStatus(
+          wedding,
+          rows,
+          input.type,
+          session,
+        );
+        if (confirmation?.resendDeliveryId) {
+          const id = String(row._id);
+          const delivery = latest.get(id);
+          if (
+            eligible.get(id) ||
+            building.has(id) ||
+            delivery?.id !== confirmation.resendDeliveryId ||
+            !resendable(delivery.status)
+          )
+            throw planningConflict(
+              "INVITATION_EMAIL_CHANGED",
+              "The invitation or its delivery status changed. Review email status before resending.",
+            );
+        } else {
+          rows = rows.filter((row) => {
+            const id = String(row._id);
+            return (
+              !eligible.get(id) &&
+              !sendBlock(building.has(id), latest.get(id)?.status)
+            );
+          });
+        }
+        if (!rows.length)
+          throw planningConflict(
+            "NO_INVITATION_RECIPIENTS",
+            "No invitation emails can be queued. Review recipient eligibility and email status.",
+          );
+      } else {
+        const eligible = await guestEmailEligibility(
+          wedding,
+          rows,
+          input.type,
+          session,
+        );
+        const { building, latest } = await campaignSendStatus(
+          wedding,
+          rows,
+          input.type,
+          session,
+        );
+        rows = rows.filter((row) => {
+          const id = String(row._id);
+          return (
+            !eligible.get(id) &&
+            !reminderBlock(building.has(id), latest.get(id))
+          );
+        });
+        if (!rows.length)
+          throw planningConflict(
+            "NO_REMINDER_RECIPIENTS",
+            "No reminders can be queued. Review the current recipients and email status.",
+          );
+      }
       if (
         !wedding.settings?.bulkEmailEnabled &&
         (await campaigns.countDocuments(
@@ -417,6 +686,23 @@ export async function createCampaign(
         status: "BUILDING",
         createdByUserId: planningId(identity.userId),
         guestIds: rows.map((row) => row._id),
+        ...(confirmation && {
+          recipientConfirmation: {
+            recipientEmail: confirmation.recipientEmail,
+            invitationGeneration: confirmation.invitationGeneration,
+          },
+        }),
+        ...(input.reviewedRecipientHash && {
+          reviewedRecipients: Object.fromEntries(
+            rows.map((row) => [
+              String(row._id),
+              {
+                recipientEmail: row.email!,
+                invitationGeneration: row.invitationGeneration,
+              },
+            ]),
+          ),
+        }),
         buildCursor: 0,
         createdAt: now,
         updatedAt: now,
@@ -475,8 +761,16 @@ export async function buildCampaign(
     );
     for (const guestId of batch) {
       const guest = byId.get(String(guestId));
-      const reason =
-        eligibility.get(String(guestId)) ?? (guest ? null : "GUEST_REMOVED");
+      const confirmation =
+        campaign.recipientConfirmation ??
+        campaign.reviewedRecipients?.[String(guestId)];
+      const reason = !guest
+        ? "GUEST_REMOVED"
+        : confirmation &&
+            (guest.email !== confirmation.recipientEmail ||
+              guest.invitationGeneration !== confirmation.invitationGeneration)
+          ? "RECIPIENT_CHANGED"
+          : eligibility.get(String(guestId));
       const deliveryId = new Types.ObjectId();
       const dedupeKey = String(campaign._id) + "/" + guestId;
       const delivery: CampaignDelivery = {
@@ -559,6 +853,44 @@ export async function cancelCampaign(identity: SessionIdentity, id: string) {
       const campaign = await scopedCampaign(wedding._id, id, session);
       const target = { weddingId: wedding._id, campaignId: campaign._id };
       const now = new Date();
+      const ambiguous = {
+        ...target,
+        dispatchState: "ATTEMPTED" as const,
+      };
+      const uncertainDeliveries = (
+        await jobs
+          .find(
+            { ...ambiguous, status: { $in: ["PENDING", "PROCESSING"] } },
+            {
+              session,
+              projection: { payload: 1 },
+            },
+          )
+          .toArray()
+      ).flatMap((job) => job.payload.deliveryIds);
+      await jobs.updateMany(
+        { ...ambiguous, status: "PENDING" },
+        {
+          $set: {
+            status: "NEEDS_REVIEW",
+            dispatchState: "UNKNOWN",
+            finishedAt: now,
+          },
+        },
+        { session },
+      );
+      await deliveries.updateMany(
+        { ...target, status: "PENDING", _id: { $in: uncertainDeliveries } },
+        {
+          $set: {
+            status: "UNKNOWN",
+            updatedAt: now,
+            failureCode: "PROVIDER_UNCONFIRMED",
+          },
+          $unset: { encryptedPayload: "" },
+        },
+        { session },
+      );
       await deliveries.updateMany(
         { ...target, status: "PENDING" },
         {
@@ -598,20 +930,35 @@ export async function retryCampaign(
 ) {
   return organizerMutation(identity, false, async ({ wedding }, session) => {
     const campaign = await scopedCampaign(wedding._id, id, session);
-    if (campaign.status === "CANCELLED" || campaign.status === "BUILDING")
+    if (campaign.status === "BUILDING")
       throw planningConflict(
         "CAMPAIGN_UNAVAILABLE",
         "This campaign cannot be retried.",
       );
-    const { deliveries, jobs } = await guestMailStore();
+    const { campaigns, deliveries, jobs } = await guestMailStore();
     const scoped = { weddingId: wedding._id, campaignId: campaign._id };
+    if (
+      campaign.status === "CANCELLED" &&
+      (await jobs.findOne(
+        {
+          ...scoped,
+          status: { $in: ["PENDING", "PROCESSING"] },
+        },
+        { session, projection: { _id: 1 } },
+      ))
+    ) {
+      throw planningConflict(
+        "CAMPAIGN_UNAVAILABLE",
+        "Wait for the remaining delivery to finish before retrying.",
+      );
+    }
     const rows = await deliveries
       .find(
         {
           ...scoped,
           ...(deliveryIds
             ? { _id: { $in: deliveryIds.map(planningId) } }
-            : { status: "FAILED" }),
+            : { status: "FAILED", encryptedPayload: { $exists: true } }),
         },
         { session },
       )
@@ -620,14 +967,44 @@ export async function retryCampaign(
     if (deliveryIds && rows.length !== new Set(deliveryIds).size)
       throw guestMissing();
     const now = new Date();
-    for (const row of rows.filter(
+    const config = requireGuestEmail();
+    const failed = rows.filter(
       (row) => row.status === "FAILED" && row.encryptedPayload,
-    )) {
+    );
+    if (failed.length && campaign.status === "CANCELLED") {
+      await campaigns.updateOne(
+        { weddingId: wedding._id, _id: campaign._id, status: "CANCELLED" },
+        {
+          $set: {
+            status: "READY",
+            buildCursor: campaign.guestIds.length,
+            updatedAt: now,
+          },
+          $unset: { completedAt: "" },
+        },
+        { session },
+      );
+    }
+    for (const row of failed) {
+      const encryptedPayload = encryptRecoveryToken(
+        JSON.stringify({
+          ...JSON.parse(
+            decryptRecoveryToken(
+              row.encryptedPayload!,
+              config.key,
+              String(row._id),
+            ),
+          ),
+          from: config.from,
+        }),
+        config.key,
+        String(row._id),
+      );
       await deliveries.updateOne(
         { ...scoped, _id: row._id },
         {
-          $set: { status: "PENDING", updatedAt: now },
-          $unset: { failureCode: "" },
+          $set: { status: "PENDING", updatedAt: now, encryptedPayload },
+          $unset: { failureCode: "", purgeAt: "" },
         },
         { session },
       );
@@ -642,7 +1019,12 @@ export async function retryCampaign(
             providerIdempotencyKey:
               "guest-email/" + row._id + "/" + new Types.ObjectId(),
           },
-          $unset: { firstDispatchAt: "", quotaReservedAt: "", finishedAt: "" },
+          $unset: {
+            firstDispatchAt: "",
+            quotaReservedAt: "",
+            finishedAt: "",
+            purgeAt: "",
+          },
         },
         { session },
       );

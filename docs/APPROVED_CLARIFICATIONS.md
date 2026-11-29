@@ -25,6 +25,7 @@ See [database design §6.11](DATABASE_DESIGN.md#611-guests--invitation-groups-an
 - Wedding completion is Admin-only and retains workspace access according to the retention policy.
 - Expense summaries apply all expense list filters, excluding pagination and sorting. Receipt uploads initially accept validated JPEG, PNG and WebP images.
 - An ownership recovery or secure claim that conflicts with an existing wedding membership restricts access to that workspace until securely resolved. Keep the active membership slot, revoke prior sessions during the security transition, avoid automatic transfer, and keep private wedding information out of the conflict response. Confirm the support resolution procedure before enabling the affected membership flow.
+- The workspace-unavailable screen directs the signed-in user to the support form. It does not expose the prior wedding or transfer the held membership.
 - Wedding suspension revokes outstanding organizer invitations, guest invitation credentials, and the shared gallery credential. Restoration preserves revocation. A permitted organizer must explicitly reissue or rotate the relevant credential.
 - Per-device session management and a single aggregate wedding-data archive are outside V1. Individual approved reports and exports remain in scope.
 - Signup and password reset use an 8–128 character password policy and allow spaces. Signup has no mandatory mailbox verification step. Sensitive joining and recovery flows use mailbox proof where required.

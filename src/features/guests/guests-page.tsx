@@ -47,6 +47,7 @@ export async function GuestsPage({
         initialStats={stats}
         events={events.data}
         invitations={invitations}
+        bulkEmailAllowed={Boolean(access.wedding.settings?.bulkEmailEnabled)}
         defaultAllowance={access.wedding.settings?.defaultAdditionalGuests ?? 5}
       />
     </WorkspaceShell>

@@ -1,5 +1,32 @@
 import { expect, test } from "@playwright/test";
 
+test("serves browser protection headers and keeps credential URLs out of referrers", async ({
+  request,
+}) => {
+  const publicPage = await request.get("/");
+  const headers = publicPage.headers();
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["x-frame-options"]).toBe("DENY");
+  expect(headers["x-powered-by"]).toBeUndefined();
+  expect(headers["content-security-policy"]).toContain(
+    "frame-ancestors 'none'",
+  );
+  expect(headers["content-security-policy"]).toContain(
+    "https://www.youtube-nocookie.com",
+  );
+  expect(headers["permissions-policy"]).toContain("geolocation=(self)");
+  expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  for (const path of [
+    "/invite",
+    "/gallery/sample",
+    "/organizer-invite",
+    "/reset-password",
+  ]) {
+    const page = await request.get(path);
+    expect(page.headers()["referrer-policy"]).toBe("no-referrer");
+  }
+});
+
 test("shows the branded home", async ({ page }) => {
   await page.goto("/");
 
@@ -173,7 +200,7 @@ test("uses the mobile menu to reach the template previews", async ({
     page.getByRole("heading", { name: "Royal Traditional" }),
   ).toBeVisible();
   const preview = page.getByRole("button", {
-    name: "Preview Royal Traditional",
+    name: "Preview template · Royal Traditional",
   });
   await preview.press("Enter");
   const dialog = page.getByRole("dialog", {

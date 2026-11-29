@@ -4,6 +4,7 @@ import { planningId } from "./planning";
 import { accountEmail } from "./auth-input";
 import type { EventDTO } from "./planning";
 import type { DashboardDTO } from "./dashboard";
+import type { DeliveryState } from "./guest-mail";
 
 export const familySides = [
   "UNSPECIFIED",
@@ -38,6 +39,11 @@ export const guestPatch = guestInput.partial().extend({
   invitationMessage: guestInput.shape.invitationMessage.nullable(),
   expectedRevision: revision,
   confirmEventChange: z.boolean().optional(),
+});
+export const guestDuplicateInput = guestInput.pick({
+  name: true,
+  email: true,
+  phone: true,
 });
 const response = {
   additionalGuests: z.number().int().min(0).max(50),
@@ -88,6 +94,12 @@ export const importGuests = z.strictObject({
 });
 
 export type GuestInput = z.output<typeof guestInput>;
+export type GuestMatch = Pick<
+  GuestDto,
+  "id" | "name" | "email" | "phone" | "category" | "familySide"
+> & {
+  matchedBy: ("name" | "email" | "phone")[];
+};
 export type GuestPatch = z.output<typeof guestPatch>;
 export type GuestFilters = z.output<typeof guestQuery>;
 export type ImportRow = z.output<typeof importRow>;
@@ -116,6 +128,8 @@ export type GuestDto = GuestInput & {
   invitedEventIds: string[];
   maxAdditionalGuests: number;
   invitationState: InvitationState;
+  hasActiveInvitation: boolean;
+  latestInvitationEmail?: DeliveryState;
   rsvp: RSVPDto;
   confirmedAttendees: number;
   remindersOptedOut: boolean;

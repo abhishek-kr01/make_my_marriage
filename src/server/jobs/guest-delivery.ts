@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { Types } from "mongoose";
 import { Resend } from "resend";
+import { classifySendFailure } from "@/server/integrations/resend/send-failure";
 import { guestEmailConfig } from "@/config/guest-email-config";
 import { decryptRecoveryToken } from "@/server/auth/recovery-secret";
 import { isDuplicateKey } from "@/server/database/connection";
@@ -137,13 +138,23 @@ export async function processGuestDelivery(
     if (providerEmailId) await applyRecoveryEvents(providerEmailId);
     return status;
   }
-  const defer = async (nextAttemptAt: Date) => {
+  const defer = async (nextAttemptAt: Date, rejected = false) => {
     await connection.transaction(async (session) => {
       if (
         (
           await jobs.updateOne(
             claim,
-            { $set: { status: "PENDING", nextAttemptAt }, ...release },
+            {
+              $set: {
+                status: "PENDING",
+                nextAttemptAt,
+                ...(rejected && { dispatchState: "NOT_STARTED" as const }),
+              },
+              $unset: {
+                ...release.$unset,
+                ...(rejected && { firstDispatchAt: "" as const }),
+              },
+            },
             { session },
           )
         ).matchedCount
@@ -324,17 +335,19 @@ export async function processGuestDelivery(
     );
   } catch {}
   if (result?.data) return finish("ACCEPTED", undefined, result.data.id);
-  const error = result?.error;
-  const retryable =
-    !error?.statusCode ||
-    error.statusCode >= 500 ||
-    error.statusCode === 429 ||
-    error.name === "concurrent_idempotent_requests";
-  if (!retryable)
-    return finish(
-      job.firstDispatchAt ? "UNKNOWN" : "FAILED",
-      "PROVIDER_REJECTED",
-    );
-  if (job.attemptCount + 1 >= 3) return finish("UNKNOWN", "NEEDS_REVIEW");
-  return defer(new Date(Date.now() + 20_000 * 2 ** job.attemptCount));
+  const failure = classifySendFailure(result?.error ?? undefined);
+  if (failure.kind === "uncertain") return finish("UNKNOWN", failure.code);
+  if (failure.kind === "permanent")
+    return finish(job.firstDispatchAt ? "UNKNOWN" : "FAILED", failure.code);
+  const rejected =
+    job.dispatchState === "NOT_STARTED" &&
+    (failure.kind === "daily" || failure.code === "PROVIDER_RATE_LIMIT");
+  if (job.attemptCount + 1 >= 3)
+    return finish(rejected ? "FAILED" : "UNKNOWN", failure.code);
+  return defer(
+    failure.kind === "daily"
+      ? tomorrow
+      : new Date(Date.now() + 20_000 * 2 ** job.attemptCount),
+    rejected,
+  );
 }

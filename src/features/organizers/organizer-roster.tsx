@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { Mail, ShieldCheck, UserPlus, UsersRound, X } from "lucide-react";
 import { accountInputClass } from "@/features/auth/auth-fields";
 import type { MeDTO } from "@/shared/contracts/account-dto";
+import { emailFailureMessage } from "@/shared/contracts/email-delivery";
 import type {
   OrganizerDTO,
   OrganizerEmailStatus,
@@ -552,16 +553,37 @@ export function OrganizerRoster({
                           ? emailLabels[invitation.emailStatus]
                           : "Delivery status unavailable"}
                       </p>
+                      {emailFailureMessage(invitation.emailFailureCode) && (
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          {emailFailureMessage(invitation.emailFailureCode)}
+                        </p>
+                      )}
+                      {!invitation.emailFailureCode &&
+                        invitation.emailStatus === "FAILED" && (
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            Check the recipient address and email provider
+                            configuration before resending.
+                          </p>
+                        )}
+                      {!invitation.emailFailureCode &&
+                        invitation.emailStatus === "UNKNOWN" && (
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            Contact support to review delivery before sending
+                            again.
+                          </p>
+                        )}
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {(pending || invitation.status === "EXPIRED") && (
-                        <button
-                          className={secondary}
-                          onClick={() => show({ kind: "resend", invitation })}
-                        >
-                          Resend
-                        </button>
-                      )}
+                      {(pending || invitation.status === "EXPIRED") &&
+                        !invitation.emailNeedsReview &&
+                        invitation.emailStatus !== "UNKNOWN" && (
+                          <button
+                            className={secondary}
+                            onClick={() => show({ kind: "resend", invitation })}
+                          >
+                            Resend
+                          </button>
+                        )}
                       {pending && (
                         <button
                           className={secondary + " text-destructive"}

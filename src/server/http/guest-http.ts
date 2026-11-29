@@ -10,6 +10,7 @@ import {
   createGuest,
   currentGuestDto,
   editGuest,
+  guestMatches,
   guestStats,
   listGuests,
   removeGuest,
@@ -33,6 +34,7 @@ import {
 } from "@/server/modules/guests/guest-import";
 import {
   guestDelete,
+  guestDuplicateInput,
   guestInput,
   guestPatch,
   guestQuery,
@@ -87,6 +89,15 @@ export const guestsPost = endpoint(async (req) => {
   return data(
     await createGuest(identity, await parseInput(req, guestInput)),
     201,
+  );
+});
+export const guestsDuplicates = endpoint(async (req) => {
+  const { identity } = await account(req);
+  return data(
+    await guestMatches(
+      identity.userId,
+      await parseInput(req, guestDuplicateInput),
+    ),
   );
 });
 export const statsGet = endpoint(async (req) => {

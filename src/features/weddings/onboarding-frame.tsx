@@ -43,11 +43,11 @@ export function WorkspaceUnavailable() {
     <section className="mx-auto max-w-lg space-y-4 rounded-xl border bg-card p-6 sm:p-8">
       <h1 className="page-title">Workspace access unavailable</h1>
       <p className="text-muted-foreground">
-        This account can’t open its workspace right now. If you need help, visit
-        Help &amp; Support.
+        Contact support to review your account’s workspace access. Share the
+        email you use to sign in.
       </p>
-      <Link href="/#faqs" className={secondaryAction}>
-        Help &amp; Support
+      <Link href="/support" className={secondaryAction}>
+        Contact support
       </Link>
     </section>
   );

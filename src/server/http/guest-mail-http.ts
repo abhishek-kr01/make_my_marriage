@@ -130,7 +130,7 @@ export const retry = campaignRoute(async (req, id) => {
 });
 export const cancel = campaignRoute(async (req, id) => {
   const { identity } = await account(req);
-  return data(await cancelCampaign(identity, id), 202);
+  return data(await cancelCampaign(identity, id));
 });
 export async function guestHistory(
   req: NextRequest,

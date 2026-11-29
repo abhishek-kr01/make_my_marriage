@@ -17,6 +17,8 @@ test("uses a bounded Nearby request and exposes only the place projection", asyn
           id: "place_fixture_1",
           displayName: { text: "Example Florist" },
           formattedAddress: "Test city",
+          websiteUri: "https://example.invalid",
+          internationalPhoneNumber: "+91 99999 00000",
           rating: 4.5,
           userRatingCount: 8,
           attributions: [{ provider: "Example" }],
@@ -49,6 +51,8 @@ test("uses a bounded Nearby request and exposes only the place projection", asyn
       {
         placeId: "place_fixture_1",
         name: "Example Florist",
+        websiteUrl: "https://example.invalid",
+        phone: "+91 99999 00000",
         attributions: ["Example"],
       },
     ],

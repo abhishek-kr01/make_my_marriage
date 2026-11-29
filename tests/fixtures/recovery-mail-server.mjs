@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 
 const deliveries = new Map();
 const failedOnce = new Set();
+const rejectedOnce = new Set();
 const server = createServer(async (request, response) => {
   const url = new URL(request.url, "http://127.0.0.1");
   response.setHeader("Content-Type", "application/json");
@@ -30,6 +31,25 @@ const server = createServer(async (request, response) => {
     try {
       const message = JSON.parse(Buffer.concat(chunks).toString());
       const to = Array.isArray(message.to) ? message.to : [message.to];
+      const guestRejection = to.find(
+        (email) =>
+          email.startsWith("guest-permanent-") && !rejectedOnce.has(email),
+      );
+      if (
+        to.some((email) => email.startsWith("organizer-permanent-")) ||
+        guestRejection
+      ) {
+        if (guestRejection) rejectedOnce.add(guestRejection);
+        response.writeHead(403).end(
+          JSON.stringify({
+            name: "validation_error",
+            statusCode: 403,
+            message:
+              "You can only send testing emails to your own email address (private@example.invalid).",
+          }),
+        );
+        return;
+      }
       if (
         to.some((email) => /^(recovery|organizer|guest)-retry-/.test(email)) &&
         !failedOnce.has(key)

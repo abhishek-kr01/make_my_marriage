@@ -30,6 +30,13 @@ export function VendorDiscovery({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [eventId, setEventId] = useState("");
+  const [cityInput, setCityInput] = useState("");
+  const [position, setPosition] = useState<{
+    latitude: number;
+    longitude: number;
+  }>();
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState("");
 
   async function run(work: () => Promise<void>) {
     setError("");
@@ -47,10 +54,38 @@ export function VendorDiscovery({
       setBusy(false);
     }
   }
+  function useCurrentLocation() {
+    setLocationError("");
+    if (!navigator.geolocation) {
+      setLocationError(
+        "Location is unavailable in this browser. Choose a city or event instead.",
+      );
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setPosition({
+          latitude: Number(coords.latitude.toFixed(4)),
+          longitude: Number(coords.longitude.toFixed(4)),
+        });
+        setEventId("");
+        setCityInput("");
+        setLocating(false);
+      },
+      () => {
+        setLocating(false);
+        setLocationError(
+          "Your location could not be accessed. Choose a city or event, or check browser permissions.",
+        );
+      },
+      { timeout: 8000, maximumAge: 60_000 },
+    );
+  }
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    const customCity = String(fields.get("city") ?? "").trim();
+    const customCity = cityInput.trim();
     const keyword = String(fields.get("keyword") ?? "").trim();
     setMatches(undefined);
     void run(async () => {
@@ -62,9 +97,11 @@ export function VendorDiscovery({
           keyword: keyword || undefined,
           ...(eventId
             ? { eventId }
-            : customCity
-              ? { location: { city: customCity } }
-              : {}),
+            : position
+              ? { location: position }
+              : customCity
+                ? { location: { city: customCity } }
+                : {}),
           radiusMeters: Number(fields.get("radius")),
         },
       );
@@ -114,8 +151,8 @@ export function VendorDiscovery({
       )}
       <form className="workspace-card" onSubmit={search}>
         <fieldset
-          disabled={!configured || busy}
-          className="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          disabled={!configured || busy || locating}
+          className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 xl:grid-cols-4"
         >
           <label className="block text-sm font-medium">
             Category
@@ -138,7 +175,11 @@ export function VendorDiscovery({
             <select
               className={field}
               value={eventId}
-              onChange={(event) => setEventId(event.target.value)}
+              onChange={(event) => {
+                setEventId(event.target.value);
+                setPosition(undefined);
+                setLocationError("");
+              }}
             >
               <option value="">Wedding location or city</option>
               {events.map((item) => (
@@ -154,6 +195,12 @@ export function VendorDiscovery({
               name="city"
               maxLength={100}
               disabled={!!eventId}
+              value={cityInput}
+              onChange={(event) => {
+                setCityInput(event.target.value);
+                setPosition(undefined);
+                setLocationError("");
+              }}
               placeholder={city || "Enter a city"}
               className={field}
             />
@@ -167,11 +214,39 @@ export function VendorDiscovery({
               <option value="50000">50 km</option>
             </select>
           </label>
-          <button className={primary}>
-            <Search size={18} aria-hidden="true" />
-            {busy ? "Searching…" : "Search vendors"}
-          </button>
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
+            <button className={primary}>
+              <Search size={18} aria-hidden="true" />
+              {busy ? "Searching…" : "Search vendors"}
+            </button>
+            <button
+              type="button"
+              className={secondary}
+              onClick={useCurrentLocation}
+            >
+              {locating ? "Getting location…" : "Use my location"}
+            </button>
+            {position && (
+              <button
+                type="button"
+                className={secondary}
+                onClick={() => setPosition(undefined)}
+              >
+                Clear current location
+              </button>
+            )}
+          </div>
         </fieldset>
+        {position && (
+          <p role="status" className="mt-3 text-sm">
+            Search will use your approximate current location.
+          </p>
+        )}
+        {locationError && (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {locationError}
+          </p>
+        )}
         <p className="mt-3 text-sm text-muted-foreground">
           City and keyword searches may return results outside the selected
           radius.
@@ -204,6 +279,24 @@ export function VendorDiscovery({
                   </p>
                 ) : null}
                 <div className="flex flex-wrap gap-2">
+                  {row.phone && (
+                    <a
+                      className={secondary}
+                      href={`tel:${row.phone.replace(/[^+\d]/g, "")}`}
+                    >
+                      Call
+                    </a>
+                  )}
+                  {row.websiteUrl && (
+                    <a
+                      className={secondary}
+                      href={row.websiteUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Website
+                    </a>
+                  )}
                   {row.mapsUrl && (
                     <a
                       className={secondary}

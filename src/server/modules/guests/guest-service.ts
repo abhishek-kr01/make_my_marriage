@@ -14,6 +14,7 @@ import type {
   GuestDto,
   GuestFilters,
   GuestInput,
+  GuestMatch,
   GuestPatch,
   GuestStats,
   PublicRSVP,
@@ -27,6 +28,53 @@ import {
   type GuestRow,
   type GuestCredential,
 } from "./guest-store";
+import { guestMailStore } from "./guest-mail-store";
+import type { DeliveryState } from "@/shared/contracts/guest-mail";
+
+export async function guestMatches(
+  userId: string,
+  input: Pick<GuestInput, "name" | "email" | "phone">,
+) {
+  const { wedding } = await requireWeddingAccess(userId);
+  const { guests } = await guestStore();
+  const normalizeName = (name: string) =>
+    name.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+  const normalizePhone = (phone?: string) => phone?.replace(/\D/g, "") ?? "";
+  const name = normalizeName(input.name);
+  const phone = normalizePhone(input.phone);
+  const matches: GuestMatch[] = [];
+  const rows = guests
+    .find(
+      { weddingId: wedding._id },
+      {
+        projection: { name: 1, email: 1, phone: 1, category: 1, familySide: 1 },
+      },
+    )
+    .sort({ createdAt: -1, _id: -1 });
+  try {
+    for await (const row of rows) {
+      const matchedBy: GuestMatch["matchedBy"] = [];
+      if (normalizeName(row.name) === name) matchedBy.push("name");
+      if (input.email && row.email?.toLowerCase() === input.email)
+        matchedBy.push("email");
+      if (phone && normalizePhone(row.phone) === phone) matchedBy.push("phone");
+      if (!matchedBy.length) continue;
+      matches.push({
+        id: String(row._id),
+        name: row.name,
+        email: row.email,
+        phone: row.phone,
+        category: row.category,
+        familySide: row.familySide,
+        matchedBy,
+      });
+      if (matches.length === 10) break;
+    }
+  } finally {
+    await rows.close();
+  }
+  return matches;
+}
 
 export function publicRsvp(row: GuestRow, current = true): PublicRSVP {
   return {
@@ -91,6 +139,7 @@ export function guestDto(row: GuestRow, active = false): GuestDto {
     invitedEventIds: row.invitedEventIds.map(String),
     maxAdditionalGuests: row.maxAdditionalGuests,
     invitationState: row.invitationState,
+    hasActiveInvitation: active,
     confirmedAttendees,
     remindersOptedOut: Boolean(row.remindersOptedOutAt),
     rsvp: { ...rsvp, source: row.rsvp.source },
@@ -139,8 +188,29 @@ export async function listGuests(
     guests.countDocuments(filter),
   ]);
   const current = await activeGuestIds(wedding, rows);
+  const { deliveries } = await guestMailStore();
+  const latest = new Map(
+    (
+      await deliveries
+        .aggregate<{ _id: Types.ObjectId; status: DeliveryState }>([
+          {
+            $match: {
+              weddingId: wedding._id,
+              guestId: { $in: rows.map((row) => row._id) },
+              purpose: "GUEST_INVITATION",
+            },
+          },
+          { $sort: { createdAt: -1, _id: -1 } },
+          { $group: { _id: "$guestId", status: { $first: "$status" } } },
+        ])
+        .toArray()
+    ).map(({ _id, status }) => [String(_id), status]),
+  );
   return {
-    data: rows.map((row) => guestDto(row, current.has(String(row._id)))),
+    data: rows.map((row) => ({
+      ...guestDto(row, current.has(String(row._id))),
+      latestInvitationEmail: latest.get(String(row._id)),
+    })),
     meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
   };
 }

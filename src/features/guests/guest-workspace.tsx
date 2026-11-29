@@ -1,9 +1,10 @@
 "use client";
 
 import { WorkspacePageHeader } from "@/features/weddings/workspace-page-header";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
-import { ChevronRight, UserPlus } from "lucide-react";
+import Link from "next/link";
+import { Ellipsis, UserPlus } from "lucide-react";
 import { accountInputClass } from "@/features/auth/auth-fields";
 import {
   organizerRequest,
@@ -11,23 +12,35 @@ import {
   secondary,
 } from "@/features/organizers/organizer-client";
 import { titleCase } from "@/features/planning/planning-display";
+import { emailFailureMessage } from "@/shared/contracts/email-delivery";
 import {
   familySides,
   invitationStates,
   rsvpStatuses,
   type GuestDto,
   type GuestInvitationView,
+  type GuestMatch,
   type GuestStats,
 } from "@/shared/contracts/guests";
 import type { Page } from "@/shared/contracts/organizers";
+import type {
+  CampaignInput,
+  CampaignPreview,
+} from "@/shared/contracts/guest-mail";
 import type { EventDTO } from "@/shared/contracts/planning";
 import { GuestDialog } from "./guest-dialog";
 import { GuestForm } from "./guest-form";
+import { guestDescription } from "./guest-display";
 import { ImportGuests } from "./import-guests";
-import { GuestCampaignForm, GuestCampaignPanel } from "./guest-campaign-panel";
+import {
+  GuestCampaignForm,
+  GuestCampaignPanel,
+  invitationEmailReasons,
+  queueGuestCampaign,
+} from "./guest-campaign-panel";
 
 type Editor =
-  | { type: "create" | "import" | "email" | "issue" }
+  | { type: "create" | "import" | "email" | "issue" | "reminders" }
   | {
       type:
         | "details"
@@ -35,31 +48,112 @@ type Editor =
         | "delete"
         | "preview"
         | "share"
+        | "guestEmail"
+        | "reminder"
         | "override"
         | "rotate"
         | "revoke"
         | "history";
       guest: GuestDto;
+      shareIntent?: "copy" | "whatsapp" | "qr";
     };
 type Delivery = {
   id: string;
   recipientEmail: string;
   status: string;
   purpose: string;
+  createdAt: string;
+  failureCode?: string;
 };
+function DeliveryHistory({
+  delivery,
+  pending,
+  browse,
+}: {
+  delivery?: Page<Delivery>;
+  pending: boolean;
+  browse: (page: number) => void;
+}) {
+  if (pending)
+    return (
+      <p role="status" className="text-sm">
+        Loading email history…
+      </p>
+    );
+  if (!delivery) return null;
+  if (delivery.data.length === 0)
+    return <p className="text-sm">No delivery history yet.</p>;
+  const { page, totalPages } = delivery.meta;
+  return (
+    <>
+      <ul className="divide-y">
+        {delivery.data.map((row) => (
+          <li key={row.id} className="space-y-1 py-2 text-sm">
+            <p>
+              {titleCase(row.purpose)} ·{" "}
+              {row.status === "ACCEPTED"
+                ? "Accepted by email provider"
+                : titleCase(row.status)}
+            </p>
+            <p className="break-words text-muted-foreground">
+              {row.recipientEmail} ·{" "}
+              {new Date(row.createdAt).toLocaleDateString("en-IN")}
+            </p>
+            {row.failureCode && (
+              <p className="text-muted-foreground">
+                {emailFailureMessage(row.failureCode) ??
+                  titleCase(row.failureCode)}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+      {totalPages > 1 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={secondary}
+            disabled={page === 1}
+            onClick={() => browse(page - 1)}
+          >
+            Previous emails
+          </button>
+          <span className="text-sm">
+            Page {page} of {totalPages}
+          </span>
+          <button
+            type="button"
+            className={secondary}
+            disabled={page === totalPages}
+            onClick={() => browse(page + 1)}
+          >
+            Next emails
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
 const api = "/api/v1/guests";
+const guestEmailInput = (id: string): CampaignInput => ({
+  type: "GUEST_INVITATION",
+  selection: { mode: "SELECTED", guestIds: [id] },
+});
 const selectClass = "field-control max-w-full rounded-md border bg-card px-3";
 const card = "workspace-card";
 const titles = {
-  create: "Add guest group",
+  create: "Add guest",
   import: "Import guest CSV",
   email: "Email guests",
+  reminders: "Send RSVP reminders",
+  reminder: "Send RSVP reminder",
   issue: "Issue selected invitations",
   details: "Guest details",
   edit: "Edit guest group",
   delete: "Delete guest group",
   preview: "Invitation preview",
   share: "Share invitation privately",
+  guestEmail: "Send invitation",
   override: "Record an RSVP",
   rotate: "Replace invitation link",
   revoke: "Revoke invitation",
@@ -71,18 +165,111 @@ const options = (values: readonly string[]) =>
       {titleCase(value)}
     </option>
   ));
+type RowAction =
+  | "preview"
+  | "copy"
+  | "whatsapp"
+  | "qr"
+  | "history"
+  | "reminder"
+  | "override"
+  | "rotate"
+  | "revoke";
+
+function GuestRowMenu({
+  row,
+  responses,
+  choose,
+}: {
+  row: GuestDto;
+  responses: boolean;
+  choose: (action: RowAction) => void;
+}) {
+  const actions: { label: string; action: RowAction }[] = [
+    { label: "Preview invitation", action: "preview" },
+  ];
+  if (row.hasActiveInvitation) {
+    actions.push(
+      { label: "Copy invitation link", action: "copy" },
+      { label: "Share via WhatsApp", action: "whatsapp" },
+      { label: "View QR code", action: "qr" },
+    );
+  }
+  actions.push({ label: "Email history", action: "history" });
+  if (
+    row.hasActiveInvitation &&
+    row.email &&
+    row.rsvp.status === "PENDING" &&
+    !row.remindersOptedOut
+  ) {
+    actions.push({ label: "Send RSVP reminder", action: "reminder" });
+  }
+  if (!responses) actions.push({ label: "Record RSVP", action: "override" });
+  if (row.invitationState !== "DRAFT")
+    actions.push({ label: "Replace invitation link", action: "rotate" });
+  if (row.invitationState === "ISSUED")
+    actions.push({ label: "Revoke invitation link", action: "revoke" });
+  return (
+    <details
+      className="relative"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          event.currentTarget.open = false;
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !event.currentTarget.open) return;
+        event.stopPropagation();
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector("summary")?.focus();
+      }}
+    >
+      <summary
+        aria-label={
+          "Actions for " +
+          row.name +
+          (guestDescription(row) ? ", " + guestDescription(row) : "")
+        }
+        className="grid size-11 cursor-pointer list-none place-items-center rounded-md border text-primary hover:bg-secondary [&::-webkit-details-marker]:hidden"
+      >
+        <Ellipsis size={20} aria-hidden="true" />
+      </summary>
+      <div className="absolute top-full right-0 z-20 mt-1 w-56 rounded-md border bg-card p-1 shadow-lg">
+        {actions.map(({ label, action }) => (
+          <button
+            type="button"
+            key={label}
+            className="block min-h-11 w-full rounded px-3 text-left text-sm hover:bg-secondary"
+            onClick={(event) => {
+              const menu = event.currentTarget.closest("details");
+              if (menu) {
+                menu.open = false;
+                menu.querySelector("summary")?.focus();
+              }
+              choose(action);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 export function GuestWorkspace({
   initial,
   initialStats,
   events,
   invitations,
   defaultAllowance,
+  bulkEmailAllowed,
 }: {
   initial: Page<GuestDto>;
   initialStats: GuestStats;
   events: EventDTO[];
   invitations: boolean;
   defaultAllowance: number;
+  bulkEmailAllowed: boolean;
 }) {
   const [rows, setRows] = useState(initial);
   const [stats, setStats] = useState(initialStats);
@@ -103,9 +290,30 @@ export function GuestWorkspace({
     qr: string;
     expiresAt?: string;
   }>();
-  const [delivery, setDelivery] = useState<Delivery[]>();
+  const [delivery, setDelivery] = useState<Page<Delivery>>();
+  const [duplicateReview, setDuplicateReview] = useState<{
+    payload: Record<string, unknown>;
+    matches: GuestMatch[];
+  }>();
+  const [emailPreview, setEmailPreview] = useState<CampaignPreview>();
+  const emailRequestKey = useRef("");
   const [overrideStatus, setOverrideStatus] = useState("PENDING");
   const guest = editor && "guest" in editor ? editor.guest : undefined;
+  const invitationEvents = events.filter(
+    (event) =>
+      event.localStartDate &&
+      (event.status === "SCHEDULED" || event.status === "COMPLETED") &&
+      (event.visibility === "INVITED_GUESTS" ||
+        event.visibility === "PUBLISHED_WEBSITE"),
+  );
+  const needsEmail = Boolean(emailPreview?.reasons.EMAIL_REQUIRED);
+  const needsEvent = Boolean(
+    emailPreview?.reasons.EVENT_UNAVAILABLE ||
+    (needsEmail &&
+      !invitationEvents.some((event) =>
+        guest?.invitedEventIds.includes(event.id),
+      )),
+  );
   async function load(query = filters, page = 1) {
     setLoading(true);
     setError("");
@@ -142,6 +350,9 @@ export function GuestWorkspace({
     setPreview(undefined);
     setShare(undefined);
     setDelivery(undefined);
+    setDuplicateReview(undefined);
+    setEmailPreview(undefined);
+    emailRequestKey.current = "";
     setEditor(value);
     if (value && "guest" in value) setOverrideStatus(value.guest.rsvp.status);
   }
@@ -166,8 +377,18 @@ export function GuestWorkspace({
     setSelected([]);
     void load(filters, rows.meta.page);
   }
-  function save(payload: unknown) {
+  function save(payload: Record<string, unknown>, confirmed = false) {
     void work(async () => {
+      if (!guest && !confirmed) {
+        const { name, email, phone } = payload;
+        const { data: matches } = await organizerRequest<{
+          data: GuestMatch[];
+        }>(api + "/duplicates", "POST", { name, email, phone });
+        if (matches.length) {
+          setDuplicateReview({ payload, matches });
+          return;
+        }
+      }
       await organizerRequest(
         api + (guest ? "/" + guest.id : ""),
         guest ? "PATCH" : "POST",
@@ -188,8 +409,8 @@ export function GuestWorkspace({
       ),
     );
   }
-  function showShare(row: GuestDto) {
-    open({ type: "share", guest: row });
+  function showShare(row: GuestDto, shareIntent?: "copy" | "whatsapp" | "qr") {
+    open({ type: "share", guest: row, shareIntent });
     void work(async () => {
       const { data } = await organizerRequest<{
         data: { url: string; expiresAt?: string };
@@ -203,17 +424,109 @@ export function GuestWorkspace({
       setShare({ ...data, qr });
     });
   }
-  function history(row: GuestDto) {
-    open({ type: "history", guest: row });
-    void work(async () =>
+  function history(row: GuestDto, type: "history" | "details" = "history") {
+    open({ type, guest: row });
+    void loadHistory(row, 1);
+  }
+  async function loadHistory(row: GuestDto, page: number) {
+    await work(async () =>
       setDelivery(
-        (
-          await organizerRequest<Page<Delivery>>(
-            api + "/" + row.id + "/email-deliveries?limit=100",
-          )
-        ).data,
+        await organizerRequest<Page<Delivery>>(
+          api +
+            "/" +
+            row.id +
+            "/email-deliveries?" +
+            new URLSearchParams({ page: String(page) }),
+        ),
       ),
     );
+  }
+  function showEmail(row: GuestDto) {
+    open({ type: "guestEmail", guest: row });
+    void work(async () => setEmailPreview(await loadEmailPreview(row.id)));
+  }
+  async function loadEmailPreview(id: string) {
+    return (
+      await organizerRequest<{ data: CampaignPreview }>(
+        "/api/v1/email-campaigns/preview",
+        "POST",
+        guestEmailInput(id),
+      )
+    ).data;
+  }
+  function sendGuestEmail(event: FormEvent<HTMLFormElement>, row: GuestDto) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const email = String(fields.get("email") ?? "")
+      .trim()
+      .toLowerCase();
+    const assignedEvent = String(fields.get("eventId") ?? "");
+    const confirmedEmail = email || emailPreview?.individual?.recipientEmail;
+    emailRequestKey.current ||= crypto.randomUUID();
+    void work(async () => {
+      if (email || assignedEvent) {
+        const { data } = await organizerRequest<{ data: GuestDto }>(
+          api + "/" + row.id,
+          "PATCH",
+          {
+            expectedRevision: row.revision,
+            ...(email && { email }),
+            ...(assignedEvent && {
+              invitedEventIds: [
+                ...new Set([...row.invitedEventIds, assignedEvent]),
+              ],
+              confirmEventChange: fields.has("confirmEventChange"),
+            }),
+          },
+        );
+        row = data;
+        setEditor({ type: "guestEmail", guest: row });
+      }
+      const draft = row.invitationState === "DRAFT";
+      if (draft) {
+        await organizerRequest(api + "/" + row.id + "/invitation", "POST");
+      }
+      const current =
+        email || assignedEvent || draft
+          ? await loadEmailPreview(row.id)
+          : emailPreview;
+      setEmailPreview(current);
+      const preview = current?.individual;
+      if (!preview?.recipientEmail || preview.recipientEmail !== confirmedEmail)
+        throw new Error(
+          "The recipient address changed. Reopen the invitation to check it before sending.",
+        );
+      if (
+        !current?.eligible &&
+        !(emailPreview?.individual?.canResend && preview.canResend)
+      ) {
+        const reason = Object.keys(current?.reasons ?? {})[0];
+        throw new Error(
+          invitationEmailReasons[reason] ??
+            "Check the invitation status before sending.",
+        );
+      }
+      const {
+        recipientEmail,
+        invitationGeneration,
+        canResend,
+        latestDelivery,
+      } = preview;
+      await queueGuestCampaign(
+        {
+          ...guestEmailInput(row.id),
+          confirmation: {
+            recipientEmail,
+            invitationGeneration,
+            ...(canResend && { resendDeliveryId: latestDelivery?.id }),
+          },
+        },
+        emailRequestKey.current,
+      );
+      refresh(
+        canResend ? "Invitation resend queued." : "Invitation email queued.",
+      );
+    });
   }
   function invitationAction(
     row: GuestDto,
@@ -281,18 +594,32 @@ export function GuestWorkspace({
         actions={
           invitations ? (
             <>
-              <button
-                className={secondary}
-                disabled={!selected.length}
-                onClick={() => open({ type: "issue" })}
-              >
-                Issue selected
-              </button>
+              {tab === "invitations" && (
+                <button
+                  className={secondary}
+                  disabled={!selected.length}
+                  onClick={() => open({ type: "issue" })}
+                >
+                  Issue selected
+                </button>
+              )}
               <button
                 className={primary}
-                onClick={() => open({ type: "email" })}
+                onClick={() => {
+                  if (tab === "responses") {
+                    open({ type: "reminders" });
+                    return;
+                  }
+                  const row =
+                    selected.length === 1
+                      ? rows.data.find(({ id }) => id === selected[0])
+                      : undefined;
+                  if (!bulkEmailAllowed && row && tab === "invitations")
+                    showEmail(row);
+                  else open({ type: "email" });
+                }}
               >
-                Send emails
+                {tab === "responses" ? "Send RSVP reminders" : "Send emails"}
               </button>
             </>
           ) : (
@@ -554,7 +881,13 @@ export function GuestWorkspace({
                       {invitations && (
                         <input
                           type="checkbox"
-                          aria-label={"Select " + row.name}
+                          aria-label={
+                            "Select " +
+                            row.name +
+                            (guestDescription(row)
+                              ? ", " + guestDescription(row)
+                              : "")
+                          }
                           className="mt-1"
                           checked={selected.includes(row.id)}
                           onChange={(event) =>
@@ -567,9 +900,19 @@ export function GuestWorkspace({
                         />
                       )}
                       <div className="min-w-0">
-                        <p className="break-words font-semibold">{row.name}</p>
-                        <p className="break-all text-sm text-muted-foreground">
-                          {row.email ?? row.phone ?? "No contact details"}
+                        <button
+                          type="button"
+                          aria-describedby={"guest-contact-" + row.id}
+                          className="break-words text-left font-semibold hover:underline"
+                          onClick={() => history(row, "details")}
+                        >
+                          {row.name}
+                        </button>
+                        <p
+                          id={"guest-contact-" + row.id}
+                          className="break-all text-sm text-muted-foreground"
+                        >
+                          {guestDescription(row) || "No contact details"}
                         </p>
                       </div>
                     </div>
@@ -589,53 +932,55 @@ export function GuestWorkspace({
                     </div>
                     <div className="flex flex-wrap gap-2 text-xs">
                       <span className="rounded-full bg-primary-tint px-2 py-1 text-primary">
-                        {titleCase(row.invitationState)}
+                        Link{" "}
+                        {row.invitationState === "ISSUED" &&
+                        !row.hasActiveInvitation
+                          ? "unavailable"
+                          : titleCase(row.invitationState)}
                       </span>
                       <span className="rounded-full bg-secondary px-2 py-1">
-                        {titleCase(row.rsvp.status)}
+                        RSVP {titleCase(row.rsvp.status)}
+                      </span>
+                      <span className="rounded-full bg-secondary px-2 py-1">
+                        Email{" "}
+                        {row.latestInvitationEmail
+                          ? titleCase(row.latestInvitationEmail)
+                          : "not sent"}
                       </span>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex items-center justify-between gap-2 xl:justify-end">
                       {invitations && tab === "responses" ? (
                         <button
+                          type="button"
                           className={secondary}
                           onClick={() => open({ type: "override", guest: row })}
                         >
                           Record RSVP
                         </button>
-                      ) : invitations ? (
-                        <>
-                          <button
-                            className={secondary}
-                            onClick={() => showPreview(row)}
-                          >
-                            Preview
-                          </button>
-                          {row.invitationState === "ISSUED" && (
-                            <button
-                              className={secondary}
-                              onClick={() => showShare(row)}
-                            >
-                              Share / QR
-                            </button>
-                          )}
-                          <button
-                            className={secondary}
-                            onClick={() =>
-                              open({ type: "details", guest: row })
-                            }
-                          >
-                            Details
-                          </button>
-                        </>
                       ) : (
                         <button
+                          type="button"
                           className={secondary}
-                          onClick={() => open({ type: "details", guest: row })}
+                          onClick={() => showEmail(row)}
                         >
-                          Details <ChevronRight size={15} />
+                          Send invitation
                         </button>
                       )}
+                      <GuestRowMenu
+                        row={row}
+                        responses={tab === "responses"}
+                        choose={(action) => {
+                          if (action === "preview") showPreview(row);
+                          else if (
+                            action === "copy" ||
+                            action === "whatsapp" ||
+                            action === "qr"
+                          )
+                            showShare(row, action);
+                          else if (action === "history") history(row);
+                          else open({ type: action, guest: row });
+                        }}
+                      />
                     </div>
                   </li>
                 ))}
@@ -699,15 +1044,74 @@ export function GuestWorkspace({
               defaultAllowance={defaultAllowance}
               pending={pending}
               save={save}
+              changed={() => setDuplicateReview(undefined)}
               close={() => open(null)}
             />
           )}
           {editor.type === "import" && (
             <ImportGuests done={() => refresh("Guest list updated.")} />
           )}
-          {editor.type === "email" && (
+          {editor.type === "create" && duplicateReview && (
+            <section
+              className="mt-4 space-y-3 rounded-md border bg-secondary p-4"
+              aria-label="Possible duplicate guests"
+            >
+              <p role="status" className="font-semibold">
+                Check these possible matches
+              </p>
+              <p className="text-sm">
+                You can add a separate guest even if they share a name or
+                contact information.
+              </p>
+              <ul className="divide-y">
+                {duplicateReview.matches.map((match) => (
+                  <li
+                    key={match.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                  >
+                    <div className="min-w-0 break-words">
+                      <p className="font-medium">{match.name}</p>
+                      <p>{guestDescription(match)}</p>
+                      <p className="text-muted-foreground">
+                        Matches {match.matchedBy.join(", ")}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className={secondary}
+                      disabled={pending}
+                      onClick={() =>
+                        void work(async () => {
+                          const { data } = await organizerRequest<{
+                            data: GuestDto;
+                          }>(api + "/" + match.id);
+                          history(data, "details");
+                        })
+                      }
+                    >
+                      Review existing guest
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                className={primary}
+                disabled={pending}
+                onClick={() => save(duplicateReview.payload, true)}
+              >
+                Add anyway
+              </button>
+            </section>
+          )}
+          {(editor.type === "email" ||
+            editor.type === "reminders" ||
+            editor.type === "reminder") && (
             <GuestCampaignForm
-              ids={selected}
+              ids={editor.type === "reminder" ? [editor.guest.id] : selected}
+              bulkEmailAllowed={bulkEmailAllowed}
+              fixedType={editor.type === "email" ? undefined : "RSVP_REMINDER"}
+              single={editor.type === "reminder"}
               created={() => {
                 open(null);
                 setTab("campaigns");
@@ -745,16 +1149,95 @@ export function GuestWorkspace({
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-              <p className="text-sm">
-                {titleCase(guest.invitationState)} · RSVP{" "}
-                {titleCase(guest.rsvp.status)} · {guest.confirmedAttendees}{" "}
-                confirmed
-              </p>
-              {guest.notes && (
-                <p className="break-words whitespace-pre-wrap text-sm">
-                  {guest.notes}
-                </p>
+              <dl className="grid gap-2 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="font-semibold">Invitation link</dt>
+                  <dd>
+                    {guest.invitationState === "ISSUED" &&
+                    !guest.hasActiveInvitation
+                      ? "Unavailable"
+                      : titleCase(guest.invitationState)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-semibold">RSVP</dt>
+                  <dd>
+                    {titleCase(guest.rsvp.status)} · {guest.confirmedAttendees}{" "}
+                    confirmed
+                  </dd>
+                  {guest.rsvp.status === "ACCEPTED" && (
+                    <dd>
+                      {guest.rsvp.additionalGuests} additional guests reported
+                    </dd>
+                  )}
+                </div>
+                <div>
+                  <dt className="font-semibold">Assigned events</dt>
+                  <dd>
+                    {events
+                      .filter((event) =>
+                        guest.invitedEventIds.includes(event.id),
+                      )
+                      .map((event) => event.name)
+                      .join(", ") || "None"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-semibold">Additional guest allowance</dt>
+                  <dd>{guest.maxAdditionalGuests}</dd>
+                </div>
+                {guest.rsvp.respondedAt && (
+                  <div>
+                    <dt className="font-semibold">Responded</dt>
+                    <dd>
+                      {new Date(guest.rsvp.respondedAt).toLocaleDateString(
+                        "en-IN",
+                      )}
+                    </dd>
+                  </div>
+                )}
+                {guest.rsvp.message && (
+                  <div>
+                    <dt className="font-semibold">Guest’s RSVP message</dt>
+                    <dd className="break-words whitespace-pre-wrap">
+                      {guest.rsvp.message}
+                    </dd>
+                  </div>
+                )}
+                {guest.remindersOptedOut && (
+                  <div>
+                    <dt className="font-semibold">Email reminders</dt>
+                    <dd>Opted out</dd>
+                  </div>
+                )}
+              </dl>
+              {guest.invitationMessage && (
+                <div className="text-sm">
+                  <p className="font-semibold">Personal invitation message</p>
+                  <p className="break-words whitespace-pre-wrap">
+                    {guest.invitationMessage}
+                  </p>
+                </div>
               )}
+              {guest.notes && (
+                <div className="text-sm">
+                  <p className="font-semibold">Private notes</p>
+                  <p className="break-words whitespace-pre-wrap">
+                    {guest.notes}
+                  </p>
+                </div>
+              )}
+              <section
+                className="rounded-md border p-3"
+                aria-label="Email history"
+              >
+                <h4 className="mb-2 text-sm font-semibold">Email history</h4>
+                <DeliveryHistory
+                  delivery={delivery}
+                  pending={pending}
+                  browse={(page) => void loadHistory(guest, page)}
+                />
+              </section>
               <div className="flex flex-wrap gap-2">
                 <button
                   className={primary}
@@ -776,6 +1259,9 @@ export function GuestWorkspace({
                 </button>
                 <button className={secondary} onClick={() => history(guest)}>
                   Email history
+                </button>
+                <button className={secondary} onClick={() => showEmail(guest)}>
+                  Send invitation
                 </button>
                 {guest.invitationState === "ISSUED" && (
                   <>
@@ -806,6 +1292,172 @@ export function GuestWorkspace({
                   onClick={() => open({ type: "delete", guest })}
                 >
                   Delete group
+                </button>
+              </div>
+            </div>
+          )}
+          {editor.type === "guestEmail" && guest && (
+            <div className="space-y-4">
+              <h3 className="break-words font-editorial text-2xl">
+                {guest.name}
+              </h3>
+              <p className="text-sm">RSVP {titleCase(guest.rsvp.status)}</p>
+              {(guest.phone ||
+                guest.category ||
+                guest.familySide !== "UNSPECIFIED") && (
+                <p className="break-words text-sm text-muted-foreground">
+                  {guestDescription({ ...guest, email: undefined })}
+                </p>
+              )}
+              {pending && (
+                <p role="status">
+                  {emailPreview
+                    ? "Queueing invitation…"
+                    : "Checking email status…"}
+                </p>
+              )}
+              {emailPreview?.individual && (
+                <form
+                  className="space-y-3 rounded-md border p-4"
+                  onSubmit={(event) => sendGuestEmail(event, guest)}
+                >
+                  {emailPreview.individual.recipientEmail && (
+                    <p className="break-words text-sm">
+                      To{" "}
+                      <strong>{emailPreview.individual.recipientEmail}</strong>
+                    </p>
+                  )}
+                  {emailPreview.individual.latestDelivery && (
+                    <p className="text-sm">
+                      Latest invitation email ·{" "}
+                      {titleCase(emailPreview.individual.latestDelivery.status)}
+                    </p>
+                  )}
+                  {needsEmail && guest.invitationState !== "REVOKED" && (
+                    <label className="block text-sm font-semibold">
+                      Guest email address
+                      <input
+                        name="email"
+                        type="email"
+                        maxLength={254}
+                        required
+                        disabled={pending}
+                        className={accountInputClass}
+                      />
+                    </label>
+                  )}
+                  {needsEvent &&
+                    guest.invitationState !== "REVOKED" &&
+                    (invitationEvents.length ? (
+                      <>
+                        <label className="block text-sm font-semibold">
+                          Event to include
+                          <select
+                            name="eventId"
+                            defaultValue=""
+                            required
+                            disabled={pending}
+                            className={accountInputClass}
+                          >
+                            <option value="" disabled>
+                              Choose an event
+                            </option>
+                            {invitationEvents.map((event) => (
+                              <option key={event.id} value={event.id}>
+                                {event.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        {guest.rsvp.status === "ACCEPTED" && (
+                          <label className="flex items-center gap-2 text-sm">
+                            <input
+                              type="checkbox"
+                              name="confirmEventChange"
+                              required
+                            />
+                            Confirm adding this event to the accepted RSVP
+                          </label>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-sm">
+                        Schedule a guest-visible event before sending an
+                        invitation.{" "}
+                        <Link
+                          href="/events"
+                          className="font-semibold text-primary underline"
+                        >
+                          Go to Events
+                        </Link>
+                      </p>
+                    ))}
+                  {emailPreview.individual.canResend ? (
+                    <p className="text-sm">
+                      Send another copy using the current invitation link. The
+                      guest’s RSVP stays the same.
+                    </p>
+                  ) : (
+                    Object.keys(emailPreview.reasons)
+                      .filter(
+                        (reason) =>
+                          reason !== "EMAIL_REQUIRED" &&
+                          reason !== "EVENT_UNAVAILABLE" &&
+                          reason !== "INVITATION_UNAVAILABLE",
+                      )
+                      .map((reason) => (
+                        <p className="text-sm" key={reason}>
+                          {invitationEmailReasons[reason] ?? titleCase(reason)}
+                        </p>
+                      ))
+                  )}
+                  {guest.invitationState === "REVOKED" ||
+                  (guest.invitationState === "ISSUED" &&
+                    emailPreview.reasons.INVITATION_UNAVAILABLE) ? (
+                    <button
+                      type="button"
+                      className={secondary}
+                      disabled={pending}
+                      onClick={() => open({ type: "rotate", guest })}
+                    >
+                      Replace invitation link
+                    </button>
+                  ) : (
+                    (emailPreview.eligible > 0 ||
+                      emailPreview.individual.canResend ||
+                      (needsEmail && !needsEvent) ||
+                      (needsEvent && invitationEvents.length > 0) ||
+                      (guest.invitationState === "DRAFT" &&
+                        emailPreview.reasons.INVITATION_UNAVAILABLE)) && (
+                      <button
+                        type="submit"
+                        className={primary}
+                        disabled={pending}
+                      >
+                        {emailPreview.individual.canResend
+                          ? "Resend invitation"
+                          : "Send invitation"}
+                      </button>
+                    )
+                  )}
+                </form>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {(!emailPreview || emailPreview.reasons.EMAIL_IN_PROGRESS) && (
+                  <button
+                    className={secondary}
+                    disabled={pending}
+                    onClick={() => showEmail(guest)}
+                  >
+                    Refresh email status
+                  </button>
+                )}
+                <button
+                  className={secondary}
+                  disabled={pending}
+                  onClick={() => history(guest)}
+                >
+                  Email history
                 </button>
               </div>
             </div>
@@ -859,8 +1511,8 @@ export function GuestWorkspace({
           {editor.type === "share" && guest && (
             <div className="space-y-4">
               <p>
-                Anyone with this link can access this group’s invitation. Share
-                it privately.
+                Anyone with this link can view the invitation and respond on
+                behalf of this guest or family. Share it privately.
               </p>
               {pending && <p role="status">Preparing the link…</p>}
               {share && (
@@ -872,17 +1524,21 @@ export function GuestWorkspace({
                         new Date(share.expiresAt).toLocaleDateString("en-IN")
                       : ""}
                   </p>
-                  <Image
-                    src={share.qr}
-                    width={256}
-                    height={256}
-                    unoptimized
-                    alt="Personal invitation QR code"
-                    className="max-w-full rounded-md border"
-                  />
+                  {(!editor.shareIntent || editor.shareIntent === "qr") && (
+                    <Image
+                      src={share.qr}
+                      width={256}
+                      height={256}
+                      unoptimized
+                      alt="Personal invitation QR code"
+                      className="max-w-full rounded-md border"
+                    />
+                  )}
                   <div className="flex flex-wrap gap-2">
                     <button
-                      className={primary}
+                      className={
+                        editor.shareIntent === "whatsapp" ? secondary : primary
+                      }
                       onClick={() =>
                         void work(async () => {
                           await navigator.clipboard.writeText(share.url);
@@ -893,7 +1549,9 @@ export function GuestWorkspace({
                       Copy link
                     </button>
                     <a
-                      className={secondary}
+                      className={
+                        editor.shareIntent === "whatsapp" ? primary : secondary
+                      }
                       target="_blank"
                       rel="noopener noreferrer"
                       href={
@@ -1020,17 +1678,12 @@ export function GuestWorkspace({
               </button>
             </form>
           )}
-          {editor.type === "history" && (
-            <div>
-              {pending && <p role="status">Loading deliveries…</p>}
-              {delivery?.length === 0 && <p>No delivery history yet.</p>}
-              {delivery?.map((row) => (
-                <p className="break-all border-b py-2 text-sm" key={row.id}>
-                  {titleCase(row.purpose)} · {titleCase(row.status)} ·{" "}
-                  {row.recipientEmail}
-                </p>
-              ))}
-            </div>
+          {editor.type === "history" && guest && (
+            <DeliveryHistory
+              delivery={delivery}
+              pending={pending}
+              browse={(page) => void loadHistory(guest, page)}
+            />
           )}
           {guest && dialogError && (
             <button

@@ -19,16 +19,43 @@ export const deliveryStates = [
   "SKIPPED",
   "UNKNOWN",
 ] as const;
-export const campaignInput = z.strictObject({
-  type: z.enum(campaignTypes),
-  selection: z.discriminatedUnion("mode", [
-    z.strictObject({
-      mode: z.literal("SELECTED"),
-      guestIds: z.array(planningId).min(1).max(500),
-    }),
-    z.strictObject({ mode: z.literal("ALL_ELIGIBLE") }),
-  ]),
-});
+export const campaignInput = z
+  .strictObject({
+    type: z.enum(campaignTypes),
+    selection: z.discriminatedUnion("mode", [
+      z.strictObject({
+        mode: z.literal("SELECTED"),
+        guestIds: z.array(planningId).min(1).max(500),
+      }),
+      z.strictObject({ mode: z.literal("ALL_ELIGIBLE") }),
+    ]),
+    confirmation: z
+      .strictObject({
+        recipientEmail: z.email().max(254),
+        invitationGeneration: z.number().int().positive(),
+        resendDeliveryId: planningId.optional(),
+      })
+      .optional(),
+    reviewedGuestIds: z.array(planningId).min(1).max(500).optional(),
+    reviewedRecipientHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+  })
+  .refine(
+    ({
+      type,
+      selection,
+      confirmation,
+      reviewedGuestIds,
+      reviewedRecipientHash,
+    }) =>
+      (!reviewedRecipientHash || Boolean(reviewedGuestIds)) &&
+      (!confirmation ||
+        (selection.mode === "SELECTED" &&
+          selection.guestIds.length === 1 &&
+          (!confirmation.resendDeliveryId || type === "GUEST_INVITATION"))),
+  );
 const page = (fallback: string, max: number) =>
   z
     .string()
@@ -50,6 +77,30 @@ export const retryDeliveryInput = z.strictObject({
   deliveryIds: z.array(planningId).min(1).max(100).optional(),
 });
 export type CampaignInput = z.output<typeof campaignInput>;
+export type CampaignPreview = {
+  selected: number;
+  eligible: number;
+  draftGuestIds: string[];
+  skipped: number;
+  reasons: Record<string, number>;
+  bulkAllowed: boolean;
+  reviewedRecipientHash: string;
+  recipients: {
+    id: string;
+    name: string;
+    email?: string;
+    phone?: string;
+    category?: string;
+    familySide: string;
+    reason: string | null;
+  }[];
+  individual?: {
+    recipientEmail?: string;
+    invitationGeneration: number;
+    latestDelivery?: { id: string; status: DeliveryState };
+    canResend: boolean;
+  };
+};
 export type CampaignType = (typeof campaignTypes)[number];
 export type CampaignState = (typeof campaignStates)[number];
 export type DeliveryState = (typeof deliveryStates)[number];
@@ -59,6 +110,7 @@ export type CampaignDto = {
   status: CampaignState;
   expectedDeliveryCount: number;
   counts: Record<DeliveryState, number>;
+  retryableFailedCount: number;
   createdAt: string;
   updatedAt: string;
   completedAt?: string;

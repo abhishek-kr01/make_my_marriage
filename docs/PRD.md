@@ -1190,6 +1190,8 @@ These classifications are organizational labels and do not affect access permiss
 
 - A guest record belongs to one wedding.
 - One invitation recipient may represent an entire family.
+- Add Guest shows name, optional email and optional phone. Category, family side, companion allowance, invited events, message and notes belong under Additional details.
+- Organizers can review possible matches by normalized name, phone or email, then add a separate guest. Each guest record has its own ID and link.
 - Email addresses and phone numbers are not necessarily unique because families may share contact details.
 - Potential duplicates should be identified without automatically merging distinct families.
 - No individual family-member attendance tracking is required.
@@ -1257,6 +1259,8 @@ Separate from invitation lifecycle:
 
 Manual link sharing must not be incorrectly represented as confirmed email delivery.
 
+The roster shows link status, invitation email outcome and RSVP independently. The guest name opens Details. Use the row send action for email and the overflow menu for preview, link sharing, QR, delivery history, and link management.
+
 ## Business Rules
 
 - Invitation links must be difficult to guess.
@@ -1308,6 +1312,8 @@ Collect attendance confirmations without requiring guest registration.
 - Declined.
 
 ## RSVP Flow
+
+Guest RSVP remains login-free. Whoever holds a private invitation link can respond for its guest or family. Organizer invitations have separate email verification because they grant workspace access. Manual reminders are available from the guest menu and the RSVP responses bulk action, with recipient preview and a 24-hour repeat window after provider acceptance.
 
 1. Guest opens their personalized invitation.
 2. Guest views the wedding and invited event details.

@@ -323,12 +323,12 @@ export function WorkspaceShell({
                 </div>
               </div>
               <details className="relative">
-                <summary
-                  className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-1.5"
-                  aria-label="Organizer account"
-                >
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-1.5">
                   <span aria-hidden="true" className={badge}>
                     {initials(account.user.name)}
+                  </span>
+                  <span className="sr-only sm:hidden">
+                    Organizer account for {account.user.name}
                   </span>
                   <span className="hidden min-w-0 text-left sm:block">
                     <span className="block max-w-40 truncate text-sm font-semibold">

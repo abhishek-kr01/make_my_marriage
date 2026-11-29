@@ -174,6 +174,8 @@ test("two organizers share the same dashboard and access ends on removal", async
       .fill(freshPassword);
     await recipient.getByRole("button", { name: "Accept invitation" }).click();
     await expect(recipient).toHaveURL(/\/dashboard$/);
+    await recipient.reload();
+    await expect(recipient).toHaveURL(/\/dashboard$/);
     await expect(
       recipient.getByRole("heading", { name: "Aarav & Meera", exact: true }),
     ).toBeVisible();
@@ -463,6 +465,8 @@ test("claims an unproven account, then uses sign-in to accept as a proven accoun
     await page.getByLabel("New password", { exact: true }).fill(freshPassword);
     await page.getByRole("button", { name: "Accept invitation" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
+    await page.reload();
+    await expect(page).toHaveURL(/\/dashboard$/);
     const joined = await holder.get("/api/v1/auth/me");
     expect((await joined.json()).data.user).toMatchObject({
       id: userId,
@@ -518,6 +522,7 @@ test("claims an unproven account, then uses sign-in to accept as a proven accoun
 
 test("claiming an occupied account holds access without transferring it or revealing its wedding", async ({
   playwright,
+  page,
   request,
   baseURL,
 }) => {
@@ -556,6 +561,28 @@ test("claiming an occupied account holds access without transferring it or revea
       ).status(),
     ).toBe(200);
     expect((await holder.get("/api/v1/dashboard")).status()).toBe(403);
+    expect(
+      (
+        await page.request.post(
+          "/api/v1/auth/login",
+          mutation(origin, { email, password: freshPassword }),
+        )
+      ).status(),
+    ).toBe(200);
+    await page.goto("/dashboard");
+    await expect(
+      page.getByRole("heading", { name: "Workspace access unavailable" }),
+    ).toBeVisible();
+    await page.goto("/welcome");
+    await expect(
+      page.getByRole("heading", { name: "Workspace access unavailable" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Contact support" }),
+    ).toHaveAttribute("href", "/support");
+    await expect(page.getByText("Prior strictly private wedding")).toHaveCount(
+      0,
+    );
     expect((await accept(holder, origin, mail)).status()).toBe(409);
     await withDatabase(async (db) => {
       const rows = await db
@@ -698,6 +725,37 @@ test("concurrent acceptance of invitations to two weddings binds the account onc
   }
 });
 
+test("permanent organizer email rejections are actionable and never retried by the worker", async ({
+  page,
+  baseURL,
+}) => {
+  const origin = baseURL!;
+  const request = page.request;
+  await signup(request, origin);
+  await createWedding(request, origin);
+  const email = emailFor("organizer-permanent");
+  await invite(request, origin, email);
+  await expect
+    .poll(async () => {
+      const { data } = await (await request.get(api + "/invitations")).json();
+      return data[0]?.emailFailureCode;
+    })
+    .toBe("PROVIDER_TEST_RECIPIENT_RESTRICTED");
+  await page.goto("/organizers");
+  await page.getByRole("button", { name: "Pending invitations" }).click();
+  await expect(page.getByText(/test sender can only email/)).toBeVisible();
+  await expect(page.getByText("private@example.invalid")).toHaveCount(0);
+  const delivery = await withDatabase((db) =>
+    db
+      .collection("email_deliveries")
+      .findOne({ recipientEmail: email, purpose: "ORGANIZER_INVITATION" }),
+  );
+  const job = await withDatabase((db) =>
+    db.collection("jobs").findOne({ _id: delivery?.batchJobId }),
+  );
+  expect(job).toMatchObject({ status: "FAILED", attemptCount: 1 });
+});
+
 test("the job processor recovers a transient send failure and fences competing runners", async ({
   request,
   baseURL,
@@ -723,6 +781,31 @@ test("the job processor recovers a transient send failure and fences competing r
         quotaReservedAt: expect.any(Date),
       });
     const first = await jobs.findOne(filter);
+    expect(
+      (await db.collection("email_deliveries").findOne({ _id: delivery?._id }))
+        ?.status,
+    ).toBe("PENDING");
+    const resend = await request.post(
+      api + "/invitations/" + invitationId + "/resend",
+      mutation(origin),
+    );
+    expect(resend.status()).toBe(409);
+    expect((await resend.json()).error.code).toBe("EMAIL_NEEDS_REVIEW");
+    const invitations = db.collection("organizer_invitations");
+    const invitationFilter = { _id: new mongo.ObjectId(invitationId) };
+    const currentInvite = await invitations.findOne(invitationFilter);
+    await invitations.updateOne(invitationFilter, {
+      $set: { expiresAt: new Date(0) },
+    });
+    const fresh = await request.post(
+      api + "/invitations",
+      mutation(origin, { email, role: "MANAGER" }),
+    );
+    expect(fresh.status()).toBe(409);
+    expect((await fresh.json()).error.code).toBe("EMAIL_NEEDS_REVIEW");
+    await invitations.updateOne(invitationFilter, {
+      $set: { expiresAt: currentInvite?.expiresAt },
+    });
     expect(delivery?.encryptedPayload).toBeTruthy();
     expect(delivery?.encryptedPayload).not.toContain("#token=");
     await jobs.updateOne(filter, { $set: { nextAttemptAt: new Date(0) } });

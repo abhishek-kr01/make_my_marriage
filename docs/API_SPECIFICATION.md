@@ -512,7 +512,10 @@ type RSVPDTO = {status:RSVPStatus;additionalGuests:Int;message?:string;responded
 type GuestInput = {name:string;email?:Email;phone?:string;category?:string;familySide?:FamilySide;
   invitedEventIds?:Id[];maxAdditionalGuests?:Int;notes?:string;invitationMessage?:string};
 type GuestDTO = Revisioned & GuestInput & {familySide:FamilySide;invitedEventIds:Id[];maxAdditionalGuests:Int;
-  invitationState:'DRAFT'|'ISSUED'|'REVOKED';rsvp:RSVPDTO;confirmedAttendees:Int;remindersOptedOut:boolean};
+  invitationState:'DRAFT'|'ISSUED'|'REVOKED';hasActiveInvitation:boolean;
+  latestInvitationEmail?:DeliveryStatus;rsvp:RSVPDTO;confirmedAttendees:Int;remindersOptedOut:boolean};
+type GuestMatch = Pick<GuestDTO,'id'|'name'|'email'|'phone'|'category'|'familySide'> &
+  {matchedBy:Array<'name'|'email'|'phone'>};
 type GuestStats = DashboardDTO['guests'] & {byEvent:Array<{eventId:Id;issued:Int;confirmedAttendees:Int}>};
 type ImportRow = GuestInput & {rowNumber:Int};
 type ImportIssue = {rowNumber:Int;field?:string;code:string;message:string};
@@ -522,6 +525,7 @@ type ImportIssue = {rowNumber:Int;field?:string;code:string;message:string};
 |---|---|---|---|---|
 | GET | `/guests` | O | q, category, familySide, eventId, invitationState, rsvpStatus, page, limit | 200 OffsetPage<GuestDTO> |
 | POST | `/guests` | O | GuestInput | 201 GuestDTO |
+| POST | `/guests/duplicates` | O | name, optional email and phone | 200 GuestMatch[], up to 10 |
 | GET | `/guests/stats` | O | — | 200 GuestStats |
 | GET | `/guests/:guestId` | O | — | 200 GuestDTO |
 | PATCH | `/guests/:guestId` | O | NullablePatch<GuestInput, 'email'\|'phone'\|'category'\|'notes'\|'invitationMessage'> + RevisionCheck + optional `confirmEventChange` | 200 GuestDTO |
@@ -533,6 +537,8 @@ type ImportIssue = {rowNumber:Int;field?:string;code:string;message:string};
 Guest = one recipient group, not a record per family member. Email and phone optional, not unique. Default familySide UNSPECIFIED, eventIds=[], allowance from wedding settings. Draft guest can exist without events. One RSVP embedded in each guest. Do not accept direct `rsvp`, invitationState or generation edits in normal PATCH. Lowering allowance below current accepted response returns conflict; organizer must update RSVP first. Changing event list after accepted RSVP requires confirmation and retains one shared headcount. Deleting revokes access and cancels unsent delivery intents, removes current attendance. Sort createdAt DESC/id DESC. `confirmedAttendees` is derived, not stored; use 0 for draft/revoked or non-accepted. Event stats exclude cancelled events and count accepted group for each eligible invited event; never sum event headcounts to calculate unique total attendance.
 
 CSV proposal: max 1 MB preview and 1,000 rows within wedding quota; commit max 100 rows per request to keep execution bounded. Header `name,email,phone,category,familySide,maxAdditionalGuests,notes`; event assignment optional later through guest edit. Preview parses quoted commas/newlines and BOM, validates rows, identifies duplicates against current data and within file; no writes. Commit accepts only validated DTO rows (not trusted preview), rechecks duplicates/quota, explicitly allows possible duplicates, returns row-level outcomes. Bounded transaction per chunk protects capacity. On ambiguous commit response, refetch guest list/re-preview before repeating; a generic import session or exactly-once replay store is deliberately not part of V1. Never execute spreadsheet formulas; exports neutralize dangerous cells. No automatic merging.
+
+Manual Add Guest checks possible matches by normalized name, email, or phone within the current wedding. The read-only preview returns a bounded set of matches with their matching fields. Creating a separate record remains valid, including when recipients share contact details. Invitations, RSVP, and delivery histories use the guest ID. The roster includes the latest invitation email outcome independently of link availability and RSVP.
 
 ### 6.10 Digital invitations and guest RSVP (M13, M14)
 
@@ -783,16 +789,25 @@ type DeliveryStatus = 'PENDING'|'SENDING'|'ACCEPTED'|'DELIVERED'|'BOUNCED'|'FAIL
 type CampaignStatus = 'BUILDING'|'READY'|'RUNNING'|'COMPLETED'|'PARTIAL'|'CANCELLED';
 type CampaignType = 'GUEST_INVITATION'|'RSVP_REMINDER';
 type RecipientSelection = {mode:'SELECTED';guestIds:Id[]} | {mode:'ALL_ELIGIBLE'};
-type CampaignInput = {type:CampaignType;selection:RecipientSelection};
+type CampaignInput = {type:CampaignType;selection:RecipientSelection;
+  reviewedGuestIds?:Id[];
+  reviewedRecipientHash?:string;
+  confirmation?:{recipientEmail:Email;invitationGeneration:Int;resendDeliveryId?:Id}};
+type CampaignPreview = {selected:Int;eligible:Int;draftGuestIds:Id[];skipped:Int;
+  reasons:Record<string,Int>;bulkAllowed:boolean;reviewedRecipientHash:string;
+  recipients:Array<{id:Id;name:string;email?:Email;phone?:string;category?:string;
+    familySide:FamilySide;reason:string|null}>;
+  individual?:{recipientEmail?:Email;invitationGeneration:Int;
+    latestDelivery?:{id:Id;status:DeliveryStatus};canResend:boolean}};
 type CampaignDTO = Base & {type:CampaignType;status:CampaignStatus;expectedDeliveryCount:Int;
-  counts:Record<DeliveryStatus,Int>;completedAt?:Instant;nextAttemptAt?:Instant};
+  counts:Record<DeliveryStatus,Int>;retryableFailedCount:Int;completedAt?:Instant;nextAttemptAt?:Instant};
 type DeliveryDTO = Base & {guestId?:Id;recipientEmail:Email;purpose:string;status:DeliveryStatus;
   acceptedAt?:Instant;deliveredAt?:Instant;bouncedAt?:Instant;failureCode?:string};
 ```
 
 | Method | Path | Access | Input / query | Success / response |
 |---|---|---|---|---|
-| POST | `/email-campaigns/preview` | O | CampaignInput | 200 `{selected:Int,eligible:Int,skipped:Int,reasons:Record<string,Int>,bulkAllowed:boolean}` |
+| POST | `/email-campaigns/preview` | O | CampaignInput | 200 CampaignPreview |
 | POST | `/email-campaigns` | O | CampaignInput + Idempotency-Key | 202 CampaignDTO |
 | GET | `/email-campaigns` | O | type, status, page, limit | 200 OffsetPage<CampaignDTO> |
 | GET | `/email-campaigns/:campaignId` | O | — | 200 CampaignDTO |
@@ -803,6 +818,14 @@ type DeliveryDTO = Base & {guestId?:Id;recipientEmail:Email;purpose:string;statu
 | GET | `/guests/:guestId/email-deliveries` | O | page, limit | 200 OffsetPage<DeliveryDTO> |
 
 Invitation emails require current issued credentials, recipient email and valid event eligibility. For Send All, the UI first confirms issuance for selected eligible draft guests and calls `/invitations/issue-batch` in bounded chunks, then refreshes the recipient preview and requires explicit send confirmation before creating a campaign for eligible issued guests. Approved bulk invitation previews return eligible draft IDs separately in draftGuestIds; eligible counts groups with a current issued credential and skipped counts excluded groups. The campaign itself sends only eligible issued invitations; a preview never generates links or sends messages. Revoked guests require explicit rotation before inclusion. `RSVP_REMINDER` includes only pending, issued, non-opted-out groups with valid email. Single invitation email or resend is a campaign with one selected guest; intentional resend uses a new request key. Preview performs no sends. `ALL_ELIGIBLE` resolves a bounded guest selection once at creation; freeze IDs and request fingerprint, so later new guests are not appended. Selected mode verifies all IDs are tenant-local. Reject disabled bulk operations before job creation, allowing only a tightly limited single-recipient path according to platform policy. Provider quotas are global as well as per-wedding; no batch exemption.
+
+The organizer can choose **Send invitation** on the guest’s row to review the destination, RSVP, and latest delivery before confirming a send or resend. When needed, the same dialog saves the destination email and assigns a selected eligible event, then issues a draft link before creating the campaign. A one-guest invitation preview returns `individual` with the current recipient address and invitation generation. The UI echoes both on confirmation, and the service checks them when accepting the campaign and building its delivery. To deliberately resend, confirm against the latest accepted or delivered invitation using `resendDeliveryId`. Resend keeps the current link and RSVP. Definite failures use campaign retry, uncertain outcomes require reconciliation, and bounced addresses remain suppressed.
+
+Invitation previews and creation exclude already queued and previously emailed recipients for the same guest, address, and link generation. Creation serializes this check across individual and bulk requests. An explicit resend is limited to one recipient and the confirmed delivery outcome. An invitation campaign with no remaining eligible recipients returns 409. Category-based sending uses the roster’s category filter and selected guest IDs.
+
+The app confirms a campaign with the reviewed eligible guest IDs and the recipient hash from preview. Creation intersects those IDs with the authorized selection, validates the hash, and rechecks eligibility. The campaign stores the confirmed email addresses and link generations and skips recipients changed before materialization. Individually confirmed reminders also pin the reviewed email address and invitation generation. Manual RSVP reminders skip guests who have responded, opted out, passed the RSVP deadline, or lack a usable email or link. Existing queued, failed, or ambiguous attempts remain in the existing processing and retry flow. A provider-accepted reminder blocks another manual reminder for 24 hours for the same guest, address, and link generation. No automatic or scheduled reminders run.
+
+Cancellation preserves ambiguous pending dispatches as UNKNOWN for reconciliation. Definite provider rejections do not retry automatically. An explicit retry of a definite guest failure uses the current sender configuration and a new provider key, subject to eligibility and quota checks. Organizer invitation responses can include a sanitized `emailFailureCode` and `emailNeedsReview`. Neither field contains a raw provider response. An in-flight or uncertain organizer email blocks issuing or resending for its recipient until resolved.
 
 Idempotency: unique `(weddingId, requestKey)`; same normalized input returns existing campaign, different input with same key returns 409. Persist campaign BUILDING then materialize delivery/job records in bounded transactions; processor sends only READY/RUNNING campaigns. Expected count includes selected recipients that later become ineligible and are marked SKIPPED. Counts derive from delivery states. Job groups max 25 recipients initially; provider requests use frozen ordered payload and unique stable idempotency key. Retry only eligible definite failures and pending due jobs, not accepted/delivered or ambiguous UNKNOWN outcomes. Retry of definitive failure can create a new dispatch attempt with its own key, but not duplicate the same logical delivery record; preserve outcome history in job metadata. UNKNOWN requires provider reconciliation or explicit operator resolution. Cancellation stops unsent intents and marks them SKIPPED with cancellation reason; in-flight/accepted messages may still arrive. Campaign status PARTIAL indicates failed, skipped or uncertain outcomes; COMPLETED means all selected recipients accepted/delivered (later provider bounces may change summary). No claims that accepted means delivered or opened. No automatic WhatsApp, SMS or scheduled RSVP reminders.
 

@@ -245,7 +245,7 @@ export function InvitationEntry() {
         </p>
       )}
       {step === "conflict" ? (
-        <Link className={secondary} href="/#faqs">
+        <Link className={secondary} href="/support">
           Get help with access
         </Link>
       ) : mismatch ? (

@@ -44,6 +44,7 @@ export type OrganizerDelivery = {
   encryptedPayload?: string;
   payloadKeyVersion: "1";
   status: OrganizerEmailStatus;
+  failureCode?: string;
   providerEmailId?: string;
   acceptedAt?: Date;
   deliveredAt?: Date;

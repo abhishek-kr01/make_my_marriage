@@ -9,19 +9,54 @@ import {
 import type { Page } from "@/shared/contracts/organizers";
 import type {
   CampaignDto,
+  CampaignInput,
+  CampaignPreview,
   CampaignType,
   DeliveryState,
 } from "@/shared/contracts/guest-mail";
 import { titleCase } from "@/features/planning/planning-display";
+import { guestDescription } from "./guest-display";
+import { emailFailureMessage } from "@/shared/contracts/email-delivery";
 
 const base = "/api/v1/email-campaigns";
-type Preview = {
-  selected: number;
-  eligible: number;
-  draftGuestIds: string[];
-  skipped: number;
-  reasons: Record<string, number>;
-  bulkAllowed: boolean;
+export async function queueGuestCampaign(
+  input: CampaignInput,
+  requestKey: string,
+) {
+  const result = await fetch(base, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key": requestKey,
+    },
+    body: JSON.stringify(input),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const payload = await result.json();
+  if (!result.ok)
+    throw new Error(
+      payload.error?.message ?? "The campaign could not be queued.",
+    );
+}
+
+export const invitationEmailReasons: Record<string, string> = {
+  EMAIL_REQUIRED: "Add an email address to this guest group.",
+  ADDRESS_SUPPRESSED:
+    "This address previously bounced. Update the email address before sending.",
+  INVITATION_UNAVAILABLE:
+    "Generate or replace the invitation link before sending.",
+  EVENT_UNAVAILABLE: "Assign an eligible event to this guest group.",
+  EMAIL_IN_PROGRESS: "An invitation email is already queued or sending.",
+  EMAIL_NEEDS_REVIEW:
+    "The previous email outcome is uncertain. Check its campaign before sending again.",
+  EMAIL_FAILED:
+    "The invitation email failed. Check its campaign for retry options.",
+  ALREADY_EMAILED: "An invitation email has already been sent.",
+  READY_TO_ISSUE: "Ready to generate a link.",
+  REMINDERS_OPTED_OUT: "The guest opted out of email reminders.",
+  RSVP_ALREADY_RECORDED: "The guest has already responded.",
+  RSVP_DEADLINE_PASSED: "The RSVP deadline has passed.",
+  REMINDER_RECENT: "A reminder was sent in the last 24 hours.",
 };
 type Delivery = {
   id: string;
@@ -32,19 +67,27 @@ type Delivery = {
 
 export function GuestCampaignForm({
   ids,
+  bulkEmailAllowed,
+  fixedType,
+  single = false,
   created,
 }: {
   ids: string[];
+  bulkEmailAllowed: boolean;
+  fixedType?: CampaignType;
+  single?: boolean;
   created: () => void;
 }) {
-  const [type, setType] = useState<CampaignType>("GUEST_INVITATION");
+  const [type, setType] = useState<CampaignType>(
+    fixedType ?? "GUEST_INVITATION",
+  );
   const [all, setAll] = useState(false);
-  const [preview, setPreview] = useState<Preview>();
+  const [preview, setPreview] = useState<CampaignPreview>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [issueNotice, setIssueNotice] = useState("");
   const key = useRef("");
-  const input = {
+  const input: CampaignInput = {
     type,
     selection: all
       ? { mode: "ALL_ELIGIBLE" }
@@ -58,7 +101,7 @@ export function GuestCampaignForm({
   }
   async function loadPreview() {
     return (
-      await organizerRequest<{ data: Preview }>(
+      await organizerRequest<{ data: CampaignPreview }>(
         base + "/preview",
         "POST",
         input,
@@ -117,20 +160,24 @@ export function GuestCampaignForm({
     setError("");
     key.current ||= crypto.randomUUID();
     try {
-      const result = await fetch(base, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": key.current,
+      const individual = preview?.individual;
+      await queueGuestCampaign(
+        {
+          ...input,
+          reviewedGuestIds: preview?.recipients
+            .filter((guest) => !guest.reason)
+            .map((guest) => guest.id),
+          reviewedRecipientHash: preview?.reviewedRecipientHash,
+          ...(single &&
+            individual?.recipientEmail && {
+              confirmation: {
+                recipientEmail: individual.recipientEmail,
+                invitationGeneration: individual.invitationGeneration,
+              },
+            }),
         },
-        body: JSON.stringify(input),
-        signal: AbortSignal.timeout(20_000),
-      });
-      const payload = await result.json();
-      if (!result.ok)
-        throw new Error(
-          payload.error?.message ?? "The campaign could not be queued.",
-        );
+        key.current,
+      );
       created();
     } catch (problem) {
       setError(
@@ -144,37 +191,54 @@ export function GuestCampaignForm({
   }
   return (
     <div className="space-y-4">
-      <label className="block text-sm font-semibold">
-        Email type
-        <select
-          className={accountInputClass}
-          disabled={pending}
-          value={type}
-          onChange={(event) => {
-            setType(event.target.value as CampaignType);
-            reset();
-          }}
-        >
-          <option value="GUEST_INVITATION">Invitation email</option>
-          <option value="RSVP_REMINDER">RSVP reminder</option>
-        </select>
-      </label>
-      <label className="flex min-h-11 items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          disabled={pending}
-          checked={all}
-          onChange={(event) => {
-            setAll(event.target.checked);
-            reset();
-          }}
-        />
-        All eligible groups
-      </label>
-      {!all && <p className="text-sm">{ids.length} selected guest groups</p>}
+      {!fixedType && (
+        <label className="block text-sm font-semibold">
+          Email type
+          <select
+            className={accountInputClass}
+            disabled={pending}
+            value={type}
+            onChange={(event) => {
+              setType(event.target.value as CampaignType);
+              reset();
+            }}
+          >
+            <option value="GUEST_INVITATION">Invitation email</option>
+            <option value="RSVP_REMINDER">RSVP reminder</option>
+          </select>
+        </label>
+      )}
+      {single ? null : bulkEmailAllowed ? (
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            disabled={pending}
+            checked={all}
+            onChange={(event) => {
+              setAll(event.target.checked);
+              reset();
+            }}
+          />
+          All eligible groups
+        </label>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Bulk email is unavailable for this wedding. Use Send invitation on a
+          guest’s row to email them directly.
+        </p>
+      )}
+      {!all && (
+        <p className="text-sm">
+          {ids.length} selected guest {ids.length === 1 ? "group" : "groups"}
+        </p>
+      )}
       <button
         className={secondary}
-        disabled={pending || (!all && !ids.length)}
+        disabled={
+          pending ||
+          (!all && !ids.length) ||
+          (!bulkEmailAllowed && ids.length > 1)
+        }
         onClick={() => void check()}
       >
         Preview recipients
@@ -192,9 +256,35 @@ export function GuestCampaignForm({
           </p>
           {Object.entries(preview.reasons).map(([reason, count]) => (
             <p key={reason}>
-              {titleCase(reason)} · {count}
+              {count} · {invitationEmailReasons[reason] ?? titleCase(reason)}
             </p>
           ))}
+          {!!preview.recipients.length && (
+            <details
+              open={preview.recipients.length === 1}
+              className="rounded-md border p-3"
+            >
+              <summary className="cursor-pointer font-semibold">
+                Review recipients
+              </summary>
+              <ul className="mt-2 max-h-64 divide-y overflow-y-auto">
+                {preview.recipients.map((recipient) => (
+                  <li key={recipient.id} className="py-2">
+                    <p className="break-words font-medium">{recipient.name}</p>
+                    <p className="break-words text-muted-foreground">
+                      {guestDescription(recipient)}
+                    </p>
+                    <p>
+                      {recipient.reason
+                        ? (invitationEmailReasons[recipient.reason] ??
+                          titleCase(recipient.reason))
+                        : "Ready to send"}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           {!preview.bulkAllowed && (all || ids.length > 1) && (
             <p>
               Bulk email requires platform approval. Select one guest group.
@@ -229,7 +319,11 @@ export function GuestCampaignForm({
             }
             onClick={() => void send()}
           >
-            {all ? "Confirm send all" : "Queue campaign"}
+            {type === "RSVP_REMINDER"
+              ? "Confirm reminder"
+              : all
+                ? "Confirm send all"
+                : "Send selected invitations"}
           </button>
         </div>
       )}
@@ -420,7 +514,7 @@ export function GuestCampaignPanel() {
                 </button>
               </>
             )}
-            {!!current.counts.FAILED && current.status !== "CANCELLED" && (
+            {!!current.retryableFailedCount && (
               <button
                 className={secondary}
                 disabled={pending}
@@ -459,7 +553,10 @@ export function GuestCampaignPanel() {
                   </span>
                   <span>
                     {titleCase(row.status)}
-                    {row.failureCode && " · " + titleCase(row.failureCode)}
+                    {row.failureCode &&
+                      " · " +
+                        (emailFailureMessage(row.failureCode) ??
+                          titleCase(row.failureCode))}
                   </span>
                 </li>
               ))}

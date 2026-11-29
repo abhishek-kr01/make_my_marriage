@@ -16,6 +16,14 @@ export type Campaign = {
   fingerprint: string;
   createdByUserId: Types.ObjectId;
   guestIds: Types.ObjectId[];
+  recipientConfirmation?: {
+    recipientEmail: string;
+    invitationGeneration: number;
+  };
+  reviewedRecipients?: Record<
+    string,
+    { recipientEmail: string; invitationGeneration: number }
+  >;
   buildCursor: number;
   createdAt: Date;
   updatedAt: Date;

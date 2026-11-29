@@ -7,6 +7,7 @@ import type {
 } from "@/shared/contracts/place-discovery";
 
 const supportedTypes: Record<string, string> = {
+  "wedding venues": "event_venue",
   venues: "event_venue",
   venue: "event_venue",
   catering: "catering_service",
@@ -15,6 +16,7 @@ const supportedTypes: Record<string, string> = {
   photographer: "photographer",
   photography: "photographer",
   beauty: "beauty_salon",
+  "makeup and styling": "beauty_salon",
   transport: "car_rental",
   accommodation: "hotel",
   hotels: "hotel",
@@ -31,7 +33,15 @@ const responseSchema = z.object({
           .optional(),
         rating: z.number().min(0).max(5).optional(),
         userRatingCount: z.number().int().nonnegative().optional(),
-        internationalPhoneNumber: z.string().optional(),
+        internationalPhoneNumber: z
+          .string()
+          .regex(/^[+\d().\s-]{4,40}$/)
+          .optional()
+          .catch(undefined),
+        websiteUri: z
+          .url({ protocol: /^https$/ })
+          .optional()
+          .catch(undefined),
         googleMapsUri: z
           .url({ protocol: /^https$/, hostname: /^maps\.google\.com$/ })
           .optional()
@@ -89,6 +99,7 @@ export async function searchPlaces(
     "rating",
     "userRatingCount",
     "internationalPhoneNumber",
+    "websiteUri",
     "googleMapsUri",
     "attributions",
   ];
@@ -121,6 +132,7 @@ export async function searchPlaces(
       rating: place.rating,
       reviewCount: place.userRatingCount,
       phone: place.internationalPhoneNumber,
+      websiteUrl: place.websiteUri,
       mapsUrl: place.googleMapsUri,
       attributions: place.attributions?.map(({ provider }) => provider),
     }));

@@ -53,11 +53,53 @@ export function activeMembershipConflict() {
   );
 }
 
+async function uncertainRecipients(
+  weddingId: Types.ObjectId,
+  emails: string[],
+  session?: ClientSession,
+) {
+  const { deliveries, jobs } = await organizerStore();
+  const candidates = await deliveries
+    .find(
+      {
+        weddingId,
+        purpose: "ORGANIZER_INVITATION",
+        recipientEmail: { $in: emails },
+        status: { $in: ["PENDING", "SENDING", "UNKNOWN"] },
+      },
+      { session, projection: { recipientEmail: 1, status: 1, batchJobId: 1 } },
+    )
+    .toArray();
+  const pending = candidates.filter((row) => row.status === "PENDING");
+  const attempted = pending.length
+    ? await jobs
+        .find(
+          {
+            _id: { $in: pending.map((row) => row.batchJobId) },
+            weddingId,
+            purpose: "ORGANIZER_INVITATION",
+            dispatchState: "ATTEMPTED",
+          },
+          { session, projection: { _id: 1 } },
+        )
+        .toArray()
+    : [];
+  const ids = new Set(attempted.map(({ _id }) => String(_id)));
+  return new Set(
+    candidates
+      .filter(
+        (row) => row.status !== "PENDING" || ids.has(String(row.batchJobId)),
+      )
+      .map((row) => row.recipientEmail),
+  );
+}
+
 async function invitationDtos(
   rows: Invitation[],
   now: Date,
   session?: ClientSession,
 ): Promise<OrganizerInvitationDTO[]> {
+  if (!rows.length) return [];
   const { deliveries } = await organizerStore();
   const states = await deliveries
     .find(
@@ -65,10 +107,15 @@ async function invitationDtos(
         _id: { $in: rows.map((row) => row.deliveryId) },
         purpose: "ORGANIZER_INVITATION",
       },
-      { session, projection: { _id: 1, status: 1 } },
+      { session, projection: { _id: 1, status: 1, failureCode: 1 } },
     )
     .toArray();
-  const byId = new Map(states.map((row) => [row._id.toString(), row.status]));
+  const byId = new Map(states.map((row) => [row._id.toString(), row]));
+  const uncertain = await uncertainRecipients(
+    rows[0].weddingId,
+    rows.map((row) => row.recipientEmail),
+    session,
+  );
   return rows.map((row) => ({
     id: row._id.toString(),
     recipientEmail: row.recipientEmail,
@@ -79,7 +126,9 @@ async function invitationDtos(
     acceptedAt: row.acceptedAt?.toISOString(),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
-    emailStatus: byId.get(row.deliveryId.toString()),
+    emailStatus: byId.get(row.deliveryId.toString())?.status,
+    emailFailureCode: byId.get(row.deliveryId.toString())?.failureCode,
+    emailNeedsReview: uncertain.has(row.recipientEmail),
   }));
 }
 
@@ -168,6 +217,16 @@ export async function sendInvitation(
       typeof input === "string"
         ? { email: previous!.recipientEmail, role: previous!.role }
         : input;
+    if (
+      (await uncertainRecipients(wedding._id, [details.email], session)).has(
+        details.email,
+      )
+    )
+      throw new AuthError(
+        409,
+        "EMAIL_NEEDS_REVIEW",
+        "The previous email is processing or needs review. Check delivery status before sending again.",
+      );
     const recipient = await users
       .findOne({ normalizedEmail: details.email })
       .select("_id")

@@ -6,6 +6,7 @@ import { reserveRecoverySend } from "@/server/modules/auth/auth-rate-limit";
 import { authStore } from "@/server/modules/auth/auth-store";
 import { recoveryConfig } from "@/config/recovery-config";
 import { sendRecoveryEmail } from "@/server/integrations/resend/resend-client";
+import { classifySendFailure } from "@/server/integrations/resend/send-failure";
 import { decryptRecoveryToken } from "@/server/auth/recovery-secret";
 
 const maxAttempts = 3;
@@ -40,9 +41,14 @@ export async function processRecoveryDelivery(id?: Types.ObjectId) {
   async function finish(
     state: "ACCEPTED" | "SKIPPED" | "FAILED" | "NEEDS_REVIEW",
     providerEmailId?: string,
+    failureCode?: string,
   ) {
     await resetDeliveries.updateOne(claim, {
-      $set: { state, ...(providerEmailId ? { providerEmailId } : {}) },
+      $set: {
+        state,
+        ...(providerEmailId ? { providerEmailId } : {}),
+        ...(failureCode && { failureCode }),
+      },
       $unset: { leaseId: "", leaseUntil: "", encryptedToken: "" },
     });
     return state;
@@ -103,17 +109,19 @@ export async function processRecoveryDelivery(id?: Types.ObjectId) {
     // A timeout can occur after acceptance. Retries reuse the same payload and key.
   }
   if (result?.data) return finish("ACCEPTED", result.data.id);
-  const failure = result?.error;
-  const retryable =
-    !failure?.statusCode ||
-    failure.statusCode >= 500 ||
-    failure.statusCode === 429 ||
-    failure.name === "concurrent_idempotent_requests";
-  if (!retryable) return finish("FAILED");
+  const failure = classifySendFailure(result?.error ?? undefined);
+  if (failure.kind === "uncertain")
+    return finish("NEEDS_REVIEW", undefined, failure.code);
+  if (failure.kind === "permanent" || failure.kind === "daily")
+    return finish(
+      job.attempts > 1 ? "NEEDS_REVIEW" : "FAILED",
+      undefined,
+      failure.code,
+    );
 
   const nextAttemptAt = new Date(Date.now() + 20_000 * 2 ** (job.attempts - 1));
   if (job.attempts >= maxAttempts || nextAttemptAt >= job.expiresAt) {
-    return finish("NEEDS_REVIEW");
+    return finish("NEEDS_REVIEW", undefined, failure.code);
   }
   await resetDeliveries.updateOne(claim, {
     $set: { state: "PENDING", nextAttemptAt },

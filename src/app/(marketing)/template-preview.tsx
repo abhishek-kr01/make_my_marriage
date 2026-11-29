@@ -19,7 +19,7 @@ export function TemplatePreview({
       <button
         type="button"
         aria-haspopup="dialog"
-        aria-label={`Preview ${name}`}
+        aria-label={`Preview template · ${name}`}
         onClick={() => dialog.current?.showModal()}
         className="min-h-11 cursor-pointer rounded text-sm font-semibold text-primary hover:underline"
       >

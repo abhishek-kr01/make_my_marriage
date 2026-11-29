@@ -26,6 +26,7 @@ export type PlaceResult = {
   rating?: number;
   reviewCount?: number;
   phone?: string;
+  websiteUrl?: string;
   mapsUrl?: string;
   attributions?: string[];
 };

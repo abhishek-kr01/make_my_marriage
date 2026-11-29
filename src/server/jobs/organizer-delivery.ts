@@ -7,6 +7,7 @@ import { decryptRecoveryToken } from "@/server/auth/recovery-secret";
 import { isDuplicateKey } from "@/server/database/connection";
 import { authStore } from "@/server/modules/auth/auth-store";
 import { counterKey } from "@/server/modules/auth/auth-rate-limit";
+import { classifySendFailure } from "@/server/integrations/resend/send-failure";
 import {
   weddingStore,
   withinWeddingRetention,
@@ -95,6 +96,7 @@ export async function processOrganizerDelivery(id?: Types.ObjectId) {
   async function finish(
     status: "ACCEPTED" | "SKIPPED" | "FAILED" | "UNKNOWN",
     providerEmailId?: string,
+    failureCode?: string,
   ) {
     await connection.transaction(async (session) => {
       const terminalAt = new Date();
@@ -133,12 +135,16 @@ export async function processOrganizerDelivery(id?: Types.ObjectId) {
         {
           $set: {
             status,
+            ...(failureCode && { failureCode }),
             ...retention,
             ...(providerEmailId
               ? { providerEmailId, acceptedAt: terminalAt }
               : {}),
           },
-          $unset: { encryptedPayload: "" },
+          $unset: {
+            encryptedPayload: "",
+            ...(!failureCode && { failureCode: "" as const }),
+          },
         },
         { session },
       );
@@ -275,10 +281,33 @@ export async function processOrganizerDelivery(id?: Types.ObjectId) {
   if (attempt === "invalid")
     return finish(job.firstDispatchAt ? "UNKNOWN" : "SKIPPED");
 
-  async function defer(nextAttemptAt: Date) {
-    await jobs.updateOne(claim, {
-      $set: { status: "PENDING", nextAttemptAt },
-      $unset: releaseLease,
+  async function defer(
+    nextAttemptAt: Date,
+    rejected = false,
+    failureCode?: string,
+  ) {
+    await connection.transaction(async (session) => {
+      const changed = await jobs.updateOne(
+        claim,
+        {
+          $set: {
+            status: "PENDING",
+            nextAttemptAt,
+            ...(rejected && { dispatchState: "NOT_STARTED" as const }),
+          },
+          $unset: {
+            ...releaseLease,
+            ...(rejected && { firstDispatchAt: "" as const }),
+          },
+        },
+        { session },
+      );
+      if (changed.matchedCount)
+        await deliveries.updateOne(
+          { ...deliveryFilter, status: "SENDING" },
+          { $set: { status: "PENDING", ...(failureCode && { failureCode }) } },
+          { session },
+        );
     });
     return "PENDING" as const;
   }
@@ -302,18 +331,30 @@ export async function processOrganizerDelivery(id?: Types.ObjectId) {
     // The provider may have accepted the message before the response was lost.
   }
   if (response?.data) return finish("ACCEPTED", response.data.id);
-  const error = response?.error;
-  const retryable =
-    !error?.statusCode ||
-    error.statusCode >= 500 ||
-    error.statusCode === 429 ||
-    error.name === "concurrent_idempotent_requests";
-  if (!retryable) return finish(job.firstDispatchAt ? "UNKNOWN" : "FAILED");
-  const nextAttemptAt = new Date(Date.now() + 20_000 * 2 ** job.attemptCount);
+  const failure = classifySendFailure(response?.error ?? undefined);
+  if (failure.kind === "uncertain")
+    return finish("UNKNOWN", undefined, failure.code);
+  if (failure.kind === "permanent")
+    return finish(
+      job.firstDispatchAt ? "UNKNOWN" : "FAILED",
+      undefined,
+      failure.code,
+    );
+  const rejected =
+    previousDispatchState === "NOT_STARTED" &&
+    (failure.kind === "daily" || failure.code === "PROVIDER_RATE_LIMIT");
+  const nextAttemptAt =
+    failure.kind === "daily"
+      ? nextDay
+      : new Date(Date.now() + 20_000 * 2 ** job.attemptCount);
   if (
     job.attemptCount + 1 >= job.maxAttempts ||
     nextAttemptAt >= attempt.expiresAt
   )
-    return finish("UNKNOWN");
-  return defer(nextAttemptAt);
+    return finish(rejected ? "FAILED" : "UNKNOWN", undefined, failure.code);
+  return defer(
+    nextAttemptAt,
+    rejected,
+    failure.code === "PROVIDER_UNCONFIRMED" ? undefined : failure.code,
+  );
 }

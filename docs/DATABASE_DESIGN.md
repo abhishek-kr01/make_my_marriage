@@ -777,6 +777,8 @@ Parse allowlisted YouTube URLs into video IDs; generate embed URL in presentatio
   requestFingerprint: string; // canonical selection/type hash
   status: 'BUILDING' | 'READY' | 'RUNNING' | 'COMPLETED' | 'PARTIAL' | 'CANCELLED';
   selectedGuestIds: Id[]; // bounded by wedding guest limit, immutable after creation
+  recipientConfirmation?: {recipientEmail: string; invitationGeneration: Int};
+  reviewedRecipients?: Record<string, {recipientEmail: string; invitationGeneration: Int}>;
   expectedDeliveryCount: Int;
   buildCursor: Int; // resumable materialization progress
   completedAt?: Date;
@@ -792,6 +794,8 @@ Parse allowlisted YouTube URLs into video IDs; generate embed URL in presentatio
 | `{purgeAt:1}` TTL | Terminal history cleanup after dependents resolved |
 
 Create a bounded selection snapshot. Duplicate request key with different fingerprint is a conflict. Build delivery documents and batch jobs in small transactions, advancing buildCursor atomically. Processor may send only READY/RUNNING campaigns. A construction crash is recoverable without duplicate rows. Exclude invalid, opted-out or ineligible recipients and record skipped outcomes; expectedDeliveryCount represents the selection, including skips. Completion totals derive from delivery rows, not manually incremented counters. A user retry action resumes the existing campaign; intentional resend creates a new request. No scheduled automatic RSVP reminders.
+
+Individual confirmation pins the email address and credential generation through delivery construction. Under the wedding mutation lock, campaign creation checks outstanding builds and delivery history for the same guest, address, and generation. Invitations require explicit resend after a successful attempt. Manual reminders can be sent again 24 hours after the previous provider acceptance. The checks reuse tenant-scoped campaign and delivery records.
 
 ### 6.19 `email_deliveries` — Recipient outcomes
 

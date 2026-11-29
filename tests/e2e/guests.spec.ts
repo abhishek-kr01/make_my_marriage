@@ -433,6 +433,7 @@ test("a Manager can share only their current wedding’s guest groups", async ({
     const ceremony = await event(request, origin, "Shared ceremony");
     const row = await group(manager, origin, [ceremony], {
       name: "Created by Manager",
+      email: "managed-guest-" + randomUUID() + domain,
     });
     expect((await request.get(api + "/guests/" + row.id)).status()).toBe(200);
     const shareable = await issue(manager, origin, row.id);
@@ -444,6 +445,42 @@ test("a Manager can share only their current wedding’s guest groups", async ({
     expect((await manager.get(api + "/organizers/invitations")).status()).toBe(
       403,
     );
+    const input = {
+      type: "GUEST_INVITATION",
+      selection: { mode: "SELECTED", guestIds: [row.id] },
+    };
+    const preview = await manager.post(
+      api + "/email-campaigns/preview",
+      write(origin, input),
+    );
+    expect((await preview.json()).data).toMatchObject({ eligible: 1 });
+    const outsider = await playwright.request.newContext({ baseURL: origin });
+    try {
+      await wedding(outsider, origin);
+      expect(
+        (
+          await outsider.post(
+            api + "/email-campaigns/preview",
+            write(origin, input),
+          )
+        ).status(),
+      ).toBe(404);
+      expect(
+        (
+          await outsider.post(api + "/email-campaigns", {
+            headers: { Origin: origin, "Idempotency-Key": randomUUID() },
+            data: input,
+          })
+        ).status(),
+      ).toBe(404);
+      expect(
+        (
+          await outsider.get(api + "/guests/" + row.id + "/email-deliveries")
+        ).status(),
+      ).toBe(404);
+    } finally {
+      await outsider.dispose();
+    }
   } finally {
     await manager.dispose();
   }
@@ -463,7 +500,8 @@ test("organizer QR sharing and the login-free RSVP render at compact and desktop
   });
   const invitation = await issue(page.request, origin, row.id);
   await page.goto("/invitations");
-  await page.getByRole("button", { name: "Share / QR", exact: true }).click();
+  await page.getByLabel(/Actions for Rao family/).click();
+  await page.getByRole("button", { name: "View QR code", exact: true }).click();
   await expect(
     page.getByRole("img", { name: "Personal invitation QR code" }),
   ).toBeVisible();
@@ -533,6 +571,7 @@ test("Send All confirms draft issuance, then queues each eligible recipient once
   page,
   baseURL,
 }) => {
+  test.setTimeout(60_000);
   const origin = baseURL!;
   const request = page.request;
   const weddingId = await wedding(request, origin);
@@ -618,6 +657,560 @@ test("Send All confirms draft issuance, then queues each eligible recipient once
   }
   expect(new Set(inbox.map((mail) => mail.link)).size).toBe(2);
   expect(new Set(inbox.map((mail) => mail.id)).size).toBe(2);
+  const repeatInput = {
+    type: "GUEST_INVITATION",
+    selection: { mode: "ALL_ELIGIBLE" },
+  };
+  const repeatPreview = await request.post(
+    api + "/email-campaigns/preview",
+    write(origin, repeatInput),
+  );
+  expect((await repeatPreview.json()).data).toMatchObject({
+    eligible: 0,
+    reasons: { ALREADY_EMAILED: 2, EMAIL_REQUIRED: 1 },
+  });
+  expect(
+    (
+      await request.post(api + "/email-campaigns", {
+        headers: { Origin: origin, "Idempotency-Key": randomUUID() },
+        data: repeatInput,
+      })
+    ).status(),
+  ).toBe(409);
+  expect(await campaigns()).toHaveLength(1);
+
+  const neighbors = await Promise.all(
+    ["neighbor-one-", "neighbor-two-"].map(async (prefix) =>
+      group(request, origin, [ceremony], {
+        email: prefix + randomUUID() + domain,
+        category: "Neighbors",
+      }),
+    ),
+  );
+  for (const guest of neighbors) await issue(request, origin, guest.id);
+  const category = await request.get(api + "/guests?category=Neighbors");
+  const ids = ((await category.json()).data as { id: string }[]).map(
+    ({ id }) => id,
+  );
+  expect(new Set(ids)).toEqual(new Set(neighbors.map(({ id }) => id)));
+  const selection = {
+    type: "GUEST_INVITATION",
+    selection: { mode: "SELECTED", guestIds: ids },
+  };
+  const reviewed = (
+    await (
+      await request.post(
+        api + "/email-campaigns/preview",
+        write(origin, selection),
+      )
+    ).json()
+  ).data;
+  const { data: editedGuest } = await (
+    await request.get(api + "/guests/" + ids[0])
+  ).json();
+  expect(
+    (
+      await request.patch(
+        api + "/guests/" + ids[0],
+        write(origin, {
+          expectedRevision: editedGuest.revision,
+          email: "changed-" + randomUUID() + domain,
+        }),
+      )
+    ).status(),
+  ).toBe(200);
+  const stale = await request.post(api + "/email-campaigns", {
+    headers: { Origin: origin, "Idempotency-Key": randomUUID() },
+    data: {
+      ...selection,
+      reviewedGuestIds: ids,
+      reviewedRecipientHash: reviewed.reviewedRecipientHash,
+    },
+  });
+  expect(stale.status()).toBe(409);
+  expect((await stale.json()).error.code).toBe("RECIPIENT_CHANGED");
+  const sendSelected = (guestIds: string[]) =>
+    request.post(api + "/email-campaigns", {
+      headers: { Origin: origin, "Idempotency-Key": randomUUID() },
+      data: {
+        type: "GUEST_INVITATION",
+        selection: { mode: "SELECTED", guestIds },
+      },
+    });
+  const [individual, bulk] = await Promise.all([
+    sendSelected([ids[0]]),
+    sendSelected(ids),
+  ]);
+  expect([202, 409]).toContain(individual.status());
+  expect(bulk.status()).toBe(202);
+  const newCampaigns = (await campaigns()).filter(
+    (row: { id: string }) => row.id !== campaign.id,
+  );
+  expect(
+    newCampaigns.reduce(
+      (count: number, row: { expectedDeliveryCount: number }) =>
+        count + row.expectedDeliveryCount,
+      0,
+    ),
+  ).toBe(2);
+});
+
+test("a guest can be added with just a name, emailed from the roster and deliberately resent", async ({
+  page,
+  baseURL,
+}) => {
+  const origin = baseURL!;
+  const request = page.request;
+  const weddingId = await wedding(request, origin);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/guests");
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Add guest", exact: true }).click();
+  await expect(dialog.getByLabel("Email address")).toBeVisible();
+  await expect(dialog.getByLabel("Phone number")).toBeVisible();
+  await expect(dialog.getByLabel("Private organizer notes")).toBeHidden();
+  await dialog.getByLabel("Guest or group name").fill("Individual guest");
+  await dialog.getByRole("button", { name: "Add guest", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  const guest = (await (await request.get(api + "/guests")).json()).data[0];
+  expect(guest).toMatchObject({
+    name: "Individual guest",
+    invitedEventIds: [],
+    invitationState: "DRAFT",
+  });
+  const rosterRow = () =>
+    page.getByRole("listitem").filter({ hasText: "Individual guest" });
+  const openEmail = () =>
+    rosterRow()
+      .getByRole("button", { name: "Send invitation", exact: true })
+      .click();
+  await openEmail();
+  await expect(
+    dialog.getByRole("link", { name: "Go to Events" }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Send invitation", exact: true }),
+  ).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  const privateEvent = await event(
+    request,
+    origin,
+    "Organizer-only planning",
+    "ORGANIZERS_ONLY",
+  );
+  expect(
+    (
+      await request.patch(
+        api + "/guests/" + guest.id,
+        write(origin, {
+          expectedRevision: guest.revision,
+          invitedEventIds: [privateEvent],
+        }),
+      )
+    ).status(),
+  ).toBe(200);
+  const ceremony = await event(request, origin, "Wedding ceremony");
+  const email = "individual-" + randomUUID() + domain;
+  const otherEmail = "other-" + randomUUID() + domain;
+  const other = await group(request, origin, [ceremony], { email: otherEmail });
+  await issue(request, origin, other.id);
+  const input = {
+    type: "GUEST_INVITATION",
+    selection: { mode: "SELECTED", guestIds: [guest.id] },
+  };
+  const create = (data: unknown, key: string = randomUUID()) =>
+    request.post(api + "/email-campaigns", {
+      headers: { Origin: origin, "Idempotency-Key": key },
+      data,
+    });
+  const outbox = async () =>
+    (
+      await (
+        await request.get(api + "/guests/" + guest.id + "/email-deliveries")
+      ).json()
+    ).data;
+  const inbox = async (recipient: string) =>
+    (
+      await request.get(
+        mailOrigin + "/inbox?recipient=" + encodeURIComponent(recipient),
+      )
+    ).json();
+  const details = rosterRow().getByRole("button", {
+    name: "Individual guest",
+    exact: true,
+  });
+  await page.goto("/invitations");
+  await page.getByRole("button", { name: "Send emails" }).click();
+  await expect(
+    dialog.getByText("Bulk email is unavailable for this wedding.", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(dialog.getByLabel("All eligible groups")).toHaveCount(0);
+  await page.goto("/guests");
+  await openEmail();
+  await dialog.getByLabel("Guest email address").fill(email);
+  await dialog.getByLabel("Event to include").selectOption(ceremony);
+  await expect(dialog.getByText("RSVP Pending")).toBeVisible();
+  const dialogFits = () =>
+    dialog.evaluate(
+      (element) =>
+        element.getBoundingClientRect().right <= window.innerWidth &&
+        element.scrollWidth <= element.clientWidth,
+    );
+  expect(await dialogFits()).toBe(true);
+  expect(await outbox()).toHaveLength(0);
+  const sendRequest = page.waitForRequest(
+    (req) => req.method() === "POST" && req.url().endsWith("/email-campaigns"),
+  );
+  await dialog
+    .getByRole("button", { name: "Send invitation", exact: true })
+    .click();
+  const send = await sendRequest;
+  await expect(page.getByText("Invitation email queued.")).toBeVisible();
+  expect(
+    (
+      await create(send.postDataJSON(), send.headers()["idempotency-key"])
+    ).status(),
+  ).toBe(202);
+  expect((await create(input)).status()).toBe(409);
+  await expect.poll(async () => (await outbox())[0]?.status).toBe("ACCEPTED");
+  const link = await share(request, origin, guest.id);
+  const assigned = (
+    await (await request.get(api + "/guests/" + guest.id)).json()
+  ).data.invitedEventIds;
+  expect(assigned).toEqual([privateEvent, ceremony]);
+  const first = await inbox(email);
+  expect(first?.link).toBe(link.url);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openEmail();
+  await expect(
+    dialog.getByText("Latest invitation email · Accepted"),
+  ).toBeVisible();
+  expect(await dialogFits()).toBe(true);
+  const resendRequest = page.waitForRequest(
+    (req) => req.method() === "POST" && req.url().endsWith("/email-campaigns"),
+  );
+  await dialog.getByRole("button", { name: "Resend invitation" }).click();
+  const resend = await resendRequest;
+  await expect(page.getByText("Invitation resend queued.")).toBeVisible();
+  expect((await create(resend.postDataJSON())).status()).toBe(409);
+  await expect
+    .poll(async () =>
+      (await outbox()).map((row: { status: string }) => row.status),
+    )
+    .toEqual(["ACCEPTED", "ACCEPTED"]);
+  const second = await inbox(email);
+  expect(second?.link).toBe(link.url);
+  expect(second?.id).not.toBe(first?.id);
+  expect(await inbox(otherEmail)).toBeNull();
+  expect((await share(request, origin, guest.id)).url).toBe(link.url);
+  await details.click();
+  await expect(dialog.getByText(/Guest invitation · Accepted/)).toHaveCount(2);
+
+  await dbRun(async (db) => {
+    const campaigns = db.collection("email_campaigns");
+    const seed = await campaigns.findOne({
+      weddingId: new mongo.ObjectId(weddingId),
+    });
+    if (!seed) throw new Error("Expected a completed invitation campaign");
+    await campaigns.insertMany(
+      Array.from({ length: 8 }, () => ({
+        ...seed,
+        _id: new mongo.ObjectId(),
+        requestKey: randomUUID(),
+        status: "COMPLETED",
+      })),
+    );
+  });
+  const quota = await create({
+    ...input,
+    selection: { mode: "SELECTED", guestIds: [other.id] },
+  });
+  expect(quota.status()).toBe(409);
+  expect((await quota.json()).error.code).toBe("EMAIL_LIMIT");
+});
+
+test("same-name guests can share contact information and keep independent invitation links", async ({
+  page,
+  baseURL,
+}) => {
+  const origin = baseURL!;
+  const request = page.request;
+  await wedding(request, origin);
+  const ceremony = await event(request, origin, "Wedding ceremony");
+  const email = "family-" + randomUUID() + domain;
+  const original = await group(request, origin, [ceremony], {
+    name: "Asha Patel",
+    email,
+    phone: "+91 (98765) 43210",
+    category: "Family",
+  });
+  await page.goto("/guests");
+  const add = page.getByRole("button", { name: "Add guest", exact: true });
+  await add.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Guest or group name").fill("Asha Patel");
+  await dialog.getByLabel("Email address").fill(email.toUpperCase());
+  await dialog.getByLabel("Phone number").fill("+91 9876543210");
+  await dialog.getByText("Additional details", { exact: true }).click();
+  await dialog.getByLabel("Category").fill("Friends");
+  await dialog.getByLabel(/Wedding ceremony/).check();
+  await dialog.getByRole("button", { name: "Add guest", exact: true }).click();
+  await expect(dialog.getByText("Matches name, email, phone")).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Review existing guest" }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Add anyway" }).click();
+  await expect(dialog).toBeHidden();
+  const sameName = page.getByRole("listitem").filter({
+    has: page.getByRole("button", { name: "Asha Patel", exact: true }),
+  });
+  await expect(sameName).toHaveCount(2);
+  await expect(sameName.filter({ hasText: /· Family/ })).toHaveCount(1);
+  await expect(sameName.filter({ hasText: /· Friends/ })).toHaveCount(1);
+  await sameName
+    .filter({ hasText: /· Friends/ })
+    .getByRole("button", { name: "Asha Patel", exact: true })
+    .click();
+  await expect(dialog.getByText(/Friends/)).toBeVisible();
+  const rows = (await (await request.get(api + "/guests")).json()).data;
+  const added = rows.find((row: { id: string }) => row.id !== original.id);
+  expect(added).toMatchObject({
+    name: original.name,
+    email,
+    invitedEventIds: [ceremony],
+  });
+  const [first, second] = await Promise.all([
+    issue(request, origin, original.id),
+    issue(request, origin, added.id),
+  ]);
+  expect(first.url).not.toBe(second.url);
+});
+
+test("individual and bulk reminders preview eligibility and prevent overlapping delivery", async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(60_000);
+  const origin = baseURL!;
+  const request = page.request;
+  const weddingId = await wedding(request, origin);
+  const ceremony = await event(request, origin, "Wedding ceremony");
+  const first = await group(request, origin, [ceremony], {
+    name: "Pending guest",
+    email: "pending-" + randomUUID() + domain,
+  });
+  const second = await group(request, origin, [ceremony], {
+    name: "Other pending guest",
+    email: "other-" + randomUUID() + domain,
+  });
+  const optedOut = await group(request, origin, [ceremony], {
+    name: "Opted-out guest",
+    email: "opt-out-" + randomUUID() + domain,
+  });
+  const link = await issue(request, origin, first.id);
+  await issue(request, origin, second.id);
+  const optOutLink = await issue(request, origin, optedOut.id);
+  expect(
+    (
+      await request.post(
+        api + "/public/invitations/" + optOutLink.token + "/opt-out-reminders",
+        write(origin),
+      )
+    ).status(),
+  ).toBe(204);
+  await dbRun((db) =>
+    db
+      .collection("weddings")
+      .updateOne(
+        { _id: new mongo.ObjectId(weddingId) },
+        { $set: { "settings.bulkEmailEnabled": true } },
+      ),
+  );
+  await page.goto("/invitations");
+  const dialog = page.getByRole("dialog");
+  const actions = page.getByLabel(/^Actions for Pending guest,/);
+  for (const width of [320, 390, 768, 1024, 1280, 1440, 1920, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(actions).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await actions.focus();
+  await actions.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Send RSVP reminder", exact: true }),
+  ).toBeVisible();
+  await actions.press("Escape");
+  await expect(actions).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Send RSVP reminder", exact: true }),
+  ).toBeHidden();
+  await actions.click();
+  await page
+    .getByRole("button", { name: "Send RSVP reminder", exact: true })
+    .click();
+  await dialog.getByRole("button", { name: "Preview recipients" }).click();
+  await expect(dialog.getByText(first.email, { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Confirm reminder" }).click();
+  await expect(page.getByText("Campaign queued.")).toBeVisible();
+  const delivery = async () =>
+    (
+      await (
+        await request.get(api + "/guests/" + first.id + "/email-deliveries")
+      ).json()
+    ).data;
+  await expect.poll(async () => (await delivery())[0]?.status).toBe("ACCEPTED");
+  const inbox = await (
+    await request.get(
+      mailOrigin + "/inbox?recipient=" + encodeURIComponent(first.email),
+    )
+  ).json();
+  expect(inbox.link).toBe(link.url);
+  const selected = {
+    type: "RSVP_REMINDER",
+    selection: { mode: "SELECTED", guestIds: [first.id] },
+  };
+  const send = (data: unknown) =>
+    request.post(api + "/email-campaigns", {
+      headers: { Origin: origin, "Idempotency-Key": randomUUID() },
+      data,
+    });
+  expect((await send(selected)).status()).toBe(409);
+  await page.getByRole("button", { name: "RSVP responses" }).click();
+  await page.getByRole("button", { name: "Send RSVP reminders" }).click();
+  await dialog.getByLabel("All eligible groups").check();
+  await dialog.getByRole("button", { name: "Preview recipients" }).click();
+  await expect(
+    dialog.getByText(/3 groups · 1 ready to send · 2 skipped/),
+  ).toBeVisible();
+  await dialog.getByText("Review recipients", { exact: true }).click();
+  await expect(
+    dialog.getByText("Opted-out guest", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText(/reminder was sent in the last 24 hours/i).first(),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Confirm reminder" }).click();
+  await expect(dialog).toBeHidden();
+  expect(await delivery()).toHaveLength(1);
+  const readSecond = async () =>
+    (
+      await (
+        await request.get(api + "/guests/" + second.id + "/email-deliveries")
+      ).json()
+    ).data;
+  await expect
+    .poll(async () => (await readSecond())[0]?.status)
+    .toBe("ACCEPTED");
+  const [previous] = await delivery();
+  await dbRun((db) =>
+    db
+      .collection("email_deliveries")
+      .updateOne(
+        { _id: new mongo.ObjectId(previous.id) },
+        { $set: { acceptedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) } },
+      ),
+  );
+  const [a, b] = await Promise.all([send(selected), send(selected)]);
+  expect([a.status(), b.status()].sort()).toEqual([202, 409]);
+});
+
+test("campaign cancellation preserves uncertain outcomes and definite failures can be retried explicitly", async ({
+  request,
+  baseURL,
+}) => {
+  const origin = baseURL!;
+  await wedding(request, origin);
+  const ceremony = await event(request, origin, "Reception");
+  const send = async (guestId: string) =>
+    request.post(api + "/email-campaigns", {
+      headers: { Origin: origin, "Idempotency-Key": randomUUID() },
+      data: {
+        type: "GUEST_INVITATION",
+        selection: { mode: "SELECTED", guestIds: [guestId] },
+      },
+    });
+  const read = async (id: string) =>
+    (await (await request.get(api + "/email-campaigns/" + id)).json()).data;
+  const uncertain = await group(request, origin, [ceremony], {
+    email: "guest-retry-" + randomUUID() + domain,
+  });
+  await issue(request, origin, uncertain.id);
+  const first = (await (await send(uncertain.id)).json()).data;
+  await expect
+    .poll(() =>
+      dbRun((db) =>
+        db
+          .collection("jobs")
+          .findOne({
+            campaignId: new mongo.ObjectId(first.id),
+            status: "PENDING",
+            dispatchState: "ATTEMPTED",
+          })
+          .then(Boolean),
+      ),
+    )
+    .toBe(true);
+  await dbRun((db) =>
+    db.collection("jobs").updateOne(
+      {
+        campaignId: new mongo.ObjectId(first.id),
+        status: "PENDING",
+        dispatchState: "ATTEMPTED",
+      },
+      {
+        $set: {
+          status: "PROCESSING",
+          leaseUntil: new Date(Date.now() + 60_000),
+        },
+      },
+    ),
+  );
+  const cancel = await request.post(
+    api + "/email-campaigns/" + first.id + "/cancel",
+    write(origin),
+  );
+  expect(cancel.status()).toBe(200);
+  expect((await read(first.id)).counts.UNKNOWN).toBe(1);
+  expect((await send(uncertain.id)).status()).toBe(409);
+
+  const rejected = await group(request, origin, [ceremony], {
+    email: "guest-permanent-" + randomUUID() + domain,
+  });
+  const link = await issue(request, origin, rejected.id);
+  const another = (await (await send(rejected.id)).json()).data;
+  await expect
+    .poll(async () => (await read(another.id)).retryableFailedCount)
+    .toBe(1);
+  expect(
+    (
+      await request.post(
+        api + "/email-campaigns/" + another.id + "/cancel",
+        write(origin),
+      )
+    ).status(),
+  ).toBe(200);
+  const retry = await request.post(
+    api + "/email-campaigns/" + another.id + "/retry",
+    write(origin, {}),
+  );
+  expect(retry.status()).toBe(202);
+  await expect
+    .poll(async () => (await read(another.id)).counts.ACCEPTED)
+    .toBe(1);
+  const delivered = await (
+    await request.get(
+      mailOrigin + "/inbox?recipient=" + encodeURIComponent(rejected.email),
+    )
+  ).json();
+  expect(delivered.link).toBe(link.url);
 });
 
 test("campaign retries use a stable send key and reconcile signed delivery events", async ({
@@ -790,6 +1383,6 @@ test("campaign retries use a stable send key and reconcile signed delivery event
   );
   expect((await optedOut.json()).data).toMatchObject({
     eligible: 0,
-    reasons: { REMINDER_INELIGIBLE: 1 },
+    reasons: { REMINDERS_OPTED_OUT: 1 },
   });
 });

@@ -78,14 +78,17 @@ export type MediaRow = Timestamps & {
   deleteRequestedAt?: Date;
   orphanCheckAt?: Date;
 };
-type AbuseRow = {
-  weddingId: Id;
-  assetId: Id;
+export type AbuseRow = {
+  weddingId?: Id;
+  assetId?: Id;
   category: string;
   description: string;
   contactEmail?: string;
-  status: "OPEN";
+  status: "OPEN" | "RESOLVED" | "DISMISSED";
   createdAt: Date;
+  updatedAt?: Date;
+  resolutionCode?: string;
+  purgeAt?: Date;
 };
 
 async function initialize(connection: Connection) {

@@ -375,8 +375,17 @@ export async function downloadMedia(
 }
 
 export async function mediaInUse(asset: MediaRow, session: ClientSession) {
-  if (!asset.weddingId) return false;
   const { db } = await mediaStore();
+  if (!asset.weddingId)
+    return !!(
+      asset.ownerUserId &&
+      (await db
+        .collection("users")
+        .findOne(
+          { _id: asset.ownerUserId, profileAssetId: asset._id },
+          { session, projection: { _id: 1 } },
+        ))
+    );
   const filter = { weddingId: asset.weddingId };
   const projection = { projection: { _id: 1 }, session };
   if (asset.purpose === "RECEIPT")

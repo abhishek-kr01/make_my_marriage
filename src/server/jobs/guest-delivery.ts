@@ -7,7 +7,10 @@ import { decryptRecoveryToken } from "@/server/auth/recovery-secret";
 import { isDuplicateKey } from "@/server/database/connection";
 import { authStore } from "@/server/modules/auth/auth-store";
 import { counterKey } from "@/server/modules/auth/auth-rate-limit";
-import { weddingStore } from "@/server/modules/weddings/wedding-store";
+import {
+  weddingStore,
+  withinWeddingRetention,
+} from "@/server/modules/weddings/wedding-store";
 import { guestStore } from "@/server/modules/guests/guest-store";
 import {
   buildCampaign,
@@ -190,6 +193,7 @@ export async function processGuestDelivery(
     const row = await deliveries.findOne(target, { session });
     if (
       !wedding ||
+      !withinWeddingRetention(wedding) ||
       !campaign ||
       !["READY", "RUNNING"].includes(campaign.status) ||
       !row?.encryptedPayload ||

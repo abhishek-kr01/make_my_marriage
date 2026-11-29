@@ -11,6 +11,7 @@ import { type PlanningRow } from "@/server/modules/planning/planning-store";
 import { requireWeddingAccess } from "@/server/modules/weddings/wedding-access";
 import {
   weddingStore,
+  withinWeddingRetention,
   type WeddingRecord,
 } from "@/server/modules/weddings/wedding-store";
 import {
@@ -347,7 +348,7 @@ async function publicSite(slug: string) {
   const wedding = await weddings
     .findOne({ _id: site.weddingId, lifecycle: "ACTIVE" })
     .lean();
-  if (!wedding) throw websiteMissing();
+  if (!wedding || !withinWeddingRetention(wedding)) throw websiteMissing();
   return { site, wedding };
 }
 export async function previewWebsite(userId: string) {

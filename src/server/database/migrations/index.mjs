@@ -5,6 +5,7 @@ import { weddingPlanningMigration } from "./004-wedding-planning.mjs";
 import { guestInvitationMigration } from "./005-guest-invitations.mjs";
 import { weddingWebsiteMigration } from "./006-wedding-website.mjs";
 import { privateMediaMigration } from "./007-private-media.mjs";
+import { settingsOperationsMigration } from "./008-settings-operations.mjs";
 
 // Append migrations in ascending order. Keep applied definitions immutable.
 export const migrations = [
@@ -15,4 +16,5 @@ export const migrations = [
   guestInvitationMigration,
   weddingWebsiteMigration,
   privateMediaMigration,
+  settingsOperationsMigration,
 ];

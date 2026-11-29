@@ -13,6 +13,7 @@ import { organizerMutation } from "@/server/modules/organizers/organizer-members
 import { requireWeddingAccess } from "@/server/modules/weddings/wedding-access";
 import {
   weddingStore,
+  withinWeddingRetention,
   type WeddingRecord,
 } from "@/server/modules/weddings/wedding-store";
 import type { GallerySettings } from "@/shared/contracts/media";
@@ -200,7 +201,8 @@ export async function galleryWedding(
     .findOne({ _id: weddingId, lifecycle: "ACTIVE" })
     .session(session ?? null)
     .lean();
-  if (!wedding?.settings?.galleryEnabled) throw mediaMissing();
+  if (!wedding?.settings?.galleryEnabled || !withinWeddingRetention(wedding))
+    throw mediaMissing();
   const current = await links.findOne(
     { weddingId, generation, status: "ACTIVE" },
     { session },

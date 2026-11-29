@@ -51,7 +51,7 @@ const groups: { label: string; items: Item[] }[] = [
       { label: "Tasks & checklists", icon: CheckSquare, href: "/tasks" },
       { label: "Expenses", icon: Wallet, href: "/expenses" },
       { label: "My vendors", icon: Store, href: "/vendors" },
-      { label: "Discover vendors", icon: MapPin },
+      { label: "Discover vendors", icon: MapPin, href: "/vendors/discover" },
     ],
   },
   {
@@ -73,8 +73,8 @@ const groups: { label: string; items: Item[] }[] = [
     label: "Management",
     items: [
       { label: "Organizers", icon: UsersRound, href: "/organizers" },
-      { label: "Reports", icon: FileChartColumn },
-      { label: "Settings", icon: Settings2 },
+      { label: "Reports", icon: FileChartColumn, href: "/reports" },
+      { label: "Settings", icon: Settings2, href: "/settings" },
       { label: "Help & Support", icon: CircleHelp, href: "/#faqs" },
     ],
   },
@@ -107,6 +107,8 @@ function NavItem({
 }) {
   const pathname = usePathname();
   const active = item.href === pathname;
+  const withinSection =
+    active || (pathname === "/account" && item.href === "/settings");
   const classes = [
     "flex min-h-11 items-center rounded-md text-sm font-medium",
     bottom
@@ -114,7 +116,7 @@ function NavItem({
       : collapsed
         ? "justify-center px-2"
         : "gap-3 px-3",
-    active
+    withinSection
       ? "bg-primary-tint text-primary"
       : item.href
         ? "text-muted-foreground hover:bg-primary-tint hover:text-primary"
@@ -184,8 +186,9 @@ export function WorkspaceShell({
   const [hint, setHint] = useState<Hint | null>(null);
   const [more, setMore] = useState(false);
   const pathname = usePathname();
+  const sectionPath = pathname === "/account" ? "/settings" : pathname;
   const currentGroup = groups.find((group) =>
-    group.items.some((item) => item.href === pathname),
+    group.items.some((item) => item.href === sectionPath),
   );
   const currentPage = currentGroup?.items.find(
     (item) => item.href === pathname,
@@ -305,7 +308,9 @@ export function WorkspaceShell({
                   {currentGroup?.label ?? "Workspace"}{" "}
                   <span aria-hidden="true">/</span>{" "}
                   <span className="font-semibold text-foreground">
-                    {currentPage?.label ?? "Overview"}
+                    {pathname === "/account"
+                      ? "My profile"
+                      : (currentPage?.label ?? "Overview")}
                   </span>
                 </p>
                 <div className="lg:hidden">

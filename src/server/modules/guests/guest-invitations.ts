@@ -12,6 +12,7 @@ import { consume } from "@/server/modules/auth/auth-rate-limit";
 import { organizerMutation } from "@/server/modules/organizers/organizer-members";
 import {
   weddingStore,
+  withinWeddingRetention,
   type WeddingRecord,
 } from "@/server/modules/weddings/wedding-store";
 import {
@@ -318,7 +319,7 @@ async function context(digest: string, session?: ClientSession) {
     })
     .session(session ?? null)
     .lean();
-  if (!wedding) throw guestMissing();
+  if (!wedding || !withinWeddingRetention(wedding)) throw guestMissing();
   const guest = await guests.findOne(
     {
       _id: credential.guestId,

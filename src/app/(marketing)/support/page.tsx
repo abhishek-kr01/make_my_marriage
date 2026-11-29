@@ -1,0 +1,34 @@
+import Link from "next/link";
+import { PublicInfo } from "@/features/support/public-info";
+import { ReportForm } from "@/features/support/report-form";
+import { InstallApp } from "@/features/support/install-app";
+import { pageAccount } from "@/server/auth/page-account";
+
+export const metadata = { title: "Help & Support | Make My Marriage" };
+export default async function SupportPage() {
+  const account = await pageAccount();
+  const email = process.env.SUPPORT_EMAIL;
+  return (
+    <PublicInfo title="Help & Support">
+      <p>
+        For help with planning, accounts, or guest access, start with the{" "}
+        <Link className="text-primary underline" href="/#faqs">
+          frequently asked questions
+        </Link>
+        .
+      </p>
+      {email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && (
+        <p>
+          <a className="text-primary underline" href={`mailto:${email}`}>
+            Email support
+          </a>
+        </p>
+      )}
+      <ReportForm organizer={Boolean(account?.membership)} />
+      <section className="workspace-card space-y-2">
+        <h2 className="card-title">Install the app</h2>
+        <InstallApp />
+      </section>
+    </PublicInfo>
+  );
+}

@@ -30,6 +30,7 @@ const userSchema = new Schema(
     passwordResetRequestedAt: Date,
     passwordChangedAt: Date,
     emailOwnershipProvenAt: Date,
+    profileAssetId: Schema.Types.ObjectId,
   },
   { collection: "users", timestamps: true },
 );

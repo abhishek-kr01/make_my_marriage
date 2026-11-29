@@ -12,6 +12,7 @@ import { consume } from "@/server/modules/auth/auth-rate-limit";
 import { requireWeddingAccess } from "@/server/modules/weddings/wedding-access";
 import {
   weddingStore,
+  withinWeddingRetention,
   type WeddingRecord,
 } from "@/server/modules/weddings/wedding-store";
 import {
@@ -363,7 +364,8 @@ export async function findInvitation(digest: string, session?: ClientSession) {
     })
     .session(session ?? null)
     .lean();
-  if (!wedding) throw invitationUnavailable();
+  if (!wedding || !withinWeddingRetention(wedding))
+    throw invitationUnavailable();
   return { invitation, wedding };
 }
 

@@ -22,4 +22,6 @@ Milestone 4 adds optional private website covers with the website editor. The Mi
 
 Milestone 2 planning is approved. Expense records can attach and detach validated private receipts. Milestone 5 implements the receipt upload, authorized download, and cleanup flows.
 
+Milestone 6 includes editing saved wedding details through Wedding Settings. Time zone changes require review when timed events exist. Metadata changes preserve existing wedding records and published website slugs. Hosted provider checks, legal and retention approval, and the ownership-conflict procedure remain controlled-beta release gates.
+
 Before organizer collaboration ships, review the secure ownership-conflict resolution procedure and live email enablement. Introduce shared `email_deliveries` and `jobs` with an additive migration. Keep legacy recovery processing and webhook matching available until outstanding records are terminal or reconciled. Preserve idempotency keys and provider event IDs throughout that transition.

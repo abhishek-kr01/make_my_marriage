@@ -994,10 +994,21 @@ export function HomeFooter() {
             <a href="#faqs" className="rounded hover:text-primary">
               FAQs
             </a>
+            <Link href="/about" className="rounded hover:text-primary">
+              About
+            </Link>
+            <Link href="/support" className="rounded hover:text-primary">
+              Help &amp; Support
+            </Link>
           </nav>
           <div className="grid content-start gap-2 text-sm text-muted-foreground">
             <p className="font-semibold text-foreground">Legal</p>
-            <p>Privacy policy and terms are pending.</p>
+            <Link href="/privacy" className="rounded hover:text-primary">
+              Privacy notice
+            </Link>
+            <Link href="/terms" className="rounded hover:text-primary">
+              Terms of use
+            </Link>
           </div>
         </div>
         <div className="flex flex-wrap justify-between gap-2 pt-5 text-xs text-muted-foreground">

@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+import { RegisterApp } from "@/features/support/install-app";
 
 import "./globals.css";
 
@@ -30,7 +31,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={cn(geist.variable, fraunces.variable)}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <RegisterApp />
+      </body>
     </html>
   );
 }

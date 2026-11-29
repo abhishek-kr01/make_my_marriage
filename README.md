@@ -37,6 +37,14 @@ Run the existing protected `/api/internal/jobs/process` trigger regularly with `
 
 Use `WEBSITE_E2E=1` for website regressions or `MEDIA_E2E=1` for shared media regressions. Use a fresh test database and disposable keys, including `GUEST_INVITATION_KEY` for website tests and `GALLERY_LINK_KEY` and `CRON_SECRET` for media tests. Playwright starts a loopback S3 fixture. Its checks exercise local signing and application behavior. A hosted R2 bucket is needed for live integration verification.
 
+### Settings, support and operations
+
+Apply migration `008-settings-operations` before using lifecycle jobs. Use the protected recurring job endpoint to finish account and wedding deletion. The application immediately restricts access before cleanup begins. Confirm hosted job scheduling, recovery and retention policy before enabling real weddings.
+
+Set a server-only `GOOGLE_PLACES_API_KEY` restricted to Places API (New) to enable discovery. Manual vendor management works without it. `SUPPORT_EMAIL` optionally enables an email link on the support page. Abuse reports go to the operator queue.
+
+Platform operator accounts are provisioned out of band. Operators use `/platform` to start a separate short-lived session by confirming their password. Ordinary wedding Admins cannot enter the operator console.
+
 ## Validation
 
 ```sh

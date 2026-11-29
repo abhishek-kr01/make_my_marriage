@@ -221,6 +221,24 @@ const sort: Record<PlanningKind, mongo.Sort> = {
   expenses: { expenseDate: -1, _id: -1 },
   vendors: { businessName: 1, _id: 1 },
 };
+export async function planningReport<
+  K extends "expenses" | "vendors" | "events",
+>(kind: K, userId: string, query: PlanningFilters) {
+  const access = await requireWeddingAccess(userId);
+  const rows = (await planningStore()).collection<PlanningRow>(kind);
+  const result = await rows
+    .find(filterFor(kind, access, query))
+    .sort(sort[kind])
+    .limit(10_001)
+    .toArray();
+  if (result.length > 10_000)
+    throw invalidPlanning("Narrow the report filters and try again.");
+  return {
+    title: access.wedding.title,
+    timezone: access.wedding.timezone,
+    data: result.map((row) => planningDto(kind, row, access.wedding.timezone)),
+  };
+}
 export async function listPlanning<K extends PlanningKind>(
   kind: K,
   userId: string,

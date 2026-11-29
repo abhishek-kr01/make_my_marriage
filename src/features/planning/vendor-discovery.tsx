@@ -1,0 +1,270 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { Search } from "lucide-react";
+import { GuestDialog } from "@/features/guests/guest-dialog";
+import { mediaRequest } from "@/features/media/media-client";
+import { primary, secondary } from "@/features/organizers/organizer-client";
+import { WorkspacePageHeader } from "@/features/weddings/workspace-page-header";
+import type { PlaceResult } from "@/shared/contracts/place-discovery";
+
+const field =
+  "field-control mt-1 block w-full rounded-md border bg-card px-3 py-2";
+
+export function VendorDiscovery({
+  configured,
+  categories,
+  city,
+  events,
+}: {
+  configured: boolean;
+  categories: string[];
+  city?: string;
+  events: { id: string; name: string }[];
+}) {
+  const [matches, setMatches] = useState<PlaceResult[]>();
+  const [category, setCategory] = useState(categories[0]);
+  const [selected, setSelected] = useState<PlaceResult>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [eventId, setEventId] = useState("");
+
+  async function run(work: () => Promise<void>) {
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      await work();
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "The request could not be completed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const customCity = String(fields.get("city") ?? "").trim();
+    const keyword = String(fields.get("keyword") ?? "").trim();
+    setMatches(undefined);
+    void run(async () => {
+      const result = await mediaRequest<{ data: { results: PlaceResult[] } }>(
+        "/api/v1/vendors/discovery/search",
+        "POST",
+        {
+          category,
+          keyword: keyword || undefined,
+          ...(eventId
+            ? { eventId }
+            : customCity
+              ? { location: { city: customCity } }
+              : {}),
+          radiusMeters: Number(fields.get("radius")),
+        },
+      );
+      setMatches(result.data.results);
+    });
+  }
+  function shortlist(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected) return;
+    const form = new FormData(event.currentTarget);
+    void run(async () => {
+      await mediaRequest("/api/v1/vendors", "POST", {
+        businessName: form.get("name"),
+        category: form.get("category"),
+        googlePlaceId: selected.placeId,
+      });
+      setSelected(undefined);
+      setNotice("Vendor added to My vendors.");
+    });
+  }
+  return (
+    <div className="workspace-page">
+      <WorkspacePageHeader
+        title="Discover vendors"
+        description="Search Google Maps for businesses near your wedding or ceremony."
+        actions={
+          <Link className={secondary} href="/vendors">
+            My vendors
+          </Link>
+        }
+      />
+      {!configured && (
+        <p role="status" className="workspace-card text-sm">
+          Vendor discovery is unavailable. You can still add businesses in My
+          vendors.
+        </p>
+      )}
+      {!selected && error && (
+        <p role="alert" className="workspace-card text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="workspace-card text-sm">
+          {notice}
+        </p>
+      )}
+      <form className="workspace-card" onSubmit={search}>
+        <fieldset
+          disabled={!configured || busy}
+          className="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <label className="block text-sm font-medium">
+            Category
+            <select
+              className={field}
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+            >
+              {categories.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm font-medium">
+            Keyword
+            <input name="keyword" maxLength={100} className={field} />
+          </label>
+          <label className="block text-sm font-medium">
+            Search near
+            <select
+              className={field}
+              value={eventId}
+              onChange={(event) => setEventId(event.target.value)}
+            >
+              <option value="">Wedding location or city</option>
+              {events.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm font-medium">
+            City
+            <input
+              name="city"
+              maxLength={100}
+              disabled={!!eventId}
+              placeholder={city || "Enter a city"}
+              className={field}
+            />
+          </label>
+          <label className="block text-sm font-medium">
+            Radius when coordinates are available
+            <select name="radius" defaultValue="10000" className={field}>
+              <option value="5000">5 km</option>
+              <option value="10000">10 km</option>
+              <option value="25000">25 km</option>
+              <option value="50000">50 km</option>
+            </select>
+          </label>
+          <button className={primary}>
+            <Search size={18} aria-hidden="true" />
+            {busy ? "Searching…" : "Search vendors"}
+          </button>
+        </fieldset>
+        <p className="mt-3 text-sm text-muted-foreground">
+          City and keyword searches may return results outside the selected
+          radius.
+        </p>
+      </form>
+      {matches && (
+        <section className="space-y-3">
+          <h2 className="section-title">Results</h2>
+          <p className="text-sm font-semibold">Google Maps</p>
+          {!matches.length && (
+            <p className="workspace-card">No vendors matched this search.</p>
+          )}
+          <div className="record-grid">
+            {matches.map((row) => (
+              <article key={row.placeId} className="workspace-card space-y-3">
+                <h3 className="card-title">{row.name}</h3>
+                {row.address && (
+                  <p className="text-sm text-muted-foreground">{row.address}</p>
+                )}
+                {row.rating !== undefined && (
+                  <p className="text-sm">
+                    {row.rating} / 5
+                    {row.reviewCount !== undefined &&
+                      ` · ${row.reviewCount} reviews`}
+                  </p>
+                )}
+                {row.attributions?.length ? (
+                  <p className="text-sm text-muted-foreground">
+                    {row.attributions.join(" · ")}
+                  </p>
+                ) : null}
+                <div className="flex flex-wrap gap-2">
+                  {row.mapsUrl && (
+                    <a
+                      className={secondary}
+                      href={row.mapsUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Google Maps
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    className={primary}
+                    disabled={busy}
+                    onClick={() => {
+                      setSelected(row);
+                      setError("");
+                    }}
+                  >
+                    Add to My vendors
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+      {selected && (
+        <GuestDialog
+          title="Add to My vendors"
+          pending={busy}
+          close={() => setSelected(undefined)}
+        >
+          <form className="space-y-4" onSubmit={shortlist}>
+            <p className="text-sm text-muted-foreground">
+              Enter your vendor details. The Google Place ID is saved for
+              reference.
+            </p>
+            <label className="block text-sm font-medium">
+              Business name
+              <input name="name" required maxLength={160} className={field} />
+            </label>
+            <label className="block text-sm font-medium">
+              Category
+              <select name="category" defaultValue={category} className={field}>
+                {categories.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <button className={primary} disabled={busy}>
+              Save vendor
+            </button>
+          </form>
+        </GuestDialog>
+      )}
+    </div>
+  );
+}

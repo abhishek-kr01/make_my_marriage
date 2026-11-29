@@ -3,6 +3,7 @@ import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
 import { privateStorageAvailable } from "@/server/integrations/r2/private-storage";
 import { cleanMedia, processMediaJob } from "@/server/modules/media/media-jobs";
+import { processLifecycleDeletion } from "@/server/jobs/lifecycle-cleanup";
 import { NextResponse, type NextRequest } from "next/server";
 import type { ZodType } from "zod";
 import { organizerEmailConfig } from "@/config/organizer-email-config";
@@ -26,6 +27,7 @@ import {
 } from "@/server/auth/auth-errors";
 import {
   checkPasswordResetInput,
+  changePasswordInput,
   forgotPasswordInput,
   loginInput,
   resetPasswordInput,
@@ -33,11 +35,13 @@ import {
 } from "@/shared/contracts/auth-input";
 import {
   currentAccount,
+  authenticatedAccount,
   logIn,
   logOut,
   refreshSession,
   signUp,
 } from "@/server/modules/auth/auth-service";
+import { changePassword } from "@/server/modules/auth/account-settings";
 import type { SessionTokens } from "@/server/auth/auth-tokens";
 import {
   checkPasswordReset,
@@ -212,6 +216,17 @@ export const signup = endpoint(async (request) => {
   );
 });
 
+export const changeCurrentPassword = endpoint(async (request) => {
+  const { identity } = await authenticatedAccount(
+    request.cookies.get(accessCookie)?.value,
+  );
+  await changePassword(
+    identity,
+    await parseInput(request, changePasswordInput),
+  );
+  return setSessionCookies(new NextResponse(null, { status: 204 }));
+});
+
 export const login = endpoint(async (request) => {
   const { me, tokens } = await logIn(await parseInput(request, loginInput));
   return setSessionCookies(NextResponse.json({ data: me }), tokens);
@@ -299,19 +314,21 @@ export const processJobs = endpoint(
     const organizerEnabled = Boolean(organizerEmailConfig());
     const guestEnabled = Boolean(guestEmailConfig());
     const mediaEnabled = privateStorageAvailable();
-    if (!recoveryEnabled && !organizerEnabled && !guestEnabled && !mediaEnabled)
-      throw authUnavailable();
-    if (mediaEnabled) {
-      after(async () => {
-        try {
-          await Promise.all([processMediaJob(), cleanMedia()]);
-        } catch (error) {
-          console.error("Media maintenance deferred", {
-            error: error instanceof Error ? error.name : "UnknownError",
+    after(async () => {
+      const results = await Promise.allSettled([
+        processLifecycleDeletion(),
+        ...(mediaEnabled ? [processMediaJob(), cleanMedia()] : []),
+      ]);
+      for (const result of results) {
+        if (result.status === "rejected")
+          console.error("Storage or lifecycle maintenance deferred", {
+            error:
+              result.reason instanceof Error
+                ? result.reason.name
+                : "UnknownError",
           });
-        }
-      });
-    }
+      }
+    });
     if (recoveryEnabled) await discardExpiredRecoveryDeliveries();
     if (organizerEnabled) await expireOrganizerInvitations();
     await reconcileRecoveryEvents();

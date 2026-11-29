@@ -1,5 +1,5 @@
 import "server-only";
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { accessCookie } from "@/config/auth-config";
 import { authenticatedAccount } from "@/server/modules/auth/auth-service";
 import { invalidPlanning } from "@/server/modules/planning/planning-read";
@@ -11,16 +11,7 @@ import {
 import { requireWeddingAccess } from "@/server/modules/weddings/wedding-access";
 import { guestQuery, type GuestDto } from "@/shared/contracts/guests";
 import { endpoint } from "./auth-http";
-
-function cell(value: string | number | undefined) {
-  let text = String(value ?? "");
-  if (
-    /^[\s]*[\t\r\n]/.test(text) ||
-    /^[=+\-@]/.test(text.replace(/^[\s\p{Cc}\p{Cf}]+/u, ""))
-  )
-    text = "'" + text;
-  return '"' + text.replace(/"/g, '""') + '"';
-}
+import { csvResponse } from "./csv-response";
 export function guestReport(
   type: "guests" | "confirmed-guests" | "rsvp-summary",
 ) {
@@ -144,16 +135,7 @@ export function guestReport(
           ];
         }
       }
-      return new NextResponse(
-        lines.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n",
-        {
-          headers: {
-            "Content-Type": "text/csv; charset=utf-8",
-            "Content-Disposition": 'attachment; filename="' + type + '.csv"',
-            "X-Content-Type-Options": "nosniff",
-          },
-        },
-      );
+      return csvResponse(type, lines);
     },
     { mutation: false },
   );

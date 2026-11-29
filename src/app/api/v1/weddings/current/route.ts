@@ -1,4 +1,5 @@
 export {
   current as GET,
-  setWeddingDate as PATCH,
+  patchWedding as PATCH,
+  weddingDelete as DELETE,
 } from "@/server/http/wedding-http";

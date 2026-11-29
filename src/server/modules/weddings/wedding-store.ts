@@ -129,6 +129,13 @@ membershipSchema.index({ weddingId: 1, userId: 1, createdAt: -1 });
 type Wedding = InferSchemaType<typeof weddingSchema>;
 type Membership = InferSchemaType<typeof membershipSchema>;
 export type WeddingRecord = Wedding & { _id: Types.ObjectId };
+export function withinWeddingRetention(
+  wedding: Pick<WeddingRecord, "retentionUntil">,
+) {
+  return (
+    !wedding.retentionUntil || wedding.retentionUntil.getTime() > Date.now()
+  );
+}
 
 const stores = new WeakMap<Connection, ReturnType<typeof initialize>>();
 

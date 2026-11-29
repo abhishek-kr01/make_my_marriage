@@ -7,7 +7,10 @@ import { decryptRecoveryToken } from "@/server/auth/recovery-secret";
 import { isDuplicateKey } from "@/server/database/connection";
 import { authStore } from "@/server/modules/auth/auth-store";
 import { counterKey } from "@/server/modules/auth/auth-rate-limit";
-import { weddingStore } from "@/server/modules/weddings/wedding-store";
+import {
+  weddingStore,
+  withinWeddingRetention,
+} from "@/server/modules/weddings/wedding-store";
 import {
   day,
   invitationRetentionMs,
@@ -211,7 +214,7 @@ export async function processOrganizerDelivery(id?: Types.ObjectId) {
       })
       .session(session)
       .lean();
-    if (!wedding) return "invalid" as const;
+    if (!wedding || !withinWeddingRetention(wedding)) return "invalid" as const;
 
     if (!job.quotaReservedAt || job.quotaReservedAt.getTime() < start) {
       const counters = await rateLimits

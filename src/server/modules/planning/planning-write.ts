@@ -329,10 +329,20 @@ export async function writePlanning<K extends PlanningKind>(
           throw invalidPlanning("Choose a valid category.");
         next.category = category ?? patch.category;
       }
-      if (kind === "vendors" && patch.googlePlaceId)
-        throw invalidPlanning(
-          "Use a manual vendor entry until Places discovery is available.",
-        );
+      if (
+        kind === "vendors" &&
+        !original &&
+        typeof patch.googlePlaceId === "string"
+      ) {
+        if (
+          !process.env.GOOGLE_PLACES_API_KEY ||
+          !/^[A-Za-z\d_-]{1,255}$/.test(patch.googlePlaceId)
+        )
+          throw invalidPlanning(
+            "Choose a valid Google Place reference or save a manual vendor.",
+          );
+        Object.assign(next, { source: "GOOGLE_PLACES" });
+      }
       if (kind === "expenses") {
         if (event) next.eventLabelSnapshot = event.name;
         if (typeof patch.vendorId === "string") {

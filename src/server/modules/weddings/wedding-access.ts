@@ -2,7 +2,11 @@ import "server-only";
 import type { ClientSession, Types } from "mongoose";
 import { AuthError } from "@/server/auth/auth-errors";
 import type { MeDTO } from "@/shared/contracts/account-dto";
-import { weddingStore, type WeddingRecord } from "./wedding-store";
+import {
+  weddingStore,
+  withinWeddingRetention,
+  type WeddingRecord,
+} from "./wedding-store";
 
 type OpenWorkspace = {
   kind: "ready";
@@ -27,7 +31,8 @@ export async function weddingAccess(
     .findOne({ _id: member.weddingId, lifecycle: "ACTIVE" })
     .session(session)
     .lean();
-  if (!wedding) return { kind: "unavailable" };
+  if (!wedding || !withinWeddingRetention(wedding))
+    return { kind: "unavailable" };
 
   return {
     kind: "ready",

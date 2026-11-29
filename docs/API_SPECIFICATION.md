@@ -349,7 +349,7 @@ type UsageDTO = {
 
 Create wedding and first Admin membership atomically; active membership unique-index conflicts map to 409. Default timezone Asia/Kolkata; wedding date optional. Changing wedding date does not shift events or published slug. Timezone changes when timed events exist return 409 `TIMEZONE_REVIEW_REQUIRED` in V1; update schedules explicitly before retry. Settings categories are case-normalized and bounded; renaming/removing a custom category does not rewrite existing record labels. Deadline changes and gallery/guest policy changes serialize with wedding accessVersion. Only an Admin can complete a wedding. Completion is idempotent and retains workspace access; retention configuration is operational, not user-supplied. Deletion first marks lifecycle DELETING, revokes access, queues checkpointed cleanup. No ordinary user-controlled suspension, limits, usage or bulk-email enablement fields.
 
-Milestone 1A implements creation, current-workspace reads, and the date field of `PATCH /weddings/current` for the first-visit overview. Pass `{weddingDate: null}` to clear it. The remaining metadata, settings, usage, completion, and deletion actions follow their feature slices. An organizer without a membership receives 404 for a current-workspace read. A held membership or inaccessible wedding receives a generic 403 without workspace details.
+Pass `{weddingDate: null}` to clear the date. Location fields in `PATCH /weddings/current` merge into the existing location. For example, updating `location.city` preserves the venue and country. Pass `{location: null}` to remove the whole location. A metadata change keeps the published slug. An organizer without a membership receives 404 for a current-workspace read. A held membership or inaccessible wedding receives a generic 403 without workspace details.
 
 ### 6.3 Organizers and organizer invitations (M05)
 
@@ -854,6 +854,8 @@ type AbuseReportDTO = Base & AbuseInput & {weddingId?:Id;assetId?:Id;status:'OPE
 |---|---|---|---|---|
 | POST | `/public/abuse-reports` | PUB | AbuseInput | 202 Ack |
 | POST | `/abuse-reports` | O | AbuseInput | 202 Ack |
+| POST | `/platform/session` | U + provisioned operator | `{currentPassword}` | 204 with operator cookie |
+| DELETE | `/platform/session` | same-origin | — | 204 clears operator cookie |
 | GET | `/platform/accounts` | P | status, page, limit | 200 OffsetPage<PlatformAccount> |
 | POST | `/platform/accounts/:userId/suspend` | P | `{reasonCode:string,currentPassword:string}` | 200 PlatformAccount |
 | POST | `/platform/accounts/:userId/restore` | P | `{currentPassword:string}` | 200 PlatformAccount |
@@ -866,6 +868,8 @@ type AbuseReportDTO = Base & AbuseInput & {weddingId?:Id;assetId?:Id;status:'OPE
 | PATCH | `/platform/abuse-reports/:reportId` | P | `{status:"RESOLVED"|"DISMISSED",resolutionCode:string}` | 200 AbuseReportDTO |
 
 Separate operator auth; provisioning out of band, no role-assignment API from public UI. Reauth destructive actions. Suspend account revokes sessions and authVersion; suspending a wedding increments `accessVersion` and `credentialVersion` atomically and stops new wedding access, uploads and sends. Organizer invitations, guest invitation tokens and the shared gallery link issued under older credential versions are revoked immediately. Restoration never decrements the version. An Admin explicitly reissues organizer invitations. An authorized organizer explicitly rotates guest and gallery credentials where needed. RSVP history remains intact. Do not restore DELETING resources. Guard suspension of last active Admin/last operator to avoid lockout (operator support procedure required for urgent abuse). Limit updates cannot reduce quotas below outstanding reserved + stored use without explicit operational resolution; per-wedding limits cannot exceed global policy. Operational usage is not product analytics and may be incomplete outside retention windows; label the period. Vendor search count derived from retained rate counters; for longer history use provider built-in metrics, not a new analytics collection. Platform responses omit private photos/financial records. Reports contain only submitted content and minimum needed identifiers; sanitize rendered text. Persist abuse reports as DDSD defines; action reason and actor logged with basic restricted server logs (no new user-facing activity log). Sensitive reauthentication passwords never logged.
+
+The operator cookie is tied to the current authenticated session and expires after ten minutes. Setting a workspace retention deadline restricts access when it expires. An expired workspace retains its records until an authorized deletion.
 
 ### 6.17 Internal job processing and provider webhooks
 

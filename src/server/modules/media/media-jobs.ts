@@ -10,7 +10,10 @@ import {
   StoredImageInvalid,
 } from "@/server/integrations/r2/private-storage";
 import { lockWedding } from "@/server/modules/organizers/organizer-members";
-import { weddingStore } from "@/server/modules/weddings/wedding-store";
+import {
+  weddingStore,
+  withinWeddingRetention,
+} from "@/server/modules/weddings/wedding-store";
 import { galleryWedding } from "./gallery-access";
 import { activeAlbum } from "./gallery-service";
 import { InvalidImage, normalizeImage } from "./image-processing";
@@ -175,7 +178,7 @@ async function runMediaJob(id?: Types.ObjectId) {
                 .findOne({ _id: row.weddingId, lifecycle: "ACTIVE" })
                 .session(session)
                 .lean();
-        if (!wedding) throw mediaMissing();
+        if (!wedding || !withinWeddingRetention(wedding)) throw mediaMissing();
         await lockWedding(wedding, session);
         if (row.albumId) {
           const album = await activeAlbum(

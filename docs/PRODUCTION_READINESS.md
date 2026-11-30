@@ -4,7 +4,7 @@ Review date 29 November 2026.
 
 ## Release decision
 
-Keep the application in development review. Milestone 6 is on `dev` as `b49709d`. The CI fixture correction is `47abf4c`. GitHub Actions run [46255537501](https://github.com/abhishek-kr01/make_my_marriage/actions/runs/46255537501) passed. GitHub confirmed branch synchronization and zero deployments. The readiness changes and this report are local for review.
+Keep the application in development review until the hosted release gates below are satisfied. GitHub’s default branch is `main`. Production updates require a reviewed `dev` → `main` pull request, successful GitHub Actions validation, and explicit release approval.
 
 Use the [PRD release checklist](PRD.md), [System design release conditions](SYSTEM_DESIGN.md), [Database lifecycle design](DATABASE_DESIGN.md), [API specification](API_SPECIFICATION.md), [Approved clarifications](APPROVED_CLARIFICATIONS.md), and [repository UI standards](../AGENTS.md) as the approval criteria.
 
@@ -97,6 +97,10 @@ Keep development, staging, and production credentials in their respective enviro
 The public YouTube reference embed returned HTTP 200 in Chromium. Playback remained unverified. Verify playback through the staging organizer and guest experiences as part of the release test.
 
 ## Approvals and release sequence
+
+GitHub protection for `main` requires at least one approval, a fresh review after changes, approval of the latest push by someone other than its author, an up-to-date branch with the `validate` check passing, and resolved conversations. These rules apply to administrators. The validation workflow checks that a production PR comes from this repository’s `dev`. The repository currently has one person with write access. Add an independent reviewer with write access before the first release PR.
+
+In Vercel, confirm **Project Settings → Environments → Production → Branch Tracking** is set to `main`. The branch allowlist in `vercel.json` arrives on `main` through the first approved release PR. Preserve the existing domain, production variables, database, and schedule. Before approving the PR merge, confirm the release is ready because a merge to the tracked branch can deploy automatically.
 
 1. Approve the privacy and terms copy, content and backup retention periods, deletion and incident procedures, the ownership-conflict support case process, and email safeguards for unverified accounts. Assign owners and support contacts.
 2. Approve an isolated staging deployment. Configure the environment and providers above. Confirm that automated deployment from `dev` stays disabled.

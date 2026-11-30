@@ -4,6 +4,12 @@ A wedding planning and collaboration workspace for couples and their families.
 
 The public homepage and process liveness endpoint at `GET /api/health` run without credentials or external services. Organizer accounts use MongoDB.
 
+## Branches and releases
+
+Work on `dev` and push development changes to `origin/dev`. GitHub runs `validate` on pushes and pull requests targeting `dev` or `main`. For production, open a pull request from this repository’s `dev` to `main`. Keep the branch up to date and merge only after `validate` succeeds, a reviewer approves, conversations are resolved, and the production release is explicitly approved. Use a merge commit to preserve the shared branch history, then merge `origin/main` back into `dev` before continuing development.
+
+In Vercel, the production environment must track `main`. The repository’s `vercel.json` allows automatic Git deployments from `main` only and leaves the existing job schedule in place. The updated repository configuration reaches `main` through the first approved release PR. For the project settings and remaining hosted checks, see [Production readiness](docs/PRODUCTION_READINESS.md).
+
 ## Local development
 
 Use Node.js 24.22.3 and npm 11.18.0. The Node.js release includes the November 2026 security fixes. CI reads the same version from `.node-version`. On Windows PowerShell, `npm.cmd` and `npx.cmd` can be used if script execution is restricted.

@@ -1,5 +1,7 @@
 # Make My Marriage repository guidance
 
+- Develop, fix, and validate changes on `dev`. Keep `main` as the default production branch. Release through a reviewed pull request from this repository’s `dev` to `main` after the `validate` check passes. Merging into `main` requires explicit production approval because it can trigger a Vercel deployment. Automatic deployments from `dev` are disabled.
+
 - Consult the [design documents](docs/) and [approved clarifications](docs/APPROVED_CLARIFICATIONS.md) for product rules. Discuss conflicting requirements before implementing a change.
 - Check the local design inventory and latest relevant desktop and mobile frames in the Make My Marriage Stitch project before building or changing UI or UX. Use the newest available designs for visual details and adapt established patterns where variants are missing. Follow approved product and security requirements for behavior.
 - Keep all private design references local under `docs/design/`, including prompts, inventories, exports, screenshots, generated source and visual review records. Preserve the local files, exclude them from repository-wide checks, and never stage, commit, force-add or push them. Before any authorized commit, inspect staged files for design references, archives, screenshots and secrets.

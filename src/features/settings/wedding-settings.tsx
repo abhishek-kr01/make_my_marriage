@@ -196,10 +196,10 @@ export function WeddingSettings({
         title="Settings"
         description="Manage your wedding details, guest preferences and workspace access."
       />
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[13rem_minmax(0,1fr)]">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-5 @min-[52rem]:grid-cols-[13rem_minmax(0,1fr)]">
         <nav
           aria-label="Wedding settings sections"
-          className="workspace-card flex flex-wrap gap-1 lg:grid lg:gap-0"
+          className="workspace-card flex flex-wrap gap-1 @min-[52rem]:grid @min-[52rem]:gap-0"
         >
           {[
             ["#details", "Wedding details"],
@@ -217,8 +217,8 @@ export function WeddingSettings({
             </a>
           ))}
         </nav>
-        <div className="w-full max-w-4xl space-y-5">
-          <section id="details" className="workspace-card scroll-mt-24">
+        <div className="@container w-full min-w-0 max-w-4xl space-y-5">
+          <section id="details" className="workspace-card">
             <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
               <h2 className="section-title">Wedding details</h2>
               <span className="rounded-full bg-primary-tint px-3 py-1 text-sm text-primary">
@@ -236,7 +236,7 @@ export function WeddingSettings({
                   className={inputClass}
                 />
               </label>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 @min-[32rem]:grid-cols-2">
                 <label className="block text-sm font-medium">
                   Partner one name
                   <input
@@ -303,7 +303,7 @@ export function WeddingSettings({
                 <summary className="cursor-pointer text-sm font-medium">
                   More wedding details
                 </summary>
-                <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <div className="mt-3 grid grid-cols-1 gap-4 @min-[32rem]:grid-cols-2">
                   <label className="block text-sm font-medium">
                     Tradition
                     <input
@@ -324,7 +324,7 @@ export function WeddingSettings({
                       className={inputClass}
                     />
                   </label>
-                  <label className="block text-sm font-medium sm:col-span-2">
+                  <label className="col-span-full block text-sm font-medium">
                     Description
                     <textarea
                       name="description"
@@ -347,10 +347,7 @@ export function WeddingSettings({
             </form>
           </section>
 
-          <section
-            id="images"
-            className="workspace-card scroll-mt-24 space-y-3"
-          >
+          <section id="images" className="workspace-card space-y-3">
             <h2 className="section-title">Wedding images</h2>
             <p className="text-sm text-muted-foreground">
               These images stay private unless you choose to use the cover on a
@@ -362,7 +359,7 @@ export function WeddingSettings({
               </p>
             )}
             {feedbackFor("images")}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 @min-[36rem]:grid-cols-2">
               {(
                 [
                   ["coverAssetId", "WEDDING_COVER", "Wedding cover"],
@@ -429,13 +426,10 @@ export function WeddingSettings({
             </div>
           </section>
 
-          <section
-            id="guests"
-            className="workspace-card scroll-mt-24 space-y-3"
-          >
+          <section id="guests" className="workspace-card space-y-3">
             <h2 className="section-title">Guest & RSVP settings</h2>
             <form className="space-y-4" onSubmit={saveGuests}>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 @min-[32rem]:grid-cols-2">
                 <label className="block text-sm font-medium">
                   Default additional guests
                   <input
@@ -482,17 +476,14 @@ export function WeddingSettings({
             </form>
           </section>
 
-          <section
-            id="categories"
-            className="workspace-card scroll-mt-24 space-y-3"
-          >
+          <section id="categories" className="workspace-card space-y-3">
             <h2 className="section-title">Custom categories</h2>
             <p className="text-sm text-muted-foreground">
               Enter one custom category per line. Historical record labels are
               preserved.
             </p>
             <form className="space-y-4" onSubmit={saveCategories}>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 @min-[40rem]:grid-cols-3">
                 {categoryRows.map(([key, label]) => (
                   <label key={key} className="block text-sm font-medium">
                     {label}
@@ -512,10 +503,7 @@ export function WeddingSettings({
             </form>
           </section>
 
-          <section
-            id="workspace"
-            className="workspace-card scroll-mt-24 space-y-4"
-          >
+          <section id="workspace" className="workspace-card space-y-4">
             <h2 className="section-title">Workspace access</h2>
             <div className="flex flex-wrap gap-2">
               <Link className={secondary} href="/account">

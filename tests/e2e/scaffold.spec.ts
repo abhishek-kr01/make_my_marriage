@@ -267,6 +267,29 @@ test("keeps FAQ keyboard focus below the sticky header", async ({ page }) => {
   expect(target?.y).toBeGreaterThanOrEqual(header.y + header.height);
 });
 
+test("skips the public navigation and reflows public information with enlarged text", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "Skip to main content" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+
+  for (const route of ["/support", "/invite"]) {
+    await page.goto(route);
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    await page.addStyleTag({ content: "html { font-size: 200%; }" });
+    await page.evaluate(() => document.fonts.ready);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(320);
+  }
+});
+
 test("keeps the sample wedding anchor below a wrapped header", async ({
   page,
 }) => {

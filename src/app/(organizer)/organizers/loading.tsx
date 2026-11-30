@@ -8,7 +8,7 @@ export default function OrganizersLoading() {
         aria-hidden="true"
         className="workspace-gutter workspace-page motion-safe:animate-pulse"
       >
-        <div className="h-9 w-48 rounded-md bg-secondary" />
+        <div className="h-9 w-48 max-w-full rounded-md bg-secondary" />
         <div className="h-44 rounded-xl border bg-card" />
         <div className="h-24 rounded-xl border bg-card" />
       </div>

@@ -229,7 +229,7 @@ export function GuestInvitation({ credential }: { credential?: string }) {
         <BrandMark className="mx-auto size-10 text-primary" />
         {problem ? (
           <>
-            <h1 className="font-editorial text-4xl">Invitation unavailable</h1>
+            <h1 className="page-title">Invitation unavailable</h1>
             <p role="alert">{problem}</p>
             <button className={secondary} onClick={reload}>
               Try again

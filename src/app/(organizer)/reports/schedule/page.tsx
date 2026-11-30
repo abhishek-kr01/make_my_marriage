@@ -17,6 +17,9 @@ export const metadata = {
   robots: { index: false },
 };
 
+const dateField =
+  "field-control block w-full rounded-md border bg-card px-3 @max-[18rem]:px-1";
+
 export default async function SchedulePage({
   searchParams,
 }: {
@@ -60,36 +63,36 @@ export default async function SchedulePage({
     filters.data,
   );
   return (
-    <main className="invitation-container space-y-5 py-8 print:max-w-none print:p-0">
+    <main className="invitation-container @container space-y-5 py-8 print:max-w-none print:p-0">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link href="/reports" className="text-primary underline">
           Back to reports
         </Link>
         <PrintSchedule />
       </div>
-      <header className="space-y-1">
+      <header className="space-y-1 wrap-anywhere">
         <h1 className="page-title workspace-title">Event schedule</h1>
         <p>
           {schedule.title} · {schedule.timezone}
         </p>
       </header>
-      <form className="workspace-card flex flex-wrap items-end gap-3 print:hidden">
-        <label className="block text-sm font-medium">
+      <form className="workspace-card flex flex-wrap items-end gap-3 @max-[18rem]:px-2 print:hidden">
+        <label className="block min-w-0 max-w-full text-sm font-medium @max-[18rem]:basis-full">
           From{" "}
           <input
             name="from"
             type="date"
             defaultValue={filters.data.from}
-            className="field-control block rounded-md border bg-card px-3"
+            className={dateField}
           />
         </label>
-        <label className="block text-sm font-medium">
+        <label className="block min-w-0 max-w-full text-sm font-medium @max-[18rem]:basis-full">
           To{" "}
           <input
             name="to"
             type="date"
             defaultValue={filters.data.to}
-            className="field-control block rounded-md border bg-card px-3"
+            className={dateField}
           />
         </label>
         <button className="min-h-11 rounded-md border px-3 text-sm font-medium">

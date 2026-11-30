@@ -104,7 +104,7 @@ export function AccountSettings({
       <section className="workspace-card space-y-4">
         <h2 className="section-title">Personal information</h2>
         <form className="space-y-4" onSubmit={saveProfile}>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {account.profileImageUrl ? (
               <img
                 src={account.profileImageUrl}
@@ -121,7 +121,7 @@ export function AccountSettings({
                 {initials(account.name)}
               </span>
             )}
-            <label className="block min-w-0 text-sm font-medium">
+            <label className="block min-w-0 max-w-full text-sm font-medium">
               Profile photograph
               <input
                 type="file"

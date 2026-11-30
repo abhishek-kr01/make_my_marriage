@@ -12,24 +12,26 @@ export function PublicInfo({
   return (
     <>
       <header className="border-b bg-card">
-        <div className="public-container flex min-h-17 items-center justify-between gap-3">
+        <div className="public-container flex min-h-16 flex-wrap items-center justify-between gap-x-4 py-2 md:min-h-18">
           <Link
             href="/"
-            className="flex min-h-11 items-center gap-2 font-semibold"
+            className="flex min-h-11 min-w-0 items-center gap-2 font-semibold"
           >
-            <BrandMark className="size-8 text-primary" />
-            Make My Marriage
+            <BrandMark className="size-8 shrink-0 text-primary" />
+            <span className="wrap-anywhere">Make My Marriage</span>
           </Link>
-          <Link href="/support" className="text-sm text-primary underline">
+          <Link
+            href="/support"
+            aria-current={title === "Help & Support" ? "page" : undefined}
+            className="inline-flex min-h-11 items-center text-sm text-primary underline"
+          >
             Help &amp; Support
           </Link>
         </div>
       </header>
-      <main className="invitation-container space-y-5 py-8 sm:py-12">
+      <main className="public-container max-w-(--focused-content) space-y-5 py-8 sm:space-y-6 sm:py-12">
         <h1 className="public-title">{title}</h1>
-        <div className="max-w-3xl space-y-4 [&_p]:leading-relaxed">
-          {children}
-        </div>
+        <div className="space-y-4 [&_p]:reading-measure">{children}</div>
       </main>
     </>
   );

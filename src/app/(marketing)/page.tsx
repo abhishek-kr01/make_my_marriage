@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SkipLink } from "@/components/skip-link";
 import { HomeBrand } from "./home-brand";
 import { HomeHeader } from "./home-header";
 import { HomeNavigation } from "./home-navigation";
@@ -57,6 +58,7 @@ const guestResponses = [
 export default function HomePage() {
   return (
     <HomeSession>
+      <SkipLink target="top" />
       <HomeHeader>
         <div className="public-container flex min-h-16 flex-wrap items-center justify-between gap-x-2 md:min-h-18 md:gap-x-3">
           <HomeBrand />
@@ -64,7 +66,7 @@ export default function HomePage() {
         </div>
       </HomeHeader>
 
-      <main id="top" className="wrap-anywhere">
+      <main id="top" tabIndex={-1} className="wrap-anywhere">
         <section
           aria-labelledby="home-heading"
           className="public-container flex flex-col items-center gap-4 pt-12 pb-8 text-center md:gap-5 md:pt-18 md:pb-10"

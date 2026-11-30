@@ -320,7 +320,10 @@ export function OrganizerRoster({
         </p>
       )}
       {admin && (
-        <div className="flex gap-3 border-b" aria-label="Organizer views">
+        <div
+          className="flex flex-wrap gap-x-3 border-b"
+          aria-label="Organizer views"
+        >
           <button
             aria-pressed={tab === "active"}
             onClick={() => setTab("active")}

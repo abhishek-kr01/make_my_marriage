@@ -95,12 +95,12 @@ test("creates and reopens a real wedding workspace on mobile and desktop", async
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
   const more = page.getByRole("button", { name: "More" });
-  await more.click();
+  await more.press("Enter");
   await expect(
     page.getByRole("link", { name: "Help & Support" }),
   ).toBeVisible();
   const calendar = page.getByRole("link", { name: "Calendar", exact: true });
-  await calendar.focus();
+  await expect(calendar).toBeFocused();
   const [newTab] = await Promise.all([
     page.context().waitForEvent("page"),
     calendar.click({ modifiers: ["ControlOrMeta"] }),
@@ -117,6 +117,24 @@ test("creates and reopens a real wedding workspace on mobile and desktop", async
   await expect(page).toHaveURL(/\/calendar$/);
   await expect(more).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("link", { name: "Overview", exact: true }).click();
+
+  const mobileNav = page.getByRole("navigation", {
+    name: "Mobile workspace navigation",
+  });
+  const guestsLink = mobileNav.getByRole("link", {
+    name: "Guests",
+    exact: true,
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(guestsLink).toBeVisible();
+  await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  await expect(guestsLink).toHaveCount(0);
+  await more.press("Enter");
+  await expect(guestsLink).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+  await page.evaluate(() => (document.documentElement.style.fontSize = ""));
+  await page.setViewportSize({ width: 390, height: 844 });
 
   const today = localCalendarDate(new Date(), "Asia/Kolkata");
   const weddingDate = new Date(Date.parse(today) + 2 * 86_400_000)

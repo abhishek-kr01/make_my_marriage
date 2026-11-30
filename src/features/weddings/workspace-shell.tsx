@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -25,6 +25,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
+import { SkipLink } from "@/components/skip-link";
 import {
   ProtectedSession,
   SignOutButton,
@@ -85,23 +86,20 @@ const mobile = [
   { ...groups[1].items[1], label: "Tasks" },
   groups[2].items[0],
 ];
-const primaryLabels = new Set([
-  "Overview",
-  "Events",
-  "Tasks & checklists",
-  "Guests",
-]);
+const compactOverflowPaths = new Set(mobile.slice(1).map((item) => item.href));
 
 function NavItem({
   item,
   collapsed = false,
   bottom = false,
+  display = "flex",
   onHint,
   onNavigate,
 }: {
   item: Item;
   collapsed?: boolean;
   bottom?: boolean;
+  display?: string;
   onHint?: (hint: Hint | null) => void;
   onNavigate?: () => void;
 }) {
@@ -110,7 +108,8 @@ function NavItem({
   const withinSection =
     active || (pathname === "/account" && item.href === "/settings");
   const classes = [
-    "flex min-h-11 items-center rounded-md text-sm font-medium",
+    "min-h-11 items-center rounded-md text-sm font-medium",
+    display,
     bottom
       ? "min-w-0 flex-col justify-center gap-1 py-1 text-center text-xs wrap-anywhere"
       : collapsed
@@ -185,6 +184,8 @@ export function WorkspaceShell({
   const [collapsed, setCollapsed] = useState(false);
   const [hint, setHint] = useState<Hint | null>(null);
   const [more, setMore] = useState(false);
+  const morePanel = useRef<HTMLDivElement>(null);
+  const moreToggle = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const sectionPath = pathname === "/account" ? "/settings" : pathname;
   const currentGroup = groups.find((group) =>
@@ -206,12 +207,17 @@ export function WorkspaceShell({
   const badge =
     "grid size-9 shrink-0 place-items-center rounded-full bg-primary-tint text-xs font-semibold text-primary";
 
+  useEffect(() => {
+    if (more) morePanel.current?.querySelector("a")?.focus();
+  }, [more]);
+
   return (
     <ProtectedSession
       weddingId={wedding.id}
       weddingRole={account.membership?.role}
     >
       <div className="min-h-dvh lg:flex">
+        <SkipLink />
         <aside
           className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-card lg:flex ${collapsed ? "w-18" : "w-(--workspace-sidebar)"}`}
         >
@@ -285,7 +291,7 @@ export function WorkspaceShell({
           )}
         </aside>
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 border-b bg-card">
+          <header className="workspace-topbar">
             <div className="workspace-gutter flex min-h-16 items-center gap-3 lg:min-h-17">
               <button
                 type="button"
@@ -339,8 +345,8 @@ export function WorkspaceShell({
                     </span>
                   </span>
                 </summary>
-                <div className="absolute right-0 top-full mt-2 w-55 space-y-3 rounded-xl border bg-card p-4 shadow-sm">
-                  <p className="break-words text-sm font-semibold">
+                <div className="absolute inset-e-0 top-full mt-2 w-55 max-w-[calc(100vw-2*var(--workspace-gutter))] space-y-3 rounded-xl border bg-card p-4 shadow-sm">
+                  <p className="wrap-anywhere text-sm font-semibold">
                     {account.user.name}
                     <span className="block text-xs font-normal text-muted-foreground">
                       {role}
@@ -351,23 +357,37 @@ export function WorkspaceShell({
               </details>
             </div>
           </header>
-          <main className="workspace-gutter min-w-0 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pt-7 lg:pb-10">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="workspace-gutter min-w-0 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pt-7 lg:pb-10"
+          >
             {children}
           </main>
         </div>
         <nav
           aria-label="Mobile workspace navigation"
+          onBlur={(event) => {
+            if (
+              more &&
+              event.relatedTarget &&
+              !event.currentTarget.contains(event.relatedTarget)
+            ) {
+              setMore(false);
+            }
+          }}
           onKeyDown={(event) => {
             if (event.key === "Escape" && more) {
               setMore(false);
-              document.getElementById("workspace-more-toggle")?.focus();
+              moreToggle.current?.focus();
             }
           }}
-          className="fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+          className="@container fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
         >
           {more && (
             <div
               id="workspace-more"
+              ref={morePanel}
               className="max-h-[min(65dvh,32rem)] overflow-y-auto overscroll-contain border-b px-4 py-3"
             >
               {groups.map((group) => (
@@ -376,11 +396,16 @@ export function WorkspaceShell({
                     {group.label}
                   </p>
                   {group.items
-                    .filter((item) => !primaryLabels.has(item.label))
+                    .filter((item) => item.href !== mobile[0].href)
                     .map((item) => (
                       <NavItem
                         key={item.label}
                         item={item}
+                        display={
+                          compactOverflowPaths.has(item.href)
+                            ? "flex @min-[20rem]:hidden"
+                            : undefined
+                        }
                         onNavigate={() => setMore(false)}
                       />
                     ))}
@@ -389,17 +414,18 @@ export function WorkspaceShell({
               <SignOutButton compact />
             </div>
           )}
-          <div className="grid min-h-16 grid-cols-5 gap-1 px-2 py-1">
-            {mobile.map((item) => (
+          <div className="grid min-h-16 grid-cols-2 gap-1 px-2 py-1 @min-[20rem]:grid-cols-5">
+            {mobile.map((item, index) => (
               <NavItem
                 key={item.label}
                 item={item}
                 bottom
+                display={index ? "hidden @min-[20rem]:flex" : undefined}
                 onNavigate={() => setMore(false)}
               />
             ))}
             <button
-              id="workspace-more-toggle"
+              ref={moreToggle}
               type="button"
               aria-expanded={more}
               aria-controls={more ? "workspace-more" : undefined}

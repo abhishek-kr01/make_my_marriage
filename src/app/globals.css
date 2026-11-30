@@ -245,11 +245,46 @@
     );
   }
 
+  html:has(.workspace-topbar) {
+    scroll-padding-block-start: 4.75rem;
+  }
+
+  @media (width < 64rem) {
+    html:has(.workspace-topbar) {
+      scroll-padding-block-end: calc(6rem + env(safe-area-inset-bottom));
+    }
+  }
+
+  @media (height < 32rem) {
+    html:has(.workspace-topbar) {
+      scroll-padding-block-start: 0.5rem;
+    }
+  }
+
   body {
     @apply bg-background font-sans text-base text-foreground antialiased;
   }
 
   :focus-visible {
     @apply outline-2 outline-offset-4 outline-ring;
+  }
+}
+
+@layer components {
+  .skip-link:not(:focus) {
+    @apply sr-only;
+  }
+
+  .skip-link:focus {
+    @apply fixed inset-s-4 top-4 z-50 rounded-md bg-card px-4 py-3 text-primary;
+    max-inline-size: calc(100% - 2rem);
+  }
+
+  .workspace-topbar {
+    @apply sticky top-0 z-20 border-b bg-card;
+
+    @media (height < 32rem) {
+      position: relative;
+    }
   }
 }

@@ -383,6 +383,8 @@ Invite creates single-use 7-day token and durable email intent; only Admin may a
 
 Browser invitation links carry the credential in a URL fragment. The page uses a same-origin JSON preview and acceptance request so the credential stays out of its HTTP request path. Preview responses disable caching and referrers. Redact the token segment from access logs if exposing the GET compatibility route. The Admin invitation list reports invitation status and the current email delivery outcome independently.
 
+The browser presents account creation and existing-account sign-in separately. A submission with `name` and `newPassword` is registration. If a matching unproven account exists, return `INVITATION_CREDENTIALS_REQUIRED` before any password, session or membership change. The holder may explicitly submit a separate claim with `newPassword` only. A claim needs an existing unproven account. If the account is absent, return `INVITATION_NAME_REQUIRED` so the holder can register. A proven account continues with a matching session and token only. Guest records and RSVP are independent of organizer accounts and membership, even when email addresses match.
+
 ### 6.4 Dashboard and calendar (M04, M08)
 
 ```ts

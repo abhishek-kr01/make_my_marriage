@@ -148,10 +148,12 @@ export function RestoreSession({
 
 export function ProtectedSession({
   children,
+  userId,
   weddingId,
   weddingRole,
 }: {
   children: ReactNode;
+  userId?: string;
   weddingId?: string;
   weddingRole?: NonNullable<MeDTO["membership"]>["role"];
 }) {
@@ -172,6 +174,8 @@ export function ProtectedSession({
       void restoreSession()
         .then((account) => {
           if (!account) leaveProtectedPage();
+          else if (userId && account.user.id !== userId)
+            leaveProtectedPage("/welcome");
           else if (weddingId && account.membership?.weddingId !== weddingId)
             leaveProtectedPage("/welcome");
           else if (weddingRole && account.membership?.role !== weddingRole)
@@ -204,9 +208,24 @@ export function ProtectedSession({
       window.removeEventListener("focus", checkVisibility);
       document.removeEventListener("visibilitychange", checkVisibility);
     };
-  }, [weddingId, weddingRole]);
+  }, [userId, weddingId, weddingRole]);
 
   return signedOut ? null : children;
+}
+
+export async function signOutSession() {
+  const response = await fetch("/api/v1/auth/logout", {
+    method: "POST",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error("Sign-out failed.");
+  clearRefreshAttempt();
+  try {
+    // Signal other tabs without storing account data or credentials.
+    window.localStorage.setItem(signOutEventKey, crypto.randomUUID());
+  } catch {
+    // Tabs still recheck their session when made visible.
+  }
 }
 
 export function SignOutButton({ compact = false }: { compact?: boolean } = {}) {
@@ -217,18 +236,9 @@ export function SignOutButton({ compact = false }: { compact?: boolean } = {}) {
     setPending(true);
     setFailed(false);
     try {
-      const response = await fetch("/api/v1/auth/logout", { method: "POST" });
-      if (response.ok) {
-        clearRefreshAttempt();
-        try {
-          // Signal other tabs without storing account data or credentials.
-          window.localStorage.setItem(signOutEventKey, crypto.randomUUID());
-        } catch {
-          // Tabs still recheck their session when made visible.
-        }
-        window.location.replace("/login");
-        return;
-      }
+      await signOutSession();
+      window.location.replace("/login");
+      return;
     } catch {
       // The user can retry if the request did not reach the account service.
     }

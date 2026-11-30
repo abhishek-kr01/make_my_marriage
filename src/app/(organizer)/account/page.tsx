@@ -51,6 +51,6 @@ export default async function AccountPage() {
       {settings}
     </WorkspaceShell>
   ) : (
-    <OnboardingFrame>{settings}</OnboardingFrame>
+    <OnboardingFrame accountId={String(user._id)}>{settings}</OnboardingFrame>
   );
 }

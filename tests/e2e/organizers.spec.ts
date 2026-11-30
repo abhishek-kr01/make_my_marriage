@@ -116,7 +116,7 @@ async function withDatabase<T>(run: (db: mongo.Db) => Promise<T>) {
 }
 
 async function checkWidths(page: Page, label: string) {
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const width of [320, 390, 768, 1024, 1280, 1440, 1920, 2560]) {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(() => document.fonts.ready);
     expect(
@@ -138,7 +138,9 @@ test("two organizers share the same dashboard and access ends on removal", async
   baseURL,
 }) => {
   const origin = baseURL!;
-  await signup(page.request, origin);
+  const ownerEmail = emailFor();
+  const invitedPassword = "💍".repeat(80);
+  await signup(page.request, origin, ownerEmail);
   const weddingId = await createWedding(page.request, origin);
   const email = emailFor();
   await page.goto("/organizers");
@@ -150,9 +152,15 @@ test("two organizers share the same dashboard and access ends on removal", async
   await page.getByLabel("Email address").fill(email);
   await checkWidths(page, "invite-dialog");
   await page.getByRole("button", { name: "Send invitation" }).click();
-  await expect(page.getByText("Invitation queued for delivery.")).toBeVisible();
+  const queued = page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: "Invitation queued for delivery." });
+  await expect(queued).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
   await checkWidths(page, "invitation-list");
+  await page.mouse.move(0, 800);
+  await expect(queued).toHaveCount(0, { timeout: 9000 });
+  await expect(page.getByText(email)).toBeVisible();
 
   const recipientContext = await browser.newContext({ baseURL: origin });
   const recipient = await recipientContext.newPage();
@@ -165,14 +173,20 @@ test("two organizers share the same dashboard and access ends on removal", async
       }),
     ).toBeVisible();
     await checkWidths(recipient, "invitation-landing");
-    await recipient.getByRole("button", { name: "Continue" }).click();
+    await expect(recipient.getByLabel("Sample wedding invitation")).toHaveCount(
+      0,
+    );
     await recipient.getByRole("button", { name: "Create an account" }).click();
+    await expect(recipient.getByLabel("Invited email")).toHaveValue(email);
+    await expect(recipient.getByLabel("Invited email")).not.toBeEditable();
     await checkWidths(recipient, "invite-create-account");
     await recipient.getByLabel("Full name").fill("Planning Manager");
     await recipient
       .getByLabel("New password", { exact: true })
-      .fill(freshPassword);
-    await recipient.getByRole("button", { name: "Accept invitation" }).click();
+      .fill(invitedPassword);
+    await recipient
+      .getByRole("button", { name: "Create account and accept" })
+      .click();
     await expect(recipient).toHaveURL(/\/dashboard$/);
     await recipient.reload();
     await expect(recipient).toHaveURL(/\/dashboard$/);
@@ -186,6 +200,33 @@ test("two organizers share the same dashboard and access ends on removal", async
       ).toBe(weddingId);
       expect((await actor.request.get("/api/v1/dashboard")).status()).toBe(200);
     }
+    await recipientContext.clearCookies({ name: "mmm_access" });
+    const refresh = recipient.waitForResponse((response) =>
+      response.url().endsWith("/api/v1/auth/refresh"),
+    );
+    await recipient.reload();
+    expect((await refresh).status()).toBe(200);
+    await expect(recipient).toHaveURL(/\/dashboard$/);
+    await recipient.goto(mail.link);
+    await expect(
+      recipient.getByRole("heading", {
+        name: "This invitation is unavailable",
+      }),
+    ).toBeVisible();
+    await recipient.getByRole("link", { name: "Open workspace" }).click();
+    await expect(recipient).toHaveURL(/\/dashboard$/);
+    expect(
+      (
+        await recipient.request.post("/api/v1/auth/logout", mutation(origin))
+      ).status(),
+    ).toBe(204);
+    await recipient.goto("/login");
+    await recipient.getByLabel("Email").fill(email);
+    await recipient
+      .getByLabel("Password", { exact: true })
+      .fill(invitedPassword);
+    await recipient.getByRole("button", { name: "Log in" }).click();
+    await expect(recipient).toHaveURL(/\/dashboard$/);
     const memberId = (
       await (await recipient.request.get("/api/v1/auth/me")).json()
     ).data.membership.id;
@@ -254,6 +295,41 @@ test("two organizers share the same dashboard and access ends on removal", async
     expect((await recipient.request.get(api + "/invitations")).status()).toBe(
       200,
     );
+    await recipient.goto("/dashboard");
+    await expect(
+      recipient
+        .locator("summary")
+        .filter({ hasText: "Organizer account for Planning Manager" }),
+    ).toBeVisible();
+    expect(
+      (
+        await recipient.request.post(
+          "/api/v1/auth/login",
+          mutation(origin, {
+            email: ownerEmail,
+            password: oldPassword,
+          }),
+        )
+      ).status(),
+    ).toBe(200);
+    await recipient.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(
+      recipient
+        .locator("summary")
+        .filter({ hasText: "Organizer account for Wedding Admin" }),
+    ).toBeVisible();
+    expect(
+      (
+        await recipient.request.post(
+          "/api/v1/auth/login",
+          mutation(origin, {
+            email,
+            password: invitedPassword,
+          }),
+        )
+      ).status(),
+    ).toBe(200);
+    await recipient.reload();
     expect(
       (
         await page.request.patch(
@@ -265,6 +341,11 @@ test("two organizers share the same dashboard and access ends on removal", async
     expect((await recipient.request.get(api + "/invitations")).status()).toBe(
       403,
     );
+    const printedSchedule = await recipientContext.newPage();
+    await printedSchedule.goto("/reports/schedule");
+    await expect(
+      printedSchedule.getByRole("heading", { name: "Event schedule" }),
+    ).toBeVisible();
     await page.reload();
     await page.getByRole("button", { name: "Remove Planning Manager" }).click();
     await checkWidths(page, "remove-dialog");
@@ -277,6 +358,11 @@ test("two organizers share the same dashboard and access ends on removal", async
     ).toBeVisible();
     const dashboard = await recipient.request.get("/api/v1/dashboard");
     expect(dashboard.status()).toBe(404);
+    await printedSchedule.evaluate(() =>
+      window.dispatchEvent(new Event("focus")),
+    );
+    await expect(printedSchedule).toHaveURL(/\/welcome$/);
+    await printedSchedule.close();
     await recipient.reload();
     await expect(recipient).toHaveURL(/\/welcome$/);
     await withDatabase(async (db) => {
@@ -304,6 +390,14 @@ test("rotation, cancellation, expiry and signed provider events stay separate fr
   await createWedding(request, origin);
   const email = emailFor();
   const id = await invite(request, origin, email);
+  expect(
+    (
+      await request.post(
+        api + "/invitations",
+        mutation(origin, { email, role: "ADMIN" }),
+      )
+    ).status(),
+  ).toBe(409);
   const original = await message(request, email);
   const preview = await request.get(
     "/api/v1/public/organizer-invitations/" + token(original),
@@ -457,23 +551,43 @@ test("claims an unproven account, then uses sign-in to accept as a proven accoun
     const first = await message(request, email);
     expect((await accept(old, origin, first)).status()).toBe(422);
     await page.goto(first.link);
-    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Create an account" }).click();
+    await page.getByLabel("Full name").fill("Different name");
+    await page.getByLabel("New password", { exact: true }).fill(freshPassword);
     await page
-      .getByRole("button", { name: "Secure an existing account" })
+      .getByRole("button", { name: "Create account and accept" })
       .click();
+    await expect(
+      page.getByRole("heading", { name: "Secure your organizer account" }),
+    ).toBeVisible();
+    expect((await old.get("/api/v1/auth/me")).status()).toBe(200);
     await checkWidths(page, "invite-secure-account");
     await page.getByLabel("New password", { exact: true }).fill(freshPassword);
-    await page.getByRole("button", { name: "Accept invitation" }).click();
+    await page.getByRole("button", { name: "Verify email and accept" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
     await page.reload();
     await expect(page).toHaveURL(/\/dashboard$/);
     const joined = await holder.get("/api/v1/auth/me");
-    expect((await joined.json()).data.user).toMatchObject({
+    const joinedAccount = (await joined.json()).data;
+    expect(joinedAccount.membership.role).toBe("ADMIN");
+    expect(joinedAccount.user).toMatchObject({
       id: userId,
       name: "Existing Organizer",
     });
     expect((await old.get("/api/v1/auth/me")).status()).toBe(401);
     expect((await accept(holder, origin, first)).status()).toBe(404);
+    expect(
+      (await holder.post("/api/v1/auth/refresh", mutation(origin))).status(),
+    ).toBe(200);
+    expect(
+      (await holder.post("/api/v1/auth/logout", mutation(origin))).status(),
+    ).toBe(204);
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(freshPassword);
+    await page.getByRole("button", { name: "Log in" }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    expect((await holder.get(api + "/invitations")).status()).toBe(200);
     await page.goto("/");
     expect(
       (
@@ -494,12 +608,25 @@ test("claims an unproven account, then uses sign-in to accept as a proven accoun
     expect(
       (await holder.post("/api/v1/auth/logout", mutation(origin))).status(),
     ).toBe(204);
+    await signup(holder, origin, emailFor(), "Wrong session");
+    const staleTab = await page.context().newPage();
+    await staleTab.goto("/welcome");
     await page.goto(second.link);
-    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(
+      page.getByText("You’re signed in with a different email.", {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Sign out and switch accounts" })
+      .click();
+    await expect(staleTab).toHaveURL(/\/login$/);
+    await staleTab.close();
     await page
       .getByRole("button", { name: "Sign in to an existing account" })
       .click();
     await checkWidths(page, "invite-sign-in");
+    await expect(page.getByLabel("Invited email")).toHaveValue(email);
     await page.getByLabel("Password", { exact: true }).fill(freshPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(
@@ -541,10 +668,35 @@ test("claiming an occupied account holds access without transferring it or revea
     await createWedding(request, origin, "Inviting wedding");
     await invite(request, origin, email);
     const mail = await message(request, email);
-    const conflict = await accept(holder, origin, mail, {
+    const registration = await accept(holder, origin, mail, {
+      name: "Unintended claim",
       newPassword: freshPassword,
     });
+    expect(registration.status()).toBe(422);
+    expect((await registration.json()).error.code).toBe(
+      "INVITATION_CREDENTIALS_REQUIRED",
+    );
+    expect((await prior.get("/api/v1/dashboard")).status()).toBe(200);
+    await page.goto(mail.link);
+    await page
+      .getByRole("button", { name: "Sign in to an existing account" })
+      .click();
+    await page
+      .getByRole("button", { name: "Verify an unverified account" })
+      .click();
+    await page.getByLabel("New password", { exact: true }).fill(freshPassword);
+    const acceptance = page.waitForResponse((response) =>
+      response.url().endsWith(api + "/invitations/accept"),
+    );
+    await page.getByRole("button", { name: "Verify email and accept" }).click();
+    const conflict = await acceptance;
     expect(conflict.status()).toBe(409);
+    await expect(
+      page.getByRole("link", { name: "Get help with access" }),
+    ).toHaveAttribute("href", "/support");
+    await expect(
+      page.getByRole("link", { name: "Open workspace" }),
+    ).toHaveCount(0);
     const payload = await conflict.json();
     expect(payload.error.code).toBe("OWNERSHIP_CONFLICT");
     expect(JSON.stringify(payload)).not.toContain(

@@ -308,10 +308,29 @@ test("events and planning screens work at compact and desktop widths", async ({
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Kanban" }).click();
+  const updatePaused = Promise.withResolvers<void>();
+  const allowUpdate = Promise.withResolvers<void>();
+  await page.route("**/api/v1/tasks/*", async (route) => {
+    if (route.request().method() === "PATCH") {
+      updatePaused.resolve();
+      await allowUpdate.promise;
+    }
+    await route.continue();
+  });
   await page
     .getByRole("combobox", { name: "Change status for Confirm flowers" })
     .selectOption("COMPLETED");
+  await updatePaused.promise;
+  const progress = page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: "Updating task status…" });
+  try {
+    await expect(progress).toBeVisible();
+  } finally {
+    allowUpdate.resolve();
+  }
   await expect(page.getByText("Task status updated.")).toBeVisible();
+  await expect(progress).toHaveCount(0);
   await page.goto("/vendors");
   await page.getByRole("button", { name: "Add vendor" }).first().click();
   await page

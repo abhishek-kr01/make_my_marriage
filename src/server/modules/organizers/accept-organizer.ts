@@ -80,11 +80,11 @@ export async function acceptInvitation(
           );
         }
       } else if (user) {
-        if (!passwordHash)
+        if (!passwordHash || input.name)
           throw new AuthError(
             422,
             "INVITATION_CREDENTIALS_REQUIRED",
-            "Set a new password to verify access to this account.",
+            "Verify the invited email by setting a new password to continue.",
           );
         user.passwordHash = passwordHash;
         user.passwordChangedAt = now;
@@ -115,8 +115,8 @@ export async function acceptInvitation(
         if (!passwordHash || !input.name)
           throw new AuthError(
             422,
-            "INVITATION_CREDENTIALS_REQUIRED",
-            "Enter your name and set a password to join.",
+            "INVITATION_NAME_REQUIRED",
+            "Create your organizer account with your name and a password to join.",
           );
         user = new users({
           name: input.name,

@@ -1,5 +1,7 @@
 "use client";
 
+import { notify } from "@/components/notifications";
+
 import { WorkspacePageHeader } from "@/features/weddings/workspace-page-header";
 
 import { useState, type FormEvent } from "react";
@@ -68,8 +70,11 @@ export function LivestreamEditor({
   const [current, setCurrent] = useState<StreamDto>();
   const [remove, setRemove] = useState(false);
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState<{ message: string; code?: string }>();
+  const [feedback, setFeedback] = useState<{
+    message: string;
+    code?: string;
+    review?: boolean;
+  }>();
   const assigned = new Set(rows.map((row) => row.eventId));
   const event = events.find((option) => option.id === draft?.eventId);
   const candidate = draft ? youtubeId(draft.youtubeUrl) : undefined;
@@ -108,22 +113,21 @@ export function LivestreamEditor({
           }
         : initialDraft,
     );
-    setError(undefined);
-    setNotice("");
+    setFeedback(undefined);
   }
   function close() {
     setDraft(undefined);
     setCurrent(undefined);
     setRemove(false);
-    setError(undefined);
+    setFeedback(undefined);
   }
   async function act(run: () => Promise<void>) {
     setPending(true);
-    setError(undefined);
+    setFeedback(undefined);
     try {
       await run();
     } catch (problem) {
-      setError({
+      setFeedback({
         message:
           problem instanceof Error ? problem.message : "Please try again.",
         code:
@@ -170,7 +174,7 @@ export function LivestreamEditor({
           (a.scheduledAt ?? "").localeCompare(b.scheduledAt ?? ""),
         ),
       );
-      setNotice(current ? "Livestream changes saved." : "Livestream added.");
+      notify(current ? "Livestream changes saved." : "Livestream added.");
       close();
     });
   }
@@ -182,7 +186,7 @@ export function LivestreamEditor({
         "DELETE",
       );
       setRows((previous) => previous.filter((row) => row.id !== current.id));
-      setNotice("Livestream removed.");
+      notify("Livestream removed.");
       close();
     });
   }
@@ -202,11 +206,6 @@ export function LivestreamEditor({
           </button>
         }
       />
-      {notice && (
-        <p role="status" className="rounded-lg border bg-card p-3 text-sm">
-          {notice}
-        </p>
-      )}
       {!rows.length ? (
         <section className="workspace-card space-y-3">
           <Radio className="text-primary" aria-hidden="true" />
@@ -474,12 +473,19 @@ export function LivestreamEditor({
               </div>
             </form>
           )}
-          {error && (
+          {feedback && (
             <div className="mt-3 space-y-2">
-              <p role="alert" className="text-sm text-destructive">
-                {error.message}
+              <p
+                role={feedback.review ? "status" : "alert"}
+                className={
+                  feedback.review
+                    ? "text-sm text-muted-foreground"
+                    : "text-sm text-destructive"
+                }
+              >
+                {feedback.message}
               </p>
-              {error.code === "REVISION_CONFLICT" && current && (
+              {feedback.code === "REVISION_CONFLICT" && current && (
                 <button
                   type="button"
                   className={secondary}
@@ -490,9 +496,11 @@ export function LivestreamEditor({
                         data: StreamDto;
                       }>(base + "/" + current.id);
                       setCurrent(data);
-                      setNotice(
-                        "Latest revision loaded. Review your edits before saving again.",
-                      );
+                      setFeedback({
+                        review: true,
+                        message:
+                          "Latest revision loaded. Review your edits before saving again.",
+                      });
                     })
                   }
                 >

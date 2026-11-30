@@ -1,4 +1,6 @@
 "use client";
+
+import { notify } from "@/components/notifications";
 /* eslint-disable @next/next/no-img-element -- A private signed profile image must go directly to storage. */
 
 import { useState, type FormEvent } from "react";
@@ -24,14 +26,13 @@ export function AccountSettings({
   const [account, setAccount] = useState(profile);
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [confirm, setConfirm] = useState(false);
 
   async function act(section: string, work: () => Promise<void>) {
     if (pending) return;
     setPending(section);
     setError("");
-    setNotice("");
+
     try {
       await work();
     } catch (failure) {
@@ -51,7 +52,7 @@ export function AccountSettings({
       data,
     );
     setAccount(result.data);
-    setNotice("Profile saved.");
+    notify("Profile saved.");
     router.refresh();
   }
   function saveProfile(event: FormEvent<HTMLFormElement>) {
@@ -91,11 +92,6 @@ export function AccountSettings({
         title="My profile"
         description="Manage your name, photograph, password, and account."
       />
-      {notice && (
-        <p role="status" className="text-sm text-primary">
-          {notice}
-        </p>
-      )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

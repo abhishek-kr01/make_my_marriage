@@ -1,5 +1,7 @@
 "use client";
 
+import { Notifications, notify } from "@/components/notifications";
+
 import { WorkspacePageHeader } from "@/features/weddings/workspace-page-header";
 import { useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
@@ -12,7 +14,10 @@ import {
   secondary,
 } from "@/features/organizers/organizer-client";
 import { titleCase } from "@/features/planning/planning-display";
-import { emailFailureMessage } from "@/shared/contracts/email-delivery";
+import {
+  emailDeliveryLabels,
+  emailFailureMessage,
+} from "@/shared/contracts/email-delivery";
 import {
   familySides,
   invitationStates,
@@ -26,6 +31,7 @@ import type { Page } from "@/shared/contracts/organizers";
 import type {
   CampaignInput,
   CampaignPreview,
+  DeliveryState,
 } from "@/shared/contracts/guest-mail";
 import type { EventDTO } from "@/shared/contracts/planning";
 import { GuestDialog } from "./guest-dialog";
@@ -60,7 +66,7 @@ type Editor =
 type Delivery = {
   id: string;
   recipientEmail: string;
-  status: string;
+  status: DeliveryState;
   purpose: string;
   createdAt: string;
   failureCode?: string;
@@ -90,10 +96,7 @@ function DeliveryHistory({
         {delivery.data.map((row) => (
           <li key={row.id} className="space-y-1 py-2 text-sm">
             <p>
-              {titleCase(row.purpose)} ·{" "}
-              {row.status === "ACCEPTED"
-                ? "Accepted by email provider"
-                : titleCase(row.status)}
+              {titleCase(row.purpose)} · {emailDeliveryLabels[row.status]}
             </p>
             <p className="break-words text-muted-foreground">
               {row.recipientEmail} ·{" "}
@@ -283,7 +286,6 @@ export function GuestWorkspace({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [dialogError, setDialogError] = useState("");
-  const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState<GuestInvitationView>();
   const [share, setShare] = useState<{
     url: string;
@@ -371,9 +373,9 @@ export function GuestWorkspace({
       setPending(false);
     }
   }
-  function refresh(message: string) {
+  function refresh(message: string, kind: "success" | "info" = "success") {
     open(null);
-    setNotice(message);
+    notify(message, kind);
     setSelected([]);
     void load(filters, rows.meta.page);
   }
@@ -525,6 +527,7 @@ export function GuestWorkspace({
       );
       refresh(
         canResend ? "Invitation resend queued." : "Invitation email queued.",
+        "info",
       );
     });
   }
@@ -648,14 +651,6 @@ export function GuestWorkspace({
           )
         }
       />
-      {notice && (
-        <p
-          role="status"
-          className="rounded-md border bg-primary-tint p-3 text-sm text-primary"
-        >
-          {notice}
-        </p>
-      )}
       <section
         aria-label="Guest totals"
         className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 sm:grid-cols-4 xl:gap-4"
@@ -944,7 +939,7 @@ export function GuestWorkspace({
                       <span className="rounded-full bg-secondary px-2 py-1">
                         Email{" "}
                         {row.latestInvitationEmail
-                          ? titleCase(row.latestInvitationEmail)
+                          ? emailDeliveryLabels[row.latestInvitationEmail]
                           : "not sent"}
                       </span>
                     </div>
@@ -1115,7 +1110,7 @@ export function GuestWorkspace({
               created={() => {
                 open(null);
                 setTab("campaigns");
-                setNotice("Campaign queued.");
+                notify("Campaign queued.", "info");
               }}
             />
           )}
@@ -1330,7 +1325,11 @@ export function GuestWorkspace({
                   {emailPreview.individual.latestDelivery && (
                     <p className="text-sm">
                       Latest invitation email ·{" "}
-                      {titleCase(emailPreview.individual.latestDelivery.status)}
+                      {
+                        emailDeliveryLabels[
+                          emailPreview.individual.latestDelivery.status
+                        ]
+                      }
                     </p>
                   )}
                   {needsEmail && guest.invitationState !== "REVOKED" && (
@@ -1510,6 +1509,7 @@ export function GuestWorkspace({
           )}
           {editor.type === "share" && guest && (
             <div className="space-y-4">
+              <Notifications id="guest-share" />
               <p>
                 Anyone with this link can view the invitation and respond on
                 behalf of this guest or family. Share it privately.
@@ -1542,7 +1542,11 @@ export function GuestWorkspace({
                       onClick={() =>
                         void work(async () => {
                           await navigator.clipboard.writeText(share.url);
-                          setNotice("Invitation link copied.");
+                          notify(
+                            "Invitation link copied.",
+                            "success",
+                            "guest-share",
+                          );
                         })
                       }
                     >
@@ -1572,9 +1576,6 @@ export function GuestWorkspace({
                       Download QR
                     </a>
                   </div>
-                  {notice === "Invitation link copied." && (
-                    <p role="status">{notice}</p>
-                  )}
                 </>
               )}
               {!share && !pending && (

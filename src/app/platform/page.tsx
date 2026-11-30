@@ -39,7 +39,7 @@ export default async function PlatformPage() {
     throw error;
   });
   return (
-    <OnboardingFrame>
+    <OnboardingFrame accountId={account.user.id}>
       {operator ? (
         <PlatformConsole initialUsage={await platformUsage()} />
       ) : (

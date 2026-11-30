@@ -1,4 +1,6 @@
 "use client";
+
+import { notify } from "@/components/notifications";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { CalendarDays, Heart, MapPin } from "lucide-react";
@@ -49,7 +51,6 @@ export function GuestInvitation({ credential }: { credential?: string }) {
   const [state, setState] = useState<{ data: Invitation; token: string }>();
   const [problem, setProblem] = useState("");
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [response, setResponse] = useState<"ACCEPTED" | "DECLINED">("ACCEPTED");
   const [count, setCount] = useState(0);
@@ -122,7 +123,7 @@ export function GuestInvitation({ credential }: { credential?: string }) {
     const form = new FormData(event.currentTarget);
     setPending(true);
     setProblem("");
-    setNotice("");
+
     try {
       const { data } = await organizerRequest<{ data: PublicRSVP }>(
         "/api/v1/public/invitations/respond",
@@ -138,7 +139,7 @@ export function GuestInvitation({ credential }: { credential?: string }) {
         },
       );
       setState({ ...state, data: { ...state.data, rsvp: data } });
-      setNotice("Your RSVP has been saved.");
+      notify("Your RSVP has been saved.");
       setEditing(false);
     } catch (error) {
       setProblem(
@@ -154,7 +155,7 @@ export function GuestInvitation({ credential }: { credential?: string }) {
     if (!state) return;
     setPending(true);
     setProblem("");
-    setNotice("");
+
     try {
       await organizerRequest("/api/v1/public/invitations/opt-out", "POST", {
         token: state.token,
@@ -165,7 +166,7 @@ export function GuestInvitation({ credential }: { credential?: string }) {
         { token: state.token },
       );
       setState({ ...state, data });
-      setNotice("You’re opted out of future RSVP reminders.");
+      notify("You’re opted out of future RSVP reminders.");
     } catch (error) {
       setProblem(
         error instanceof Error
@@ -180,7 +181,7 @@ export function GuestInvitation({ credential }: { credential?: string }) {
     setState(undefined);
     setAttempt(attempt + 1);
     setProblem("");
-    setNotice("");
+
     setEditing(false);
   }
   function goToRsvp() {
@@ -383,14 +384,6 @@ export function GuestInvitation({ credential }: { credential?: string }) {
           <p className="text-sm text-muted-foreground">
             Your response applies to all events on this invitation.
           </p>
-          {notice && (
-            <p
-              role="status"
-              className="rounded-md bg-primary-tint p-3 text-primary"
-            >
-              {notice}
-            </p>
-          )}
           {problem && (
             <div className="space-y-2">
               <p role="alert" className="text-destructive">

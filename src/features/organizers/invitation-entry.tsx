@@ -5,10 +5,18 @@ import Link from "next/link";
 import { Mail, ShieldCheck } from "lucide-react";
 import { AuthHeading } from "@/features/auth/auth-entry";
 import { accountInputClass, PasswordInput } from "@/features/auth/auth-fields";
-import { restoreSession } from "@/features/auth/session-controls";
+import {
+  restoreSession,
+  signOutSession,
+} from "@/features/auth/session-controls";
 import { clearRefreshAttempt } from "@/features/auth/session-lock";
 import type { MeDTO } from "@/shared/contracts/account-dto";
 import type { OrganizerInvitePreview } from "@/shared/contracts/organizers";
+import {
+  maximumPasswordLength,
+  minimumPasswordLength,
+  passwordLengthHint,
+} from "@/shared/contracts/password-policy";
 import {
   organizerApi,
   organizerDate,
@@ -21,7 +29,7 @@ import {
 } from "./organizer-client";
 
 type Step =
-  "landing" | "choose" | "new" | "sign-in" | "claim" | "confirm" | "conflict";
+  "landing" | "new" | "sign-in" | "claim" | "confirm" | "conflict" | "held";
 type Preview =
   | { kind: "loading" | "invalid" | "error" }
   | { kind: "ready"; token: string; data: OrganizerInvitePreview };
@@ -51,7 +59,7 @@ export function InvitationEntry() {
             "POST",
             { token },
           ),
-          restoreSession().catch(() => null),
+          restoreSession(),
         ]);
         if (!active) return;
         setAccount(signedIn);
@@ -107,16 +115,17 @@ export function InvitationEntry() {
       <div className="space-y-4">
         <AuthHeading
           title="This invitation is unavailable"
-          description="The link may have expired, already been used, or been replaced. Ask a wedding Admin to send a new link."
+          description="If you already joined, open your workspace. For an expired, cancelled, or replaced link, ask a wedding Admin for a new one."
         />
-        <Link className={secondary} href="/login">
-          Go to sign in
+        <Link className={secondary} href="/dashboard">
+          Open workspace
         </Link>
       </div>
     );
   const { data, token } = preview;
   const mismatch =
     account && account.user.email.toLowerCase() !== data.recipientEmail;
+  const conflict = step === "conflict" || step === "held";
 
   async function run(action: () => Promise<void>) {
     setError("");
@@ -131,16 +140,16 @@ export function InvitationEntry() {
           failure.code === "OWNERSHIP_CONFLICT" ||
           failure.code === "ACTIVE_WEDDING_EXISTS"
         ) {
-          go("conflict");
+          go(failure.code === "OWNERSHIP_CONFLICT" ? "held" : "conflict");
           setError(failure.message);
         } else if (failure.code === "INVITATION_SIGN_IN_REQUIRED") {
           go("sign-in");
           setError(failure.message);
-        } else if (
-          failure.code === "INVITATION_CREDENTIALS_REQUIRED" &&
-          step === "confirm"
-        ) {
+        } else if (failure.code === "INVITATION_CREDENTIALS_REQUIRED") {
           go("claim");
+          setError(failure.message);
+        } else if (failure.code === "INVITATION_NAME_REQUIRED") {
+          go("new");
           setError(failure.message);
         } else if (failure.code === "ACCOUNT_MISMATCH") {
           setAccount(await restoreSession().catch(() => null));
@@ -157,8 +166,13 @@ export function InvitationEntry() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     const form = new FormData(event.currentTarget);
     void run(async () => {
+      const current = await restoreSession();
+      setAccount(current);
+      if (current && current.user.email.toLowerCase() !== data.recipientEmail)
+        return;
       if (step === "sign-in") {
         const result = await organizerRequest<{ data: MeDTO }>(
           "/api/v1/auth/login",
@@ -184,12 +198,12 @@ export function InvitationEntry() {
 
   const title = {
     landing: "You’re invited to plan together",
-    choose: "Continue with your invitation",
-    new: "Set up your organizer account",
+    new: "Create your organizer account",
     "sign-in": "Sign in to accept",
     claim: "Secure your organizer account",
     confirm: "Confirm your invitation",
     conflict: "We can’t connect this account",
+    held: "Workspace access is on hold",
   }[step];
   return (
     <div className="space-y-5">
@@ -198,12 +212,18 @@ export function InvitationEntry() {
         description={
           step === "claim"
             ? "Use your invitation to verify your email and set a fresh password."
-            : step === "conflict"
-              ? "This invitation can’t be used while another membership occupies your account’s wedding slot."
-              : "Join your wedding planning team on Make My Marriage."
+            : step === "held"
+              ? "Support can help you resolve access after verifying account ownership."
+              : step === "conflict"
+                ? "This invitation can’t be used while another membership occupies your account’s wedding slot."
+                : step === "new"
+                  ? "Create an account with the invited email to join the wedding workspace."
+                  : step === "sign-in"
+                    ? "Use the password for the account shown below."
+                    : "Join your wedding planning team on Make My Marriage."
         }
       />
-      {step !== "conflict" && (
+      {!conflict && (
         <section
           className="space-y-2 rounded-xl border bg-card p-4"
           aria-label="Invitation details"
@@ -215,10 +235,14 @@ export function InvitationEntry() {
             {data.weddingTitle}
           </h2>
           <dl className="text-sm">
-            <dt className="sr-only">Invited email</dt>
-            <dd className="break-all text-muted-foreground">
-              {data.recipientEmail}
-            </dd>
+            {(step === "landing" || step === "confirm" || mismatch) && (
+              <>
+                <dt className="sr-only">Invited email</dt>
+                <dd className="wrap-anywhere text-muted-foreground">
+                  {data.recipientEmail}
+                </dd>
+              </>
+            )}
             <dt className="sr-only">Role</dt>
             <dd className="font-semibold text-primary">
               {roleLabel(data.role)}
@@ -244,10 +268,17 @@ export function InvitationEntry() {
           {error}
         </p>
       )}
-      {step === "conflict" ? (
-        <Link className={secondary} href="/support">
-          Get help with access
-        </Link>
+      {conflict ? (
+        <div className="flex flex-wrap gap-2">
+          {step === "conflict" && (
+            <Link className={secondary} href="/dashboard">
+              Open workspace
+            </Link>
+          )}
+          <Link className={secondary} href="/support">
+            Get help with access
+          </Link>
+        </div>
       ) : mismatch ? (
         <div className="space-y-3">
           <p className="text-sm">
@@ -259,33 +290,26 @@ export function InvitationEntry() {
             disabled={pending}
             onClick={() =>
               void run(async () => {
-                await organizerRequest("/api/v1/auth/logout", "POST");
-                clearRefreshAttempt();
+                await signOutSession();
                 setAccount(null);
-                go("choose");
+                go("landing");
               })
             }
           >
             {pending ? "Signing out…" : "Sign out and switch accounts"}
           </button>
         </div>
-      ) : step === "landing" ? (
-        <button
-          className={primary + " w-full"}
-          onClick={() => go(account ? "confirm" : "choose")}
-        >
+      ) : step === "landing" && account ? (
+        <button className={primary + " w-full"} onClick={() => go("confirm")}>
           Continue
         </button>
-      ) : step === "choose" ? (
+      ) : step === "landing" ? (
         <div className="grid gap-2">
           <button className={primary} onClick={() => go("new")}>
             Create an account
           </button>
           <button className={secondary} onClick={() => go("sign-in")}>
             Sign in to an existing account
-          </button>
-          <button className={secondary} onClick={() => go("claim")}>
-            Secure an existing account
           </button>
         </div>
       ) : (
@@ -305,6 +329,20 @@ export function InvitationEntry() {
           {step !== "confirm" && (
             <div>
               <label
+                htmlFor="invitation-email"
+                className="block text-sm font-semibold"
+              >
+                Invited email
+              </label>
+              <input
+                id="invitation-email"
+                className={accountInputClass + " mb-3"}
+                type="email"
+                autoComplete="username"
+                value={data.recipientEmail}
+                readOnly
+              />
+              <label
                 htmlFor="invitation-password"
                 className="block text-sm font-semibold"
               >
@@ -316,8 +354,10 @@ export function InvitationEntry() {
                 autoComplete={
                   step === "sign-in" ? "current-password" : "new-password"
                 }
-                minLength={step === "sign-in" ? undefined : 8}
-                maxLength={256}
+                minLength={
+                  step === "sign-in" ? undefined : minimumPasswordLength
+                }
+                maxLength={maximumPasswordLength * 2}
                 required
               />
             </div>
@@ -329,7 +369,7 @@ export function InvitationEntry() {
                 size={18}
                 className="shrink-0 text-primary"
               />
-              Use 8 to 128 characters.{" "}
+              {passwordLengthHint}{" "}
               {step === "claim"
                 ? "This signs out other sessions on the account."
                 : "Your invitation verifies your email."}
@@ -340,13 +380,35 @@ export function InvitationEntry() {
               ? "Please wait…"
               : step === "sign-in"
                 ? "Sign in"
-                : "Accept invitation"}
+                : step === "new"
+                  ? "Create account and accept"
+                  : step === "claim"
+                    ? "Verify email and accept"
+                    : "Accept invitation"}
           </button>
+          {step === "sign-in" && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              <button
+                type="button"
+                className="min-h-11 cursor-pointer text-primary underline"
+                disabled={pending}
+                onClick={() => go("claim")}
+              >
+                Verify an unverified account
+              </button>
+              <Link
+                className="inline-flex min-h-11 items-center text-primary underline"
+                href="/forgot-password"
+              >
+                Forgot password?
+              </Link>
+            </div>
+          )}
           <button
             className={secondary + " w-full"}
             type="button"
             disabled={pending}
-            onClick={() => go(account ? "landing" : "choose")}
+            onClick={() => go("landing")}
           >
             Back
           </button>

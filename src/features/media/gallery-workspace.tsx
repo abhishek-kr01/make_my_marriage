@@ -1,4 +1,6 @@
 "use client";
+
+import { notify } from "@/components/notifications";
 /* eslint-disable @next/next/no-img-element -- Signed private images must be fetched directly from storage. */
 
 import { useRef, useState, type FormEvent } from "react";
@@ -54,7 +56,6 @@ export function GalleryWorkspace({
   const [edit, setEdit] = useState<Edit>();
   const [share, setShare] = useState<Share>();
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const album = albums.find((row) => row.id === albumId);
   const live = albums.filter((row) => row.lifecycle === "ACTIVE");
@@ -71,7 +72,7 @@ export function GalleryWorkspace({
   async function act(run: () => Promise<void>) {
     if (pending) return;
     setError("");
-    setNotice("");
+
     setPending(true);
     try {
       await run();
@@ -143,7 +144,7 @@ export function GalleryWorkspace({
       );
       setEdit(undefined);
       await loadAlbums();
-      setNotice(row ? "Album updated." : "Album created.");
+      notify(row ? "Album updated." : "Album created.");
     });
   }
   function saveSharing(event: FormEvent<HTMLFormElement>) {
@@ -160,7 +161,7 @@ export function GalleryWorkspace({
       );
       setSettings(data);
       if (!data.galleryEnabled) setShare(undefined);
-      setNotice("Gallery settings saved.");
+      notify("Gallery settings saved.");
     });
   }
   function changeLink(action: "create" | "rotate" | "revoke") {
@@ -170,7 +171,7 @@ export function GalleryWorkspace({
         setSettings({ ...settings, linkStatus: "REVOKED" });
         setShare(undefined);
         setEdit(undefined);
-        setNotice("Gallery link revoked.");
+        notify("Gallery link revoked.");
         return;
       }
       const { data } = await mediaRequest<{ data: Omit<Share, "qr"> }>(
@@ -200,7 +201,7 @@ export function GalleryWorkspace({
       if (kind === "album" && activeAlbum.current === row.id) closeAlbum();
       else if (album) await loadPhotos(album.id);
       await loadAlbums();
-      setNotice(
+      notify(
         kind === "album"
           ? "Album removed. Storage cleanup is queued."
           : "Photo removed.",
@@ -222,11 +223,6 @@ export function GalleryWorkspace({
           </button>
         }
       />
-      {notice && (
-        <p role="status" className="rounded-lg border bg-card p-3 text-sm">
-          {notice}
-        </p>
-      )}
       {!edit && error && (
         <p
           role="alert"
@@ -334,7 +330,7 @@ export function GalleryWorkspace({
                 onClick={() =>
                   void act(async () => {
                     await navigator.clipboard.writeText(share.url);
-                    setNotice("Gallery link copied.");
+                    notify("Gallery link copied.");
                   })
                 }
               >
@@ -487,7 +483,7 @@ export function GalleryWorkspace({
                                 },
                               );
                               await loadAlbums();
-                              setNotice("Album cover updated.");
+                              notify("Album cover updated.");
                             })
                           }
                         >

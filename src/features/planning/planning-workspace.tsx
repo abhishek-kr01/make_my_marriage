@@ -1,5 +1,8 @@
 "use client";
 
+import { notify } from "@/components/notifications";
+import { toast } from "sonner";
+
 import { WorkspacePageHeader } from "@/features/weddings/workspace-page-header";
 import {
   useEffect,
@@ -292,7 +295,6 @@ export function PlanningWorkspace({
   const [loadError, setLoadError] = useState("");
   const [formError, setFormError] = useState("");
   const [revisionConflict, setRevisionConflict] = useState(false);
-  const [notice, setNotice] = useState("");
   const [board, setBoard] = useState(false);
   const [title, subtitle, add] = headings[kind];
 
@@ -387,7 +389,7 @@ export function PlanningWorkspace({
         fields,
       );
       open(null);
-      setNotice(row ? "Changes saved." : "Record added.");
+      notify(row ? "Changes saved." : "Record added.");
       await load(filters, listing.meta.page);
     } catch (failure) {
       recordFailure(failure);
@@ -409,7 +411,7 @@ export function PlanningWorkspace({
         "DELETE",
       );
       open(null);
-      setNotice("Record deleted.");
+      notify("Record deleted.");
       await load(
         filters,
         listing.data.length === 1
@@ -444,16 +446,15 @@ export function PlanningWorkspace({
     if (pending || !("status" in row) || row.status === status) return;
     setPending(true);
     setLoadError("");
-    setNotice("Updating task status…");
+    const progress = toast.loading("Updating task status…");
     try {
       await organizerRequest(api(kind) + "/" + row.id, "PATCH", {
         expectedRevision: row.revision,
         status,
       });
-      setNotice("Task status updated.");
+      notify("Task status updated.");
       await load(filters, listing.meta.page);
     } catch (failure) {
-      setNotice("");
       setLoadError(
         failure instanceof Error
           ? failure.message
@@ -462,6 +463,7 @@ export function PlanningWorkspace({
       await load(filters, listing.meta.page);
       if (failure instanceof Error) setLoadError(failure.message);
     } finally {
+      toast.dismiss(progress);
       setPending(false);
     }
   }
@@ -490,7 +492,7 @@ export function PlanningWorkspace({
         throw new Error(
           result.error?.message ?? "Unable to apply this template.",
         );
-      setNotice(
+      notify(
         result.data.created.length +
           " tasks added. " +
           result.data.existing.length +
@@ -714,14 +716,6 @@ export function PlanningWorkspace({
               </p>
             ))}
         </section>
-      )}
-      {notice && (
-        <p
-          role="status"
-          className="rounded-lg border bg-primary-tint p-3 text-sm text-primary"
-        >
-          {notice}
-        </p>
       )}
       <form
         key={Object.keys(filters).length === 0 ? "clear" : "filtered"}

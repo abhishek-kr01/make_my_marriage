@@ -213,6 +213,7 @@ export function WorkspaceShell({
 
   return (
     <ProtectedSession
+      userId={account.user.id}
       weddingId={wedding.id}
       weddingRole={account.membership?.role}
     >

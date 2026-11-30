@@ -1,5 +1,7 @@
 "use client";
 
+import { notify } from "@/components/notifications";
+
 import { WorkspacePageHeader } from "@/features/weddings/workspace-page-header";
 
 import {
@@ -13,10 +15,12 @@ import { useRouter } from "next/navigation";
 import { Mail, ShieldCheck, UserPlus, UsersRound, X } from "lucide-react";
 import { accountInputClass } from "@/features/auth/auth-fields";
 import type { MeDTO } from "@/shared/contracts/account-dto";
-import { emailFailureMessage } from "@/shared/contracts/email-delivery";
+import {
+  emailDeliveryLabels,
+  emailFailureMessage,
+} from "@/shared/contracts/email-delivery";
 import type {
   OrganizerDTO,
-  OrganizerEmailStatus,
   OrganizerInvitationDTO,
   OrganizerRole,
   Page,
@@ -44,16 +48,6 @@ const titles = {
   remove: "Remove organizer",
   resend: "Resend invitation",
   cancel: "Cancel invitation",
-};
-const emailLabels: Record<OrganizerEmailStatus, string> = {
-  PENDING: "Queued",
-  SENDING: "Sending",
-  ACCEPTED: "Accepted by email provider",
-  DELIVERED: "Delivered",
-  BOUNCED: "Bounced",
-  FAILED: "Delivery failed",
-  SKIPPED: "Delivery skipped",
-  UNKNOWN: "Delivery unconfirmed",
 };
 const tabClass =
   "min-h-11 cursor-pointer border-b-2 px-3 py-2 text-left text-sm font-semibold";
@@ -142,7 +136,6 @@ export function OrganizerRoster({
   const [role, setRole] = useState<OrganizerRole>("MANAGER");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     if (tab !== "invitations" || !admin) return;
@@ -173,7 +166,7 @@ export function OrganizerRoster({
 
   function show(next: Action) {
     setError("");
-    setNotice("");
+
     setRole("member" in next ? next.member.role : "MANAGER");
     setAction(next);
   }
@@ -202,7 +195,7 @@ export function OrganizerRoster({
             email: form.get("email"),
             role,
           });
-          setNotice("Invitation queued for delivery.");
+          notify("Invitation queued for delivery.", "info");
           showInvitations();
           break;
         case "edit":
@@ -217,7 +210,7 @@ export function OrganizerRoster({
                     String(form.get("relationshipLabel")).trim() || null,
                 },
           );
-          setNotice("Organizer updated.");
+          notify("Organizer updated.");
           router.refresh();
           break;
         case "remove":
@@ -225,7 +218,7 @@ export function OrganizerRoster({
             organizerApi + "/" + action.member.id,
             "DELETE",
           );
-          setNotice("Organizer removed. Their access has ended.");
+          notify("Organizer removed. Their access has ended.");
           router.refresh();
           break;
         case "leave":
@@ -244,7 +237,7 @@ export function OrganizerRoster({
               action.kind,
             "POST",
           );
-          setNotice(
+          notify(
             action.kind === "resend"
               ? "New invitation queued. The previous link is invalid."
               : "Invitation cancelled.",
@@ -311,14 +304,6 @@ export function OrganizerRoster({
           )
         }
       />
-      {notice && (
-        <p
-          role="status"
-          className="rounded-lg border bg-primary-tint p-3 text-sm font-medium text-primary"
-        >
-          {notice}
-        </p>
-      )}
       {admin && (
         <div
           className="flex flex-wrap gap-x-3 border-b"
@@ -553,7 +538,7 @@ export function OrganizerRoster({
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {invitation.emailStatus
-                          ? emailLabels[invitation.emailStatus]
+                          ? emailDeliveryLabels[invitation.emailStatus]
                           : "Delivery status unavailable"}
                       </p>
                       {emailFailureMessage(invitation.emailFailureCode) && (

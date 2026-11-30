@@ -14,9 +14,11 @@ export const secondaryAction =
 export function OnboardingFrame({
   children,
   signedIn = true,
+  accountId,
 }: {
   children: ReactNode;
   signedIn?: boolean;
+  accountId?: string;
 }) {
   const frame = (
     <div className="min-h-dvh">
@@ -35,7 +37,11 @@ export function OnboardingFrame({
       <main className="onboarding-container py-8 sm:py-12">{children}</main>
     </div>
   );
-  return signedIn ? <ProtectedSession>{frame}</ProtectedSession> : frame;
+  return signedIn ? (
+    <ProtectedSession userId={accountId}>{frame}</ProtectedSession>
+  ) : (
+    frame
+  );
 }
 
 export function WorkspaceUnavailable() {

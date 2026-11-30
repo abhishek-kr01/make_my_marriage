@@ -99,6 +99,135 @@ async function dbRun<T>(action: (db: mongo.Db) => Promise<T>) {
   }
 }
 
+test("guest credentials and organizer membership stay independent for the same email", async ({
+  request,
+  playwright,
+  baseURL,
+}) => {
+  test.skip(
+    process.env.ORGANIZER_E2E !== "1",
+    "Requires organizer delivery fixture",
+  );
+  const origin = baseURL!;
+  const other = await playwright.request.newContext({ baseURL: origin });
+  const guest = await playwright.request.newContext({ baseURL: origin });
+  const member = await playwright.request.newContext({ baseURL: origin });
+  const email = randomUUID() + domain;
+  const previewPath = api + "/public/organizer-invitations/preview";
+  const acceptPath = api + "/organizers/invitations/accept";
+  const publicPath = (token: string) => api + "/public/invitations/" + token;
+  try {
+    const weddingId = await wedding(request, origin);
+    await wedding(other, origin);
+    const makeGuest = async (owner: APIRequestContext, name: string) =>
+      group(owner, origin, [await event(owner, origin, name)], { email });
+    const first = await makeGuest(request, "First ceremony");
+    const firstLink = await issue(request, origin, first.id);
+    const invite = async (owner: APIRequestContext, previous?: string) => {
+      const result = await owner.post(
+        api + "/organizers/invitations",
+        write(origin, { email, role: "MANAGER" }),
+      );
+      expect(result.status()).toBe(201);
+      let link: string | undefined;
+      await expect
+        .poll(async () => {
+          const mail = await request.get(
+            mailOrigin + "/inbox?recipient=" + encodeURIComponent(email),
+          );
+          link = (await mail.json())?.link;
+          return Boolean(link && link !== previous);
+        })
+        .toBe(true);
+      const token = new URLSearchParams(new URL(link!).hash.slice(1)).get(
+        "token",
+      )!;
+      return { link: link!, token };
+    };
+    const invitation = await invite(request);
+    expect(
+      (
+        await guest.post(previewPath, write(origin, { token: firstLink.token }))
+      ).status(),
+    ).toBe(404);
+    expect((await guest.get(publicPath(invitation.token))).status()).toBe(404);
+
+    const firstView = await guest.get(publicPath(firstLink.token));
+    expect(firstView.status()).toBe(200);
+    const { revision } = (await firstView.json()).data.rsvp;
+    expect(
+      (
+        await guest.put(
+          publicPath(firstLink.token) + "/rsvp",
+          write(origin, {
+            status: "ACCEPTED",
+            additionalGuests: 0,
+            expectedRevision: revision,
+          }),
+        )
+      ).status(),
+    ).toBe(200);
+    const joined = await member.post(
+      acceptPath,
+      write(origin, {
+        token: invitation.token,
+        name: "Guest and organizer",
+        newPassword: "guest organizer test passphrase",
+      }),
+    );
+    expect(joined.status()).toBe(200);
+    const membership = (await joined.json()).data.membership;
+    expect(membership).toMatchObject({ weddingId, role: "MANAGER" });
+
+    const second = await makeGuest(other, "Second ceremony");
+    const secondLink = await issue(other, origin, second.id);
+    const otherInvite = await invite(other, invitation.link);
+    const conflict = await member.post(
+      acceptPath,
+      write(origin, { token: otherInvite.token }),
+    );
+    expect(conflict.status()).toBe(409);
+    expect((await conflict.json()).error.code).toBe("ACTIVE_WEDDING_EXISTS");
+    expect((await member.get(api + "/dashboard")).status()).toBe(200);
+    expect((await member.get(api + "/guests/" + second.id)).status()).toBe(404);
+
+    expect(
+      (
+        await other.post(
+          api + "/guests/" + second.id + "/invitation/revoke",
+          write(origin),
+        )
+      ).status(),
+    ).toBe(200);
+    expect((await guest.get(publicPath(secondLink.token))).status()).toBe(404);
+    expect(
+      (
+        await guest.post(
+          previewPath,
+          write(origin, { token: otherInvite.token }),
+        )
+      ).status(),
+    ).toBe(200);
+    expect((await member.get(api + "/dashboard")).status()).toBe(200);
+
+    expect(
+      (
+        await request.delete(
+          api + "/organizers/" + membership.id,
+          write(origin),
+        )
+      ).status(),
+    ).toBe(204);
+    expect((await member.get(api + "/dashboard")).status()).toBe(404);
+    const afterRemoval = await guest.get(publicPath(firstLink.token));
+    expect(afterRemoval.status()).toBe(200);
+    expect((await afterRemoval.json()).data.rsvp.status).toBe("ACCEPTED");
+    expect((await guest.get(api + "/dashboard")).status()).toBe(401);
+  } finally {
+    await Promise.all([other.dispose(), guest.dispose(), member.dispose()]);
+  }
+});
+
 test("guest links show only eligible assigned events and preserve attendance through concurrent RSVP, rotation and revocation", async ({
   request,
   playwright,
@@ -508,6 +637,63 @@ test("organizer QR sharing and the login-free RSVP render at compact and desktop
   await expect(
     page.getByRole("link", { name: "Share via WhatsApp" }),
   ).toHaveAttribute("href", /wa\.me/);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const shareDialog = page.getByRole("dialog");
+  const copy = shareDialog.getByRole("button", { name: "Copy link" });
+  await copy.click();
+  await copy.click();
+  const copied = shareDialog
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: "Invitation link copied." });
+  await expect(copied).toHaveCount(1);
+  await expect(copied).toBeVisible();
+  if (process.env.GUEST_VISUAL_DIR)
+    await page.screenshot({
+      path: process.env.GUEST_VISUAL_DIR + "/guest-share-toast-390.png",
+      animations: "disabled",
+    });
+  await expect
+    .poll(
+      () =>
+        copied.evaluate((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return (
+            x >= 0 &&
+            x + width <= innerWidth &&
+            element.contains(
+              document.elementFromPoint(x + width / 2, y + height / 2),
+            )
+          );
+        }),
+      { timeout: 2500 },
+    )
+    .toBe(true);
+  const dismiss = copied.getByRole("button", { name: "Dismiss notification" });
+  expect(
+    await dismiss.evaluate((button) =>
+      button instanceof HTMLButtonElement
+        ? [button.offsetWidth, button.offsetHeight]
+        : [],
+    ),
+  ).toEqual([44, 44]);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  expect(
+    await copied.evaluate((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      return left >= 0 && right <= innerWidth;
+    }),
+  ).toBe(true);
+  await page.evaluate(() => {
+    document.documentElement.style.removeProperty("font-size");
+  });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await dismiss.focus();
+  await page.keyboard.press("Enter");
+  await expect(copied).toHaveCount(0);
   await page.getByRole("button", { name: "Close dialog" }).click();
   const recipient = await browser.newPage({ baseURL: origin });
   try {
@@ -524,6 +710,11 @@ test("organizer QR sharing and the login-free RSVP render at compact and desktop
       .selectOption("2");
     await recipient.getByRole("button", { name: "Confirm RSVP" }).click();
     await expect(recipient.getByText("Accepted · 3 attending")).toBeVisible();
+    await expect(
+      recipient
+        .locator("[data-sonner-toast]")
+        .filter({ hasText: "Your RSVP has been saved." }),
+    ).toBeVisible();
     await page.goto("/guests");
     await expect(
       page.getByRole("heading", { name: "Guests", exact: true }),
@@ -1123,9 +1314,10 @@ test("individual and bulk reminders preview eligibility and prevent overlapping 
 });
 
 test("campaign cancellation preserves uncertain outcomes and definite failures can be retried explicitly", async ({
-  request,
+  page,
   baseURL,
 }) => {
+  const request = page.request;
   const origin = baseURL!;
   await wedding(request, origin);
   const ceremony = await event(request, origin, "Reception");
@@ -1189,6 +1381,37 @@ test("campaign cancellation preserves uncertain outcomes and definite failures c
   await expect
     .poll(async () => (await read(another.id)).retryableFailedCount)
     .toBe(1);
+  await page.goto("/invitations");
+  await page.getByRole("button", { name: "Email campaigns" }).click();
+  const views = page.getByRole("button", { name: "View campaign" });
+  await expect(views).toHaveCount(2);
+  await views.first().click();
+  const completeFailure = Promise.withResolvers<void>();
+  await page.route(
+    `**/api/v1/email-campaigns/${another.id}/retry`,
+    async (route) => {
+      await completeFailure.promise;
+      await route.fulfill({
+        status: 409,
+        json: {
+          error: { message: "The selected campaign could not be retried." },
+        },
+      });
+    },
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Retry eligible failures" }).click();
+  try {
+    await expect(views.last()).toBeDisabled();
+  } finally {
+    completeFailure.resolve();
+  }
+  const campaignError = page.getByRole("alert").filter({
+    hasText: "The selected campaign could not be retried.",
+  });
+  await expect(campaignError).toBeVisible();
+  await views.last().click();
+  await expect(campaignError).toHaveCount(0);
   expect(
     (
       await request.post(

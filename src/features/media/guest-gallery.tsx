@@ -1,4 +1,6 @@
 "use client";
+
+import { notify } from "@/components/notifications";
 /* eslint-disable @next/next/no-img-element -- Keep signed private images off the image optimization proxy. */
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -62,7 +64,6 @@ export function GuestGallery({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [photo, setPhoto] = useState<PublicPhoto>();
   const [report, setReport] = useState(false);
 
@@ -92,7 +93,7 @@ export function GuestGallery({ token }: { token: string }) {
     if (busy) return;
     setBusy(true);
     setError("");
-    setNotice("");
+
     try {
       await operation();
     } catch (failure) {
@@ -139,7 +140,7 @@ export function GuestGallery({ token }: { token: string }) {
       );
       setReport(false);
       setPhoto(undefined);
-      setNotice("Photo report sent.");
+      notify("Photo report sent.");
     });
   }
   return (
@@ -155,11 +156,6 @@ export function GuestGallery({ token }: { token: string }) {
         {!photo && error && (
           <p role="alert" className="workspace-card text-sm text-destructive">
             {error}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="workspace-card text-sm">
-            {notice}
           </p>
         )}
         {gallery && (

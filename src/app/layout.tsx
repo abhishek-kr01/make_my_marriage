@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+import { Notifications } from "@/components/notifications";
 import { RegisterApp } from "@/features/support/install-app";
 
 import "./globals.css";
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={cn(geist.variable, fraunces.variable)}>
       <body>
         {children}
+        <Notifications />
         <RegisterApp />
       </body>
     </html>

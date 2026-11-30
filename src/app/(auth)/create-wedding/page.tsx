@@ -24,7 +24,7 @@ export default async function CreateWeddingPage() {
     );
   const access = await weddingAccess(account.user.id);
   return (
-    <OnboardingFrame>
+    <OnboardingFrame accountId={account.user.id}>
       {access.kind === "unavailable" ? (
         <WorkspaceUnavailable />
       ) : access.kind === "ready" ? (

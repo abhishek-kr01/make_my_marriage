@@ -9,6 +9,41 @@ test.skip(
   "Requires an isolated MongoDB replica set",
 );
 
+test("hides a signed-in profile when the browser switches accounts", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const firstEmail = `organizer-${randomUUID()}@example.invalid`;
+  const secondEmail = `organizer-${randomUUID()}@example.invalid`;
+  const headers = { Origin: baseURL! };
+  for (const [actor, email] of [
+    [page.request, firstEmail],
+    [request, secondEmail],
+  ] as const) {
+    const signup = await actor.post(`${api}/signup`, {
+      headers,
+      data: { email, name: "Test Organizer", password },
+    });
+    expect(signup.status()).toBe(201);
+  }
+  await page.goto("/account");
+  await expect(page.getByRole("heading", { name: "My profile" })).toBeVisible();
+  expect(
+    (
+      await page.request.post(`${api}/login`, {
+        headers,
+        data: { email: secondEmail, password },
+      })
+    ).status(),
+  ).toBe(200);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page).toHaveURL(/\/welcome$/);
+  await expect(page.getByRole("heading", { name: "My profile" })).toHaveCount(
+    0,
+  );
+});
+
 test("registers from the homepage, restores a session, and signs out", async ({
   page,
   request,
@@ -197,7 +232,12 @@ test("bounds a stalled refresh without replaying the cookie", async ({
   const context = page.context();
   await context.addInitScript(() => {
     const timeout = AbortSignal.timeout.bind(AbortSignal);
-    AbortSignal.timeout = (ms) => timeout(ms === 20_000 ? 1_000 : ms);
+    AbortSignal.timeout = (ms) =>
+      timeout(
+        ms === 20_000 && !localStorage.getItem("test-normal-refresh-timeout")
+          ? 1_000
+          : ms,
+      );
   });
   const cookies = await context.cookies();
   const access = cookies.find(({ name }) => name === "mmm_access");
@@ -243,10 +283,23 @@ test("bounds a stalled refresh without replaying the cookie", async ({
     await otherTab.close();
   }
 
+  // Only the intentionally stalled request should use the shortened deadline.
+  await page.evaluate(() =>
+    localStorage.setItem("test-normal-refresh-timeout", "1"),
+  );
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/welcome$/);
+  await context.route(
+    `**${api}/refresh`,
+    async (route) => {
+      // A slow healthy refresh can exceed the first request's test deadline.
+      await new Promise((resolve) => setTimeout(resolve, 1_250));
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await context.clearCookies({ name: "mmm_access" });
   await page.reload();
   await expect(

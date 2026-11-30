@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { notify } from "@/components/notifications";
 import { GuestDialog } from "@/features/guests/guest-dialog";
 import { mediaRequest, uploadImage } from "@/features/media/media-client";
 import { primary, secondary } from "@/features/organizers/organizer-client";
@@ -35,8 +36,7 @@ export function WeddingSettings({
   const [pending, setPending] = useState("");
   const [feedback, setFeedback] = useState<{
     section: string;
-    error?: string;
-    notice?: string;
+    error: string;
   }>();
   const [confirm, setConfirm] = useState<"completion" | "rsvp">();
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -62,7 +62,7 @@ export function WeddingSettings({
     setPending(section);
     try {
       setSaved(await run());
-      setFeedback({ section, notice });
+      notify(notice);
       setConfirm(undefined);
       router.refresh();
     } catch (error) {
@@ -84,13 +84,9 @@ export function WeddingSettings({
   }
   function feedbackFor(section: string) {
     if (feedback?.section !== section) return null;
-    return feedback.error ? (
+    return (
       <p role="alert" className="text-sm text-destructive">
         {feedback.error}
-      </p>
-    ) : (
-      <p role="status" className="text-sm text-primary">
-        {feedback.notice}
       </p>
     );
   }
@@ -123,10 +119,8 @@ export function WeddingSettings({
         ? Number(text("estimate"))
         : null;
     if (!Object.keys(input).length) {
-      setFeedback({
-        section: "details",
-        notice: "Wedding details are up to date.",
-      });
+      setFeedback(undefined);
+      notify("Wedding details are up to date.", "info");
       return;
     }
     void save("details", () => patch("", input), "Wedding details saved.");

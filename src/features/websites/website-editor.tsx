@@ -1,5 +1,7 @@
 "use client";
 
+import { notify } from "@/components/notifications";
+
 import { WorkspacePageHeader } from "@/features/weddings/workspace-page-header";
 
 import { useState, type FormEvent } from "react";
@@ -65,14 +67,15 @@ export function WebsiteEditor({
   const [dialog, setDialog] = useState<"preview" | "publish" | "unpublish">();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<{ message: string; code?: string }>();
-  const [notice, setNotice] = useState("");
+  const [reviewRevision, setReviewRevision] = useState(false);
   const [coverFile, setCoverFile] = useState<File>();
   const dirty = JSON.stringify(saved) !== JSON.stringify(draft);
 
   async function apply(action: () => Promise<void>) {
     setPending(true);
     setError(undefined);
-    setNotice("");
+    setReviewRevision(false);
+
     try {
       await action();
     } catch (reason) {
@@ -104,7 +107,7 @@ export function WebsiteEditor({
       );
       await sync(data);
       setChoosing(false);
-      setNotice("Website draft created.");
+      notify("Website draft created.");
     });
   }
   function setCustom<K extends keyof WebsiteDto["customization"]>(
@@ -156,7 +159,7 @@ export function WebsiteEditor({
         patch,
       );
       await sync(data);
-      setNotice("Website changes saved.");
+      notify("Website changes saved.");
     });
   }
   function uploadCover(file: File) {
@@ -175,7 +178,7 @@ export function WebsiteEditor({
       );
       await sync(data);
       setCoverFile(undefined);
-      setNotice("Cover image saved.");
+      notify("Cover image saved.");
     });
   }
   function changePublication() {
@@ -189,7 +192,7 @@ export function WebsiteEditor({
       );
       setDialog(undefined);
       await sync(data);
-      setNotice(
+      notify(
         action === "publish" ? "Website published." : "Website unpublished.",
       );
     });
@@ -227,44 +230,48 @@ export function WebsiteEditor({
       } satisfies PublicWebsite)
     : null;
 
-  const problem = error && (
-    <div className="space-y-2 rounded-lg border border-destructive/35 bg-card p-4 text-sm">
-      <p role="alert" className="text-destructive">
-        {error.message}
-      </p>
-      {error.code === "REVISION_CONFLICT" && (
-        <button
-          type="button"
-          className={secondary}
-          disabled={pending}
-          onClick={() =>
-            void apply(async () => {
-              const { data } = await organizerRequest<{
-                data: WebsiteDto | null;
-              }>(endpoint);
-              if (!data) throw new Error("The website draft is unavailable.");
-              setSaved(data);
-              setDraft((current) =>
-                current
-                  ? {
-                      ...current,
-                      slug: data.publishedAt ? data.slug : current.slug,
-                      publishedAt: data.publishedAt,
-                      status: data.status,
-                      revision: data.revision,
-                    }
-                  : data,
-              );
-              setNotice(
-                "Latest revision loaded. Review your edits before saving again.",
-              );
-            })
-          }
-        >
-          Load latest revision and keep edits
-        </button>
-      )}
-    </div>
+  const problem = reviewRevision ? (
+    <p role="status" className="rounded-lg border bg-card p-4 text-sm">
+      Latest revision loaded. Review your edits before saving again.
+    </p>
+  ) : (
+    error && (
+      <div className="space-y-2 rounded-lg border border-destructive/35 bg-card p-4 text-sm">
+        <p role="alert" className="text-destructive">
+          {error.message}
+        </p>
+        {error.code === "REVISION_CONFLICT" && (
+          <button
+            type="button"
+            className={secondary}
+            disabled={pending}
+            onClick={() =>
+              void apply(async () => {
+                const { data } = await organizerRequest<{
+                  data: WebsiteDto | null;
+                }>(endpoint);
+                if (!data) throw new Error("The website draft is unavailable.");
+                setSaved(data);
+                setDraft((current) =>
+                  current
+                    ? {
+                        ...current,
+                        slug: data.publishedAt ? data.slug : current.slug,
+                        publishedAt: data.publishedAt,
+                        status: data.status,
+                        revision: data.revision,
+                      }
+                    : data,
+                );
+                setReviewRevision(true);
+              })
+            }
+          >
+            Load latest revision and keep edits
+          </button>
+        )}
+      </div>
+    )
   );
 
   return (
@@ -304,11 +311,6 @@ export function WebsiteEditor({
           )
         }
       />
-      {notice && (
-        <p role="status" className="rounded-lg border bg-card p-3 text-sm">
-          {notice}
-        </p>
-      )}
       {!dialog && problem}
       {!saved && !choosing && (
         <section className="grid gap-5 rounded-2xl border bg-card p-6 md:grid-cols-2 md:p-9">
@@ -399,7 +401,7 @@ export function WebsiteEditor({
                           new URL("/w/" + saved.slug, window.location.origin)
                             .href,
                         );
-                        setNotice("Public link copied.");
+                        notify("Public link copied.");
                       })
                     }
                   >

@@ -1,5 +1,7 @@
 "use client";
 
+import { notify } from "@/components/notifications";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { GuestDialog } from "@/features/guests/guest-dialog";
@@ -105,7 +107,6 @@ export function PlatformConsole({
   const [action, setAction] = useState<Action>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -131,7 +132,7 @@ export function PlatformConsole({
   async function run(work: () => Promise<void>) {
     setBusy(true);
     setError("");
-    setNotice("");
+
     try {
       await work();
     } catch (failure) {
@@ -149,7 +150,7 @@ export function PlatformConsole({
     setView(value);
     setListing(undefined);
     setError("");
-    setNotice("");
+
     setFilter("");
     setPage(1);
   }
@@ -202,7 +203,7 @@ export function PlatformConsole({
       }
       setAction(undefined);
       setVersion((value) => value + 1);
-      setNotice("Change saved.");
+      notify("Change saved.");
     });
   }
   function reloadUsage(event: FormEvent<HTMLFormElement>) {
@@ -254,11 +255,6 @@ export function PlatformConsole({
       {!action && error && (
         <p role="alert" className="workspace-card text-sm text-destructive">
           {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="workspace-card text-sm">
-          {notice}
         </p>
       )}
       <section className="workspace-card space-y-4">

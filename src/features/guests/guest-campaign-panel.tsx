@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { notify } from "@/components/notifications";
 import { accountInputClass } from "@/features/auth/auth-fields";
 import {
   organizerRequest,
@@ -16,7 +17,10 @@ import type {
 } from "@/shared/contracts/guest-mail";
 import { titleCase } from "@/features/planning/planning-display";
 import { guestDescription } from "./guest-display";
-import { emailFailureMessage } from "@/shared/contracts/email-delivery";
+import {
+  emailDeliveryLabels,
+  emailFailureMessage,
+} from "@/shared/contracts/email-delivery";
 
 const base = "/api/v1/email-campaigns";
 export async function queueGuestCampaign(
@@ -51,7 +55,7 @@ export const invitationEmailReasons: Record<string, string> = {
     "The previous email outcome is uncertain. Check its campaign before sending again.",
   EMAIL_FAILED:
     "The invitation email failed. Check its campaign for retry options.",
-  ALREADY_EMAILED: "An invitation email has already been sent.",
+  ALREADY_EMAILED: "The provider already accepted an invitation email.",
   READY_TO_ISSUE: "Ready to generate a link.",
   REMINDERS_OPTED_OUT: "The guest opted out of email reminders.",
   RSVP_ALREADY_RECORDED: "The guest has already responded.",
@@ -343,6 +347,7 @@ export function GuestCampaignPanel() {
   const [records, setRecords] = useState<Delivery[]>();
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -372,10 +377,10 @@ export function GuestCampaignPanel() {
         );
         setTotalPages(campaigns.meta.totalPages);
         setRecords(detail?.[1].data);
-        setError("");
+        setLoadError("");
       } catch (problem) {
         if (mounted)
-          setError(
+          setLoadError(
             problem instanceof Error
               ? problem.message
               : "Unable to load campaigns.",
@@ -391,7 +396,7 @@ export function GuestCampaignPanel() {
   }, [active, page, version]);
   const current = rows?.find((row) => row.id === active);
   async function change(action: "continue" | "retry" | "cancel") {
-    if (!active) return;
+    if (!active || pending) return;
     setError("");
     setPending(true);
     try {
@@ -402,6 +407,14 @@ export function GuestCampaignPanel() {
       );
       setVersion((value) => value + 1);
       setConfirm(false);
+      notify(
+        {
+          continue: "Processing requested.",
+          retry: "Eligible email retries queued.",
+          cancel: "Unsent email cancellation requested.",
+        }[action],
+        "info",
+      );
     } catch (problem) {
       setError(
         problem instanceof Error
@@ -414,10 +427,10 @@ export function GuestCampaignPanel() {
   }
   return (
     <div className="space-y-4">
-      {error && (
+      {loadError && (
         <div className="space-y-2">
           <p role="alert" className="text-destructive">
-            {error}
+            {loadError}
           </p>
           <button
             className={secondary}
@@ -427,7 +440,7 @@ export function GuestCampaignPanel() {
           </button>
         </div>
       )}
-      {!rows && !error && <p role="status">Loading campaigns…</p>}
+      {!rows && !loadError && <p role="status">Loading campaigns…</p>}
       {rows?.length === 0 && (
         <p className="rounded-lg border bg-card p-4">No email campaigns yet.</p>
       )}
@@ -446,10 +459,12 @@ export function GuestCampaignPanel() {
             <button
               className={secondary}
               aria-pressed={row.id === active}
+              disabled={pending}
               onClick={() => {
                 setActive(row.id);
                 setRecords(undefined);
                 setConfirm(false);
+                setError("");
               }}
             >
               View campaign
@@ -461,7 +476,7 @@ export function GuestCampaignPanel() {
         <div className="flex items-center gap-2">
           <button
             className={secondary}
-            disabled={page <= 1}
+            disabled={pending || page <= 1}
             onClick={() => setPage(page - 1)}
           >
             Previous
@@ -471,7 +486,7 @@ export function GuestCampaignPanel() {
           </span>
           <button
             className={secondary}
-            disabled={page >= totalPages}
+            disabled={pending || page >= totalPages}
             onClick={() => setPage(page + 1)}
           >
             Next
@@ -486,13 +501,18 @@ export function GuestCampaignPanel() {
           <ul className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
             {Object.entries(current.counts).map(([status, count]) => (
               <li key={status} className="rounded-md border p-2">
-                {titleCase(status)} · {count}
+                {emailDeliveryLabels[status as DeliveryState]} · {count}
               </li>
             ))}
           </ul>
           {current.nextAttemptAt && (
             <p className="text-sm text-muted-foreground">
               Next attempt · {new Date(current.nextAttemptAt).toLocaleString()}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="text-destructive">
+              {error}
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -552,7 +572,7 @@ export function GuestCampaignPanel() {
                     {row.recipientEmail || "Email unavailable"}
                   </span>
                   <span>
-                    {titleCase(row.status)}
+                    {emailDeliveryLabels[row.status]}
                     {row.failureCode &&
                       " · " +
                         (emailFailureMessage(row.failureCode) ??

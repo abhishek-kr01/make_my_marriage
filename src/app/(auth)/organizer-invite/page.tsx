@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function OrganizerInvitePage() {
   return (
-    <AuthEntry>
+    <AuthEntry showSample={false}>
       <InvitationEntry />
     </AuthEntry>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { notify } from "@/components/notifications";
 import { mediaRequest } from "@/features/media/media-client";
 import { primary } from "@/features/organizers/organizer-client";
 
@@ -8,15 +9,12 @@ const field = "field-control mt-1 block w-full rounded-md border bg-card px-3";
 
 export function ReportForm({ organizer }: { organizer: boolean }) {
   const [pending, setPending] = useState(false);
-  const [feedback, setFeedback] = useState<{
-    sent?: boolean;
-    error?: string;
-  }>();
+  const [errorMessage, setErrorMessage] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    setFeedback(undefined);
+    setErrorMessage("");
     setPending(true);
     try {
       await mediaRequest(
@@ -30,14 +28,13 @@ export function ReportForm({ organizer }: { organizer: boolean }) {
         !organizer,
       );
       form.reset();
-      setFeedback({ sent: true });
+      notify("Report received.");
     } catch (error) {
-      setFeedback({
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unable to submit this report.",
-      });
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to submit this report.",
+      );
     } finally {
       setPending(false);
     }
@@ -68,14 +65,9 @@ export function ReportForm({ organizer }: { organizer: boolean }) {
         Contact email (optional)
         <input type="email" name="email" maxLength={254} className={field} />
       </label>
-      {feedback?.sent && (
-        <p role="status" className="text-sm text-primary">
-          Report received.
-        </p>
-      )}
-      {feedback?.error && (
+      {errorMessage && (
         <p role="alert" className="text-sm text-destructive">
-          {feedback.error}
+          {errorMessage}
         </p>
       )}
       <button className={primary} disabled={pending}>

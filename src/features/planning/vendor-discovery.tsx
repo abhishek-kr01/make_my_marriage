@@ -1,5 +1,7 @@
 "use client";
 
+import { notify } from "@/components/notifications";
+
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
@@ -28,7 +30,6 @@ export function VendorDiscovery({
   const [selected, setSelected] = useState<PlaceResult>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [eventId, setEventId] = useState("");
   const [cityInput, setCityInput] = useState("");
   const [position, setPosition] = useState<{
@@ -40,7 +41,7 @@ export function VendorDiscovery({
 
   async function run(work: () => Promise<void>) {
     setError("");
-    setNotice("");
+
     setBusy(true);
     try {
       await work();
@@ -119,7 +120,7 @@ export function VendorDiscovery({
         googlePlaceId: selected.placeId,
       });
       setSelected(undefined);
-      setNotice("Vendor added to My vendors.");
+      notify("Vendor added to My vendors.");
     });
   }
   return (
@@ -142,11 +143,6 @@ export function VendorDiscovery({
       {!selected && error && (
         <p role="alert" className="workspace-card text-sm text-destructive">
           {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="workspace-card text-sm">
-          {notice}
         </p>
       )}
       <form className="workspace-card" onSubmit={search}>

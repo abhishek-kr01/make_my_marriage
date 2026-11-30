@@ -1,3 +1,20 @@
+import type { DeliveryState } from "./guest-mail";
+import type { OrganizerEmailStatus } from "./organizers";
+
+export const emailDeliveryLabels: Record<
+  DeliveryState | OrganizerEmailStatus,
+  string
+> = {
+  PENDING: "Queued",
+  SENDING: "Sending",
+  ACCEPTED: "Accepted by email provider",
+  DELIVERED: "Delivered",
+  BOUNCED: "Bounced",
+  FAILED: "Delivery failed",
+  SKIPPED: "Delivery skipped",
+  UNKNOWN: "Delivery unconfirmed",
+};
+
 const providerFailureMessages: Record<string, string> = {
   PROVIDER_TEST_RECIPIENT_RESTRICTED:
     "The test sender can only email the provider account owner. Ask support to configure a verified sender domain.",

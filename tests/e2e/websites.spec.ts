@@ -606,6 +606,28 @@ test("organizer editor, theme samples, publication and stream editing fit respon
       }
     }
     await page.getByRole("button", { name: "Review and publish" }).click();
+    const current = await updated(page.request);
+    expect(
+      (
+        await page.request.patch(
+          api + "/websites/current",
+          write({
+            slug: "reviewed-" + randomUUID().slice(0, 8),
+            expectedRevision: current.revision,
+          }),
+        )
+      ).status(),
+    ).toBe(200);
+    const publishDialog = page.getByRole("dialog");
+    await publishDialog
+      .getByRole("button", { name: "Publish website", exact: true })
+      .click();
+    await publishDialog
+      .getByRole("button", { name: "Load latest revision and keep edits" })
+      .click();
+    await expect(publishDialog.getByRole("status")).toHaveText(
+      "Latest revision loaded. Review your edits before saving again.",
+    );
     await page
       .getByRole("button", { name: "Publish website", exact: true })
       .click();

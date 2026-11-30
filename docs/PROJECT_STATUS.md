@@ -220,5 +220,5 @@ Phase 0 and Milestones 1A, 1B, and 2 are approved. Milestone 3 passed local veri
 
 ### 1 December 2026 — Protected production branch workflow
 
-- GitHub’s renamed `main` branch is the default at `816b4d0`. Development continues from that commit on a new `dev` branch. GitHub protection requires an approved pull request, the up-to-date `validate` check, and resolved conversations on `main`.
+- GitHub’s renamed `main` branch is the default at `816b4d0`. Development continues from that commit on a new `dev` branch. GitHub protection requires a pull request, an up-to-date branch with the `validate` check passing, and resolved conversations on `main`. The required reviewer count is zero during solo development. Force pushes and deletion are blocked, including for administrators.
 - The workflow checks that production PRs originate from this repository’s `dev`. The Vercel configuration permits automated Git deployments from `main` only. The repository configuration reaches production through an approved PR. Existing hosted release considerations still apply.

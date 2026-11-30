@@ -6,7 +6,7 @@ The public homepage and process liveness endpoint at `GET /api/health` run witho
 
 ## Branches and releases
 
-Work on `dev` and push development changes to `origin/dev`. GitHub runs `validate` on pushes and pull requests targeting `dev` or `main`. For production, open a pull request from this repository’s `dev` to `main`. Keep the branch up to date and merge only after `validate` succeeds, a reviewer approves, conversations are resolved, and the production release is explicitly approved. Use a merge commit to preserve the shared branch history, then merge `origin/main` back into `dev` before continuing development.
+Work on `dev` and push development changes to `origin/dev`. GitHub runs `validate` on pushes and pull requests targeting `dev` or `main`. For production, open a pull request from this repository’s `dev` to `main`. Keep the branch up to date and merge only after `validate` succeeds, conversations are resolved, and the production release is explicitly approved. GitHub requires zero reviewer approvals during solo development. Use a merge commit to preserve the shared branch history, then merge `origin/main` back into `dev` before continuing development.
 
 In Vercel, the production environment must track `main`. The repository’s `vercel.json` allows automatic Git deployments from `main` only and leaves the existing job schedule in place. The updated repository configuration reaches `main` through the first approved release PR. For the project settings and remaining hosted checks, see [Production readiness](docs/PRODUCTION_READINESS.md).
 

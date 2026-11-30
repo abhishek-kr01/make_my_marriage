@@ -4,7 +4,7 @@ Review date 29 November 2026.
 
 ## Release decision
 
-Keep the application in development review until the hosted release gates below are satisfied. GitHub’s default branch is `main`. Production updates require a reviewed `dev` → `main` pull request, successful GitHub Actions validation, and explicit release approval.
+Keep the application in development review until the hosted release gates below are satisfied. GitHub’s default branch is `main`. Production updates require a `dev` → `main` pull request, successful GitHub Actions validation, and explicit release approval.
 
 Use the [PRD release checklist](PRD.md), [System design release conditions](SYSTEM_DESIGN.md), [Database lifecycle design](DATABASE_DESIGN.md), [API specification](API_SPECIFICATION.md), [Approved clarifications](APPROVED_CLARIFICATIONS.md), and [repository UI standards](../AGENTS.md) as the approval criteria.
 
@@ -98,7 +98,7 @@ The public YouTube reference embed returned HTTP 200 in Chromium. Playback remai
 
 ## Approvals and release sequence
 
-GitHub protection for `main` requires at least one approval, a fresh review after changes, approval of the latest push by someone other than its author, an up-to-date branch with the `validate` check passing, and resolved conversations. These rules apply to administrators. The validation workflow checks that a production PR comes from this repository’s `dev`. The repository currently has one person with write access. Add an independent reviewer with write access before the first release PR.
+GitHub protection for `main` requires a pull request, an up-to-date branch with the `validate` check passing, and resolved conversations. It blocks force pushes and branch deletion, and applies to administrators. GitHub requires zero reviewer approvals during solo development. The validation workflow checks that a production PR comes from this repository’s `dev`.
 
 In Vercel, confirm **Project Settings → Environments → Production → Branch Tracking** is set to `main`. The branch allowlist in `vercel.json` arrives on `main` through the first approved release PR. Preserve the existing domain, production variables, database, and schedule. Before approving the PR merge, confirm the release is ready because a merge to the tracked branch can deploy automatically.
 

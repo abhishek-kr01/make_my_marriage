@@ -195,3 +195,15 @@ Phase 0 and Milestones 1A, 1B, and 2 are approved. Milestone 3 passed local veri
 - Lint, formatting, TypeScript, the Turbopack production build and five unit tests passed. All 62 Chromium regressions passed with isolated fixtures, and all 26 public, planning, and workspace navigation regressions passed again after the final mobile navigation adjustment.
 - A throttled mobile lab run measured LCP at 1.30 seconds for home and 0.85 seconds for sign-in, with CLS at 0.059 and 0.084 respectively. Physical devices, screen readers, field Core Web Vitals, and hosted release checks remain unverified for this change.
 - Follow-up review fixed clipping inside populated printable schedule date fields. Chromium verified every date segment at all eight standard widths and at 320px and 390px with 200% text. Date filtering and print layout passed on the rebuilt app.
+
+### 30 November 2026 — Milestone 7 hosted acceptance in progress
+
+- Verified public availability and exercised isolated hosted workflows for accounts, the dashboard, planning, guest RSVP, reports and website publication. Tracked development was at `d509718`. The live homepage lacked its skip link, and Vercel source metadata is required to confirm the deployed revision.
+- Hosted email rejected approved test recipients under the Resend test-sender policy. Hosted R2 issued upload grants but Chromium reported a missing allow-origin header on the upload preflight. Milestone 7 remains open for provider correction and recheck, deployment identification, and scheduler and webhook verification. See the [hosted acceptance evidence](PRODUCTION_READINESS.md#milestone-7-hosted-acceptance).
+- Prepared a 15-minute Vercel Schedule for the existing authenticated background-job route. The Vercel configuration schema and all 10 local organizer and password-recovery browser regressions passed. Schedule activation and hosted execution remain pending. Hobby jitter means password recovery still cannot rely on the schedule to retry before a link expires.
+- Google Places and RSVP confirmation emails remain deferred.
+
+### 1 December 2026 — Milestone 7 scheduler configuration revalidated
+
+- Reviewed the pending hosted acceptance notes and scheduler configuration. Vercel schema validation, ESLint, formatting, TypeScript, the default Turbopack production build, five unit tests and ten organizer and password-recovery browser tests passed. Browser tests used isolated MongoDB and email fixtures.
+- Hosted deployment identity, schedule activation and execution, Resend delivery and webhook reconciliation, and R2 upload and cleanup still require verification. The 15-minute Hobby jitter remains a release consideration for retries on expiring links.

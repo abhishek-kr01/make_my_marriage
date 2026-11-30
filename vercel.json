@@ -1,5 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "process-background-jobs": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/internal/jobs/process",
+      "requestMethod": "GET"
+    }
+  },
   "git": {
     "deploymentEnabled": {
       "dev": false

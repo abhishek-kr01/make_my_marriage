@@ -314,9 +314,20 @@ export const processJobs = endpoint(
     const organizerEnabled = Boolean(organizerEmailConfig());
     const guestEnabled = Boolean(guestEmailConfig());
     const mediaEnabled = privateStorageAvailable();
+    // Share the route budget with email work instead of adding time after it.
+    const lifecycle = processLifecycleDeletion().then(
+      (stats) => {
+        if (stats.claimed) console.info("Lifecycle cleanup run", stats);
+      },
+      (error: unknown) => {
+        console.error("Lifecycle cleanup run did not finish", {
+          error: error instanceof Error ? error.name : "UnknownError",
+        });
+      },
+    );
     after(async () => {
       const results = await Promise.allSettled([
-        processLifecycleDeletion(),
+        lifecycle,
         ...(mediaEnabled ? [processMediaJob(), cleanMedia()] : []),
       ]);
       for (const result of results) {

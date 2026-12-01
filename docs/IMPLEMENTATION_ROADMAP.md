@@ -16,6 +16,11 @@ This roadmap follows the [approved product scope](PRD.md#6-product-scope), [syst
 
 Each slice updates the relevant domain schema or indexes, API contract, accessible responsive UI, security tests, and project status together. Review desktop and mobile references before frontend changes. Keep visual review records and private references in the local design directory.
 
+## Hosted acceptance and operational readiness
+
+- **Milestone 7 — Hosted acceptance.** Verify the deployed organizer and guest flows, live email and webhook reconciliation, private media, complete disposable-record cleanup, automatic scheduled processing, and actual YouTube playback. Record the deployed commit, test evidence, and unresolved findings in [Production readiness](PRODUCTION_READINESS.md#milestone-7-hosted-acceptance).
+- **Milestone 8 — Operational readiness.** Complete Atlas and independent R2 backup and restore drills. Obtain approvals for privacy and terms, retention, deletion and incident policy, email safeguards, and the ownership-conflict support procedure. Keep these requirements in the controlled-beta release checklist. Google Places and RSVP confirmation emails remain deferred.
+
 Milestone 3 enforces configured RSVP deadlines and displays RSVP confirmation on the guest page. Organizer-facing deadline settings belong to Milestone 6; RSVP confirmation emails are deferred.
 
 Milestone 4 adds optional private website covers with the website editor. The Milestone 5 implementation extends private storage to shared albums, guest uploads, expense receipts, and owner-scoped profile media. It adds quota accounting and routine cleanup. Hosted R2 and processor verification remain release gates.

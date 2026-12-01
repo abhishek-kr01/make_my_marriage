@@ -67,6 +67,8 @@ npm run test:e2e
 
 Playwright serves the production build on port 3100. Run `npm run format` to apply Prettier formatting. GitHub Actions is configured to run the browser, account, recovery, and organizer collaboration suites on Linux with a disposable replica set and a local email fixture.
 
+For the lifecycle integration tests, point `LIFECYCLE_TEST_MONGODB_URI` at a disposable loopback replica set started with `--setParameter enableTestCommands=1`, then run `npm test -- tests/integration/lifecycle-cleanup.test.ts`. The suite creates its own database and uses a failpoint to verify the worker deadline. CI runs this suite against its isolated MongoDB instance.
+
 If the default build fails on Windows because Turbopack cannot create an external-package junction, run `npm run build -- --webpack` and then run Playwright against that build. CI continues to check the default build on Linux.
 
 To include the organizer account, wedding, and planning browser tests, run the suite with `AUTH_E2E=1`, `APP_ORIGIN=http://127.0.0.1:3100`, and `MONGODB_URI` pointing at a disposable test database on a replica set. The tests create accounts, sessions, weddings, and scoped planning and dashboard records.

@@ -291,6 +291,11 @@ test("bounds a stalled refresh without replaying the cookie", async ({
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/welcome$/);
+  const welcome = page.getByRole("heading", {
+    name: "Something beautiful is about to begin.",
+  });
+  // Let the post-login navigation finish before removing its access cookie.
+  await expect(welcome).toBeVisible();
   await context.route(
     `**${api}/refresh`,
     async (route) => {
@@ -302,11 +307,7 @@ test("bounds a stalled refresh without replaying the cookie", async ({
   );
   await context.clearCookies({ name: "mmm_access" });
   await page.reload();
-  await expect(
-    page.getByRole("heading", {
-      name: "Something beautiful is about to begin.",
-    }),
-  ).toBeVisible();
+  await expect(welcome).toBeVisible();
   expect(refreshRequests).toBe(2);
 });
 

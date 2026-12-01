@@ -1202,6 +1202,8 @@ For hard deletion of parent records with linked children, perform small bounded 
 
 TTL cannot implement cross-collection or R2 cascade deletion. Use application jobs and storage lifecycle rules. Document backup retention separately; deleted data may remain in protected backups until expiry and must not become accessible if restored.
 
+The lifecycle worker claims due jobs by `nextAt` and processes up to eight bounded phases within eight seconds of a scheduled invocation. Each phase handles up to 40 records. A transaction verifies the lease and commits the scoped changes with their checkpoint, or removes the parent and job together in the final phase. Waiting phases yield to other work. Failed phases retain their checkpoint and record optional attempt and error metadata with capped retry backoff. Existing job rows require no backfill. A commit interrupted by a deadline is reconciled through the persisted checkpoint or the next eligible lease.
+
 ### 11.3 Retention defaults (proposed, not launch policy)
 
 | Record | Proposed policy |

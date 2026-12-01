@@ -50,7 +50,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y mongodb-org-server mongodb-mongosh
           mkdir "$RUNNER_TEMP/mmm-mongo"
-          mongod --dbpath "$RUNNER_TEMP/mmm-mongo" --bind_ip 127.0.0.1 --port 27018 --replSet mmm-ci --logpath "$RUNNER_TEMP/mmm-mongo.log" --fork
+          mongod --dbpath "$RUNNER_TEMP/mmm-mongo" --bind_ip 127.0.0.1 --port 27018 --replSet mmm-ci --setParameter enableTestCommands=1 --logpath "$RUNNER_TEMP/mmm-mongo.log" --fork
           mongo_url='mongodb://127.0.0.1:27018/?directConnection=true&serverSelectionTimeoutMS=2000'
           mongosh "$mongo_url" --quiet --eval 'rs.initiate({_id:"mmm-ci",members:[{_id:0,host:"127.0.0.1:27018"}]})'
           for attempt in {1..20}; do
@@ -58,6 +58,10 @@ jobs:
             sleep 1
           done
           exit 1
+      - name: Test lifecycle cleanup on the isolated replica set
+        env:
+          LIFECYCLE_TEST_MONGODB_URI: mongodb://127.0.0.1:27018/?replicaSet=mmm-ci
+        run: npm test -- tests/integration/lifecycle-cleanup.test.ts
       - name: Test browser, account, recovery, organizer, guest, website and media flows
         env:
           AUTH_E2E: "1"

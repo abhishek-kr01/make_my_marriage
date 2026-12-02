@@ -1,7 +1,13 @@
+import { publicMetadata } from "@/lib/site-metadata";
 import Link from "next/link";
 import { PublicInfo } from "@/features/support/public-info";
 
-export const metadata = { title: "Terms of use | Make My Marriage" };
+export const metadata = publicMetadata({
+  path: "/terms",
+  title: "Terms of Use | Make My Marriage",
+  description:
+    "Read the Make My Marriage terms for managing a wedding workspace, sharing invitations and photos, and using third-party wedding services.",
+});
 export default function TermsPage() {
   return (
     <PublicInfo title="Terms of use">

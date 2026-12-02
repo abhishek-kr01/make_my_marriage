@@ -16,7 +16,6 @@ import { weddingDto } from "@/server/modules/weddings/wedding-service";
 
 export const metadata = {
   title: "Photo gallery | Make My Marriage",
-  robots: { index: false },
 };
 
 export default async function GalleryPage() {

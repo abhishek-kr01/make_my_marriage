@@ -1,4 +1,68 @@
 import { expect, test } from "@playwright/test";
+import sharp from "sharp";
+
+test("serves complete public sharing metadata and excludes private routes", async ({
+  request,
+}) => {
+  const origin = "https://makemymarriage.poddarji.com";
+  const headers = { "User-Agent": "LinkedInBot/1.0" };
+  const image = "/social-card-v1.png";
+  const publicPaths = ["/", "/about", "/support", "/privacy", "/terms"];
+  for (const path of publicPaths) {
+    const response = await request.get(path + "?utm_source=linkedin", {
+      headers,
+    });
+    expect(response.ok()).toBe(true);
+    const [head] = (await response.text()).split("</head>");
+    const canonical = head.match(/rel="canonical" href="([^"]+)"/)?.[1];
+    const ogUrl = head.match(/property="og:url" content="([^"]+)"/)?.[1];
+    expect(canonical).toBeTruthy();
+    expect(new URL(canonical!).href).toBe(new URL(path, origin).href);
+    expect(ogUrl).toBe(canonical);
+    expect(head).toContain('property="og:type" content="website"');
+    expect(head).toContain(`property="og:image" content="${origin}${image}"`);
+    expect(head).toContain('property="og:image:width" content="1200"');
+    expect(head).toContain('property="og:image:height" content="630"');
+    expect(head).toContain('name="twitter:card" content="summary_large_image"');
+    expect(head).toMatch(/name="description" content="[^"]{110,180}"/);
+    expect(head).not.toContain("article:published_time");
+  }
+
+  const card = await request.get(image, { headers });
+  expect(card.ok()).toBe(true);
+  expect(card.headers()["content-type"]).toBe("image/png");
+  expect(await sharp(await card.body()).metadata()).toMatchObject({
+    format: "png",
+    width: 1200,
+    height: 630,
+  });
+
+  for (const path of [
+    "/login",
+    "/organizer-invite",
+    "/reset-password",
+    "/invite",
+    "/invite/test-credential",
+    "/gallery/test-credential",
+    "/dashboard",
+    "/website-themes/modern-minimal",
+  ]) {
+    const response = await request.get(path, { headers });
+    const [head] = (await response.text()).split("</head>");
+    expect(head).toContain('name="robots" content="noindex, nofollow');
+    expect(head).not.toMatch(
+      /rel="canonical"|property="og:|name="twitter:|test-credential/,
+    );
+  }
+
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  expect(
+    [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((entry) => entry[1]),
+  ).toEqual(publicPaths.map((path) => origin + path));
+  expect(await (await request.get("/robots.txt")).text()).toContain(
+    `Sitemap: ${origin}/sitemap.xml`,
+  );
+});
 
 test("serves browser protection headers and keeps credential URLs out of referrers", async ({
   request,

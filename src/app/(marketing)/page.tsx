@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { SkipLink } from "@/components/skip-link";
+import { publicMetadata } from "@/lib/site-metadata";
 import { HomeBrand } from "./home-brand";
 import { HomeHeader } from "./home-header";
 import { HomeNavigation } from "./home-navigation";
 import { HomeGuestOnly, HomePlanningLink, HomeSession } from "./home-session";
 import { HomeFooter, HomepageSections } from "./homepage-sections";
+
+export const metadata = publicMetadata({ path: "/" });
 
 const checklist = { completed: 28, total: 42 };
 const checklistPercent = Math.round(

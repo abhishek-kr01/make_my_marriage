@@ -17,7 +17,6 @@ import { weddingDto } from "@/server/modules/weddings/wedding-service";
 
 export const metadata = {
   title: "Reports | Make My Marriage",
-  robots: { index: false },
 };
 
 const sections = [

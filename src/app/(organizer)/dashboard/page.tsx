@@ -29,7 +29,6 @@ import { formatPaise } from "@/shared/contracts/wedding-money";
 
 export const metadata = {
   title: "Wedding overview | Make My Marriage",
-  robots: { index: false },
 };
 const count = new Intl.NumberFormat("en-IN");
 const percentLabel = (value: number | null) =>

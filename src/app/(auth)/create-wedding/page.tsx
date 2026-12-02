@@ -11,7 +11,6 @@ import {
 
 export const metadata = {
   title: "Create a wedding | Make My Marriage",
-  robots: { index: false },
 };
 
 export default async function CreateWeddingPage() {

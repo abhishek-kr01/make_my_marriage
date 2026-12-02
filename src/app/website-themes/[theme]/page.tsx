@@ -3,7 +3,6 @@ import { WeddingWebsiteView } from "@/features/websites/wedding-website-view";
 import { defaultSections, websiteThemes } from "@/shared/contracts/websites";
 export const metadata = {
   title: "Wedding theme preview | Make My Marriage",
-  robots: { index: false },
 };
 const pathKey = (previewUrl: string) => previewUrl.split("/").at(-1)!;
 export function generateStaticParams() {

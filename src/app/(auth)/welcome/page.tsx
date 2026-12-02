@@ -13,7 +13,6 @@ import {
 
 export const metadata = {
   title: "Welcome | Make My Marriage",
-  robots: { index: false },
 };
 
 export default async function WelcomePage() {

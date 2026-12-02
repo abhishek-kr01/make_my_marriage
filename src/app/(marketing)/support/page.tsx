@@ -1,10 +1,16 @@
+import { publicMetadata } from "@/lib/site-metadata";
 import Link from "next/link";
 import { PublicInfo } from "@/features/support/public-info";
 import { ReportForm } from "@/features/support/report-form";
 import { InstallApp } from "@/features/support/install-app";
 import { pageAccount } from "@/server/auth/page-account";
 
-export const metadata = { title: "Help & Support | Make My Marriage" };
+export const metadata = publicMetadata({
+  path: "/support",
+  title: "Help & Support | Make My Marriage",
+  description:
+    "Get help with wedding planning, accounts and guest access. Find answers to common questions, learn how to install the app or report a concern.",
+});
 export default async function SupportPage() {
   const account = await pageAccount();
   const email = process.env.SUPPORT_EMAIL;

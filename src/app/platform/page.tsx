@@ -17,7 +17,6 @@ import { platformUsage } from "@/server/modules/platform/platform-operations";
 
 export const metadata = {
   title: "Platform operations | Make My Marriage",
-  robots: { index: false },
 };
 
 export default async function PlatformPage() {

@@ -375,6 +375,15 @@ test("public and invitation websites enforce event, livestream and cover visibil
     );
     expect(amended.status()).toBe(200);
     const publicSite = (await (await guest.get(publicPath)).json()).data;
+    const weddingPage = await guest.get(`/w/${draft.slug}`, {
+      headers: { "User-Agent": "LinkedInBot/1.0" },
+    });
+    expect(weddingPage.ok()).toBe(true);
+    const [weddingHead] = (await weddingPage.text()).split("</head>");
+    expect(weddingHead).toContain('name="robots" content="noindex, nofollow');
+    expect(weddingHead).not.toMatch(
+      /rel="canonical"|property="og:|name="twitter:|website-visibility|A private welcome|contact@example\.invalid/,
+    );
     expect(publicSite.events.map(({ name }: { name: string }) => name)).toEqual(
       ["Public reception"],
     );

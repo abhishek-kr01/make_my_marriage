@@ -1,3 +1,4 @@
+import { usesFixtureIndexes } from "@/server/database/connection";
 import "server-only";
 import {
   Types,
@@ -45,7 +46,7 @@ async function initialize(connection: Connection) {
   const db = connection.db;
   if (!db) throw authUnavailable();
   const { id, collections } = weddingPlanningMigration;
-  if (process.env.NODE_ENV === "production") {
+  if (!usesFixtureIndexes(connection)) {
     if (
       !(await db
         .collection<{ _id: string }>("schema_migrations")

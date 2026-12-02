@@ -185,15 +185,15 @@ export function WeddingSettings({
   }
 
   return (
-    <div className="workspace-page">
+    <div className="workspace-page workspace-focused">
       <WorkspacePageHeader
         title="Settings"
         description="Manage your wedding details, guest preferences and workspace access."
       />
-      <div className="grid min-w-0 grid-cols-1 items-start gap-5 @min-[52rem]:grid-cols-[13rem_minmax(0,1fr)]">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-(--workspace-section-gap) @min-[45rem]:grid-cols-[11rem_minmax(0,1fr)]">
         <nav
           aria-label="Wedding settings sections"
-          className="workspace-card flex flex-wrap gap-1 @min-[52rem]:grid @min-[52rem]:gap-0"
+          className="workspace-toolbar flex flex-wrap gap-1 @min-[45rem]:grid @min-[45rem]:gap-0"
         >
           {[
             ["#details", "Wedding details"],
@@ -211,7 +211,7 @@ export function WeddingSettings({
             </a>
           ))}
         </nav>
-        <div className="@container w-full min-w-0 max-w-4xl space-y-5">
+        <div className="@container w-full min-w-0 space-y-(--workspace-section-gap)">
           <section id="details" className="workspace-card">
             <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
               <h2 className="section-title">Wedding details</h2>

@@ -1,40 +1,70 @@
 import "server-only";
 import mongoose, { type Connection } from "mongoose";
+import { fixtureDatabaseUri } from "./database-target.mjs";
 
 const database = globalThis as typeof globalThis & {
-  mongoConnection?: ReturnType<typeof connect>;
+  mongoConnection?: {
+    uri: string;
+    fixture: boolean;
+    ready: Promise<Connection>;
+  };
+  mongoFixtureConnections?: WeakSet<Connection>;
 };
 
-async function connect() {
-  const uri = process.env.MONGODB_URI;
-  if (!uri) throw new Error("MONGODB_URI is missing");
-  const autoCreate = process.env.NODE_ENV !== "production";
+const fixtureConnections = (database.mongoFixtureConnections ??= new WeakSet());
+
+export function usesFixtureIndexes(connection: Connection) {
+  return fixtureConnections.has(connection);
+}
+
+async function connect(uri: string, fixture: boolean) {
   const connection = mongoose.createConnection(uri, {
     serverSelectionTimeoutMS: 5_000,
-    autoIndex: autoCreate,
-    autoCreate,
+    autoIndex: fixture,
+    autoCreate: fixture,
   });
   try {
-    return await connection.asPromise();
+    await connection.asPromise();
+    if (fixture) fixtureConnections.add(connection);
+    return connection;
   } catch (error) {
     await connection.close().catch(() => {});
     throw error;
   }
 }
 
-export function mongoConnection() {
-  database.mongoConnection ??= connect().catch((error) => {
-    delete database.mongoConnection;
+export async function mongoConnection() {
+  const configuredUri = process.env.MONGODB_URI;
+  if (!configuredUri) throw new Error("MONGODB_URI is missing");
+  const fixtureUri =
+    process.env.NODE_ENV === "production"
+      ? undefined
+      : fixtureDatabaseUri(configuredUri);
+  const uri = fixtureUri ?? configuredUri;
+  const fixture = Boolean(fixtureUri);
+  const previous = database.mongoConnection;
+  if (previous?.uri === uri && previous.fixture === fixture)
+    return previous.ready;
+
+  const ready = connect(uri, fixture).catch((error) => {
+    if (database.mongoConnection?.ready === ready)
+      delete database.mongoConnection;
     throw error;
   });
-  return database.mongoConnection;
+  database.mongoConnection = { uri, fixture, ready };
+  // A development environment reload can change the target without restarting Node.
+  if (previous)
+    void previous.ready
+      .then((connection) => connection.destroy())
+      .catch(() => {});
+  return ready;
 }
 
 export async function discardMongoConnection(connection: Connection) {
   const cached = database.mongoConnection;
   if (
     cached &&
-    (await cached.catch(() => undefined)) === connection &&
+    (await cached.ready.catch(() => undefined)) === connection &&
     database.mongoConnection === cached
   ) {
     delete database.mongoConnection;

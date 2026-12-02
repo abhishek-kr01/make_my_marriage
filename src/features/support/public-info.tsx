@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BrandMark } from "@/components/brand-mark";
+import { SkipLink } from "@/components/skip-link";
 
 export function PublicInfo({
   title,
@@ -11,6 +12,7 @@ export function PublicInfo({
 }) {
   return (
     <>
+      <SkipLink />
       <header className="border-b bg-card">
         <div className="public-container flex min-h-16 flex-wrap items-center justify-between gap-x-4 py-2 md:min-h-18">
           <Link
@@ -29,9 +31,17 @@ export function PublicInfo({
           </Link>
         </div>
       </header>
-      <main className="public-container max-w-(--focused-content) space-y-5 py-8 sm:space-y-6 sm:py-12">
-        <h1 className="public-title">{title}</h1>
-        <div className="space-y-4 [&_p]:reading-measure">{children}</div>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="public-container max-w-(--focused-content) space-y-6 py-8 sm:space-y-8 sm:py-12"
+      >
+        <header className="editorial-surface rounded-2xl border px-5 py-6 sm:px-8 sm:py-8">
+          <h1 className="public-title">{title}</h1>
+        </header>
+        <div className="space-y-5 leading-relaxed [&_p]:reading-measure">
+          {children}
+        </div>
       </main>
     </>
   );

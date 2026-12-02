@@ -11,6 +11,10 @@ export const publicPaths = [
   "/support",
   "/privacy",
   "/terms",
+  "/sample-wedding",
+  "/website-themes/royal-traditional",
+  "/website-themes/modern-minimal",
+  "/website-themes/floral-romance",
 ] as const;
 
 const sharingImage = {
@@ -26,7 +30,7 @@ export function publicMetadata({
   title = siteName,
   description = siteDescription,
 }: {
-  path: `/${string}`;
+  path: (typeof publicPaths)[number];
   title?: string;
   description?: string;
 }): Metadata {

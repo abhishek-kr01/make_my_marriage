@@ -2,9 +2,9 @@ import type { OrganizerRole } from "@/shared/contracts/organizers";
 
 export const organizerApi = "/api/v1/organizers";
 export const primary =
-  "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-55";
+  "workspace-button bg-primary text-primary-foreground hover:bg-primary-hover";
 export const secondary =
-  "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border bg-card px-4 py-2 text-sm font-semibold text-primary hover:bg-primary-tint disabled:cursor-not-allowed disabled:opacity-55";
+  "workspace-button border bg-card text-primary hover:border-primary/25 hover:bg-primary-tint";
 export const roleLabel = (role: OrganizerRole) =>
   role === "ADMIN" ? "Admin" : "Manager";
 export const roleDetail = (role: OrganizerRole) =>

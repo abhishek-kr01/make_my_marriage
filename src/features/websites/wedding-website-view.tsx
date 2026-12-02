@@ -169,8 +169,12 @@ export function WeddingWebsiteView({
               {site.events.map((event) => (
                 <article
                   key={event.id}
-                  className="min-w-0 rounded-xl border border-[var(--site-border)] bg-[var(--site-surface)] p-5"
+                  className="min-w-0 rounded-xl border border-[var(--site-border)] bg-[var(--site-surface)] p-4 @sm:p-5"
                 >
+                  <span
+                    aria-hidden="true"
+                    className="mb-2 block h-px w-7 bg-[var(--site-accent)]"
+                  />
                   <h3 className={`card-title ${titleFont}`}>{event.name}</h3>
                   {event.localStartDate && (
                     <p className="mt-3 flex items-start gap-2 text-sm">

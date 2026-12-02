@@ -701,6 +701,16 @@ test("organizer QR sharing and the login-free RSVP render at compact and desktop
     await expect(
       recipient.getByRole("heading", { name: "Wedding ceremony", exact: true }),
     ).toBeVisible();
+    const fragment = new URL(recipient.url()).hash;
+    const skip = recipient.getByRole("link", { name: "Skip to main content" });
+    await skip.focus();
+    await recipient.keyboard.press("Enter");
+    await expect(recipient.getByRole("main")).toBeFocused();
+    expect(new URL(recipient.url()).hash).toBe(fragment);
+    await recipient.reload();
+    await expect(
+      recipient.getByRole("heading", { name: "Wedding ceremony", exact: true }),
+    ).toBeVisible();
     await recipient
       .getByRole("button", { name: "RSVP for your group", exact: true })
       .click();
@@ -711,6 +721,9 @@ test("organizer QR sharing and the login-free RSVP render at compact and desktop
     await recipient.getByRole("button", { name: "Confirm RSVP" }).click();
     await expect(recipient.getByText("Accepted · 3 attending")).toBeVisible();
     await expect(
+      recipient.getByRole("heading", { name: "RSVP", exact: true }),
+    ).toBeFocused();
+    await expect(
       recipient
         .locator("[data-sonner-toast]")
         .filter({ hasText: "Your RSVP has been saved." }),
@@ -718,6 +731,24 @@ test("organizer QR sharing and the login-free RSVP render at compact and desktop
     await page.goto("/guests");
     await expect(
       page.getByRole("heading", { name: "Guests", exact: true }),
+    ).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 900 });
+    const filters = page.getByRole("button", { name: "Filters", exact: true });
+    await expect(filters).toHaveAttribute("aria-expanded", "false");
+    await filters.click();
+    await expect(page.getByLabel("Family side")).toBeVisible();
+    await filters.click();
+    const search = page.getByRole("searchbox", { name: "Search guests" });
+    await search.fill("unlikely unmatched fixture search");
+    await search.press("Enter");
+    await expect(
+      page.getByText("No guest groups match these filters."),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("");
+    await expect(
+      page.getByRole("region", { name: "Guest list" }),
     ).toBeVisible();
     for (const [name, target, destination] of [
       ["guests", page, "/guests"],
@@ -752,10 +783,108 @@ test("organizer QR sharing and the login-free RSVP render at compact and desktop
           });
         }
       }
+      await target.setViewportSize({ width: 320, height: 900 });
+      expect(
+        await target.evaluate(() => {
+          document.documentElement.style.fontSize = "200%";
+          const width = document.documentElement.scrollWidth;
+          document.documentElement.style.removeProperty("font-size");
+          return width;
+        }),
+      ).toBeLessThanOrEqual(320);
     }
   } finally {
     await recipient.close();
   }
+});
+
+test("search uses applied filters and clearing resets the draft across tabs", async ({
+  page,
+  baseURL,
+}) => {
+  const origin = baseURL!;
+  await wedding(page.request, origin);
+  await group(page.request, origin, [], {
+    name: "Rao family",
+    familySide: "PARTNER_ONE",
+  });
+  await group(page.request, origin, [], {
+    name: "Shah family",
+    familySide: "PARTNER_TWO",
+  });
+  await page.goto("/invitations");
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  const side = page.getByLabel("Family side");
+  await side.selectOption("PARTNER_ONE");
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  const search = page.getByRole("searchbox", { name: "Search guests" });
+  await search.fill("family");
+  const results = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname === "/api/v1/guests" &&
+      url.searchParams.get("q") === "family"
+    );
+  });
+  await search.press("Enter");
+  expect(new URL((await results).url()).searchParams.has("familySide")).toBe(
+    false,
+  );
+  await expect(
+    page.getByRole("button", { name: "Shah family", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(
+    page.getByRole("button", { name: "Shah family", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Rao family", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Email campaigns", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Invitations", exact: true }).click();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(side).toHaveValue("");
+  await expect(search).toBeFocused();
+  await search.fill("family");
+  await search.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Shah family", exact: true }),
+  ).toBeVisible();
+});
+
+test("Enter in Category applies the advanced filter and keeps the search query", async ({
+  page,
+  baseURL,
+}) => {
+  await wedding(page.request, baseURL!);
+  await group(page.request, baseURL!, [], {
+    name: "Rao family",
+    category: "Friends",
+  });
+  await group(page.request, baseURL!, [], {
+    name: "Shah family",
+    category: "Colleagues",
+  });
+  await page.goto("/guests");
+  await page.getByRole("searchbox", { name: "Search guests" }).fill("family");
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  const category = page.getByLabel("Category", { exact: true });
+  await category.fill("Friends");
+  const results = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === "/api/v1/guests" && url.searchParams.has("q");
+  });
+  await category.press("Enter");
+  const query = new URL((await results).url()).searchParams;
+  expect(query.get("q")).toBe("family");
+  expect(query.get("category")).toBe("Friends");
+  await expect(page.getByRole("button", { name: "Rao family" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Shah family" })).toHaveCount(
+    0,
+  );
 });
 
 test("Send All confirms draft issuance, then queues each eligible recipient once", async ({

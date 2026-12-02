@@ -13,6 +13,7 @@ import {
   discardMongoConnection,
   mongoConnection,
 } from "@/server/database/connection";
+import { fixtureDatabaseUri } from "@/server/database/database-target.mjs";
 import { processLifecycleDeletion } from "@/server/jobs/lifecycle-cleanup";
 
 vi.mock("server-only", () => ({}));
@@ -64,17 +65,12 @@ describe.skipIf(!replicaUri)(
   () => {
     beforeAll(async () => {
       const uri = new URL(replicaUri!);
-      if (
-        uri.protocol !== "mongodb:" ||
-        uri.hostname !== "127.0.0.1" ||
-        uri.username ||
-        uri.password ||
-        !uri.searchParams.has("replicaSet")
-      )
-        throw new Error("Lifecycle tests require a loopback replica set");
       uri.pathname = "/" + database;
       uri.searchParams.set("appName", database);
-      vi.stubEnv("MONGODB_URI", uri.toString());
+      const target = fixtureDatabaseUri(uri.href);
+      if (!target)
+        throw new Error("Lifecycle tests require a loopback replica set");
+      vi.stubEnv("MONGODB_URI", target);
       connection = await mongoConnection();
       db = connection.db!;
       if (db.databaseName !== database)

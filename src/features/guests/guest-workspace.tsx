@@ -3,10 +3,10 @@
 import { Notifications, notify } from "@/components/notifications";
 
 import { WorkspacePageHeader } from "@/features/weddings/workspace-page-header";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Ellipsis, UserPlus } from "lucide-react";
+import { Ellipsis, Search, SlidersHorizontal, UserPlus } from "lucide-react";
 import { accountInputClass } from "@/features/auth/auth-fields";
 import {
   organizerRequest,
@@ -214,7 +214,7 @@ function GuestRowMenu({
     actions.push({ label: "Revoke invitation link", action: "revoke" });
   return (
     <details
-      className="relative"
+      className="relative shrink-0"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget))
           event.currentTarget.open = false;
@@ -236,7 +236,7 @@ function GuestRowMenu({
       >
         <Ellipsis size={20} aria-hidden="true" />
       </summary>
-      <div className="absolute top-full right-0 z-20 mt-1 w-56 rounded-md border bg-card p-1 shadow-lg">
+      <div className="absolute end-0 top-full z-20 mt-1 w-56 max-w-[calc(100vw-2*var(--workspace-gutter)-1.5rem-2px)] rounded-md border bg-card p-1 shadow-lg">
         {actions.map(({ label, action }) => (
           <button
             type="button"
@@ -278,6 +278,19 @@ export function GuestWorkspace({
   const [stats, setStats] = useState(initialStats);
   const [selected, setSelected] = useState<string[]>([]);
   const [filters, setFilters] = useState<Record<string, string>>({});
+  const [filterDraft, setFilterDraft] = useState<Record<string, string>>({});
+  const [showFilters, setShowFilters] = useState(false);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const filterLabels: Record<string, string> = {
+    q: "Search",
+    category: "Category",
+    familySide: "Family side",
+    eventId: "Event",
+    invitationState: "Invitation",
+    rsvpStatus: "RSVP",
+  };
+  const appliedFilters = Object.entries(filters);
+  const extraFilterCount = appliedFilters.filter(([key]) => key !== "q").length;
   const [tab, setTab] = useState<"invitations" | "responses" | "campaigns">(
     "invitations",
   );
@@ -336,16 +349,29 @@ export function GuestWorkspace({
       setLoading(false);
     }
   }
-  function filter(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function filterField(name: string) {
+    return {
+      name,
+      value: filterDraft[name] ?? "",
+      onChange(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
+        const value = event.currentTarget.value;
+        setFilterDraft((draft) => ({ ...draft, [name]: value }));
+      },
+    };
+  }
+  function applyQuery(values: Record<string, string>) {
     const query = Object.fromEntries(
-      [...new FormData(event.currentTarget)]
-        .map(([key, value]) => [key, String(value).trim()])
+      Object.entries(values)
+        .map(([key, value]) => [key, value.trim()])
         .filter(([, value]) => value),
     );
     setFilters(query);
     setSelected([]);
     void load(query);
+  }
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    applyQuery({ ...filters, q: filterDraft.q ?? "" });
   }
   function open(value: Editor | null) {
     setDialogError("");
@@ -627,25 +653,25 @@ export function GuestWorkspace({
             </>
           ) : (
             <>
+              <button
+                className={primary + " max-sm:px-3"}
+                onClick={() => open({ type: "create" })}
+              >
+                <UserPlus size={17} aria-hidden="true" />
+                Add guest
+              </button>
               <a
-                className={secondary}
+                className={secondary + " max-sm:px-3"}
                 href={"/api/v1/reports/guests?" + new URLSearchParams(filters)}
                 download
               >
                 Export CSV
               </a>
               <button
-                className={secondary}
+                className={secondary + " max-sm:px-3"}
                 onClick={() => open({ type: "import" })}
               >
                 Import CSV
-              </button>
-              <button
-                className={primary}
-                onClick={() => open({ type: "create" })}
-              >
-                <UserPlus size={18} aria-hidden="true" />
-                Add guest
               </button>
             </>
           )
@@ -653,7 +679,7 @@ export function GuestWorkspace({
       />
       <section
         aria-label="Guest totals"
-        className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 sm:grid-cols-4 xl:gap-4"
+        className="workspace-totals order-last grid-cols-2 sm:grid-cols-4 xl:order-0"
       >
         {(
           [
@@ -668,14 +694,14 @@ export function GuestWorkspace({
             ["Confirmed attendees", stats.confirmedAttendees],
           ] as const
         ).map(([label, value]) => (
-          <div className={card} key={label}>
+          <div className="workspace-total" key={label}>
             <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="font-editorial text-2xl">{value}</p>
+            <p className="text-xl font-semibold tabular-nums">{value}</p>
           </div>
         ))}
       </section>
       {invitations && (
-        <div className="flex flex-wrap gap-2 border-b pb-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-1.5 border-b pb-3 sm:flex sm:flex-wrap sm:gap-2">
           {(
             [
               ["invitations", "Invitations"],
@@ -685,7 +711,10 @@ export function GuestWorkspace({
           ).map(([id, label]) => (
             <button
               key={id}
-              className={tab === id ? primary : secondary}
+              className={
+                (tab === id ? primary : secondary) +
+                " min-w-0 leading-tight max-sm:px-1.5"
+              }
               aria-pressed={tab === id}
               onClick={() => setTab(id)}
             >
@@ -742,95 +771,138 @@ export function GuestWorkspace({
               </ul>
             </section>
           )}
-          <form
-            key={Object.keys(filters).length ? "filters" : "clear"}
-            className={card + " flex flex-wrap items-end gap-3"}
-            onSubmit={filter}
-          >
-            <label className="block w-full min-w-0 text-sm font-semibold sm:w-64 xl:w-72">
-              Search
-              <input
-                type="search"
-                name="q"
-                className={accountInputClass}
-                maxLength={100}
-                defaultValue={filters.q}
-              />
-            </label>
-            <label className="block min-w-0 max-w-full text-sm font-semibold">
-              Category
-              <input
-                name="category"
-                className={accountInputClass}
-                maxLength={80}
-                defaultValue={filters.category}
-              />
-            </label>
-            <label className="grid max-w-full gap-1 text-sm font-semibold">
-              Family side
-              <select
-                className={selectClass}
-                name="familySide"
-                defaultValue={filters.familySide}
+          <div className={card + " space-y-3"}>
+            <form
+              className="flex flex-wrap items-center gap-2"
+              onSubmit={search}
+            >
+              <label className="min-w-[min(100%,7rem)] flex-1">
+                <span className="sr-only">Search guests</span>
+                <input
+                  type="search"
+                  {...filterField("q")}
+                  ref={searchInput}
+                  className="field-control w-full rounded-md border bg-card px-3"
+                  placeholder="Search guests"
+                  maxLength={100}
+                />
+              </label>
+              <button
+                className={secondary + " max-sm:size-11 max-sm:px-0"}
+                aria-label="Search"
+                disabled={loading}
               >
-                <option value="">All sides</option>
-                {options(familySides)}
-              </select>
-            </label>
-            <label className="grid max-w-full gap-1 text-sm font-semibold">
-              Event
-              <select
-                className={selectClass}
-                name="eventId"
-                defaultValue={filters.eventId}
-              >
-                <option value="">All events</option>
-                {events.map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid max-w-full gap-1 text-sm font-semibold">
-              Invitation status
-              <select
-                className={selectClass}
-                name="invitationState"
-                defaultValue={filters.invitationState}
-              >
-                <option value="">All invitations</option>
-                {options(invitationStates)}
-              </select>
-            </label>
-            <label className="grid max-w-full gap-1 text-sm font-semibold">
-              RSVP status
-              <select
-                className={selectClass}
-                name="rsvpStatus"
-                defaultValue={filters.rsvpStatus}
-              >
-                <option value="">All responses</option>
-                {options(rsvpStatuses)}
-              </select>
-            </label>
-            <button className={secondary} disabled={loading}>
-              Apply filters
-            </button>
-            {Object.keys(filters).length > 0 && (
+                <Search size={17} aria-hidden="true" />
+                <span className="hidden sm:inline">Search</span>
+              </button>
               <button
                 type="button"
-                className={secondary}
-                onClick={() => {
-                  setFilters({});
-                  setSelected([]);
-                  void load({});
-                }}
+                className={
+                  secondary +
+                  " max-sm:px-2.5" +
+                  (showFilters ? " bg-primary-tint" : "")
+                }
+                aria-expanded={showFilters}
+                aria-controls="guest-advanced-filters"
+                onClick={() => setShowFilters(!showFilters)}
               >
-                Clear filters
+                <SlidersHorizontal size={16} aria-hidden="true" />
+                Filters{extraFilterCount > 0 && " (" + extraFilterCount + ")"}
               </button>
+            </form>
+            <form
+              id="guest-advanced-filters"
+              onSubmit={(event) => {
+                event.preventDefault();
+                applyQuery(filterDraft);
+              }}
+              className={
+                showFilters
+                  ? "flex flex-wrap items-end gap-3 border-t pt-3"
+                  : "hidden"
+              }
+            >
+              <label className="block min-w-0 max-w-full text-sm font-semibold">
+                Category
+                <input
+                  {...filterField("category")}
+                  className={accountInputClass}
+                  maxLength={80}
+                />
+              </label>
+              <label className="grid max-w-full gap-1 text-sm font-semibold">
+                Family side
+                <select className={selectClass} {...filterField("familySide")}>
+                  <option value="">All sides</option>
+                  {options(familySides)}
+                </select>
+              </label>
+              <label className="grid max-w-full gap-1 text-sm font-semibold">
+                Event
+                <select className={selectClass} {...filterField("eventId")}>
+                  <option value="">All events</option>
+                  {events.map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid max-w-full gap-1 text-sm font-semibold">
+                Invitation status
+                <select
+                  className={selectClass}
+                  {...filterField("invitationState")}
+                >
+                  <option value="">All invitations</option>
+                  {options(invitationStates)}
+                </select>
+              </label>
+              <label className="grid max-w-full gap-1 text-sm font-semibold">
+                RSVP status
+                <select className={selectClass} {...filterField("rsvpStatus")}>
+                  <option value="">All responses</option>
+                  {options(rsvpStatuses)}
+                </select>
+              </label>
+              <button type="submit" className={secondary} disabled={loading}>
+                Apply filters
+              </button>
+            </form>
+            {appliedFilters.length > 0 && (
+              <div
+                className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+                role="group"
+                aria-label="Active filters"
+              >
+                {appliedFilters.map(([key, value]) => (
+                  <span
+                    key={key}
+                    className="max-w-full rounded-md bg-primary-tint px-2 py-1 text-primary wrap-anywhere"
+                  >
+                    {filterLabels[key]}:{" "}
+                    {key === "eventId"
+                      ? (events.find((event) => event.id === value)?.name ??
+                        "Selected event")
+                      : key === "q" || key === "category"
+                        ? value
+                        : titleCase(value)}
+                  </span>
+                ))}
+                <button
+                  type="button"
+                  className="min-h-11 rounded-md px-2 font-semibold text-primary underline underline-offset-2"
+                  onClick={() => {
+                    setFilterDraft({});
+                    applyQuery({});
+                    searchInput.current?.focus();
+                  }}
+                >
+                  Clear filters
+                </button>
+              </div>
             )}
-          </form>
+          </div>
           {error && (
             <div className={card}>
               <p role="alert" className="text-destructive">
@@ -849,9 +921,12 @@ export function GuestWorkspace({
               Loading guest groups…
             </p>
           ) : rows.data.length ? (
-            <section className="rounded-xl border bg-card">
+            <section
+              className="workspace-panel"
+              aria-label={invitations ? "Invitation recipients" : "Guest list"}
+            >
               {invitations && (
-                <label className="flex min-h-11 items-center gap-2 border-b p-3 text-sm">
+                <label className="flex min-h-11 items-center gap-2 border-b bg-background/50 px-(--workspace-inset) py-2 text-sm">
                   <input
                     type="checkbox"
                     checked={all}
@@ -869,7 +944,7 @@ export function GuestWorkspace({
               <ul className="divide-y">
                 {rows.data.map((row) => (
                   <li
-                    className="grid items-center gap-3 p-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)_auto]"
+                    className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-3 py-3 sm:px-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1fr)_auto]"
                     key={row.id}
                   >
                     <div className="flex min-w-0 items-start gap-3">
@@ -898,14 +973,14 @@ export function GuestWorkspace({
                         <button
                           type="button"
                           aria-describedby={"guest-contact-" + row.id}
-                          className="break-words text-left font-semibold hover:underline"
+                          className="inline-flex min-h-8 items-center break-words text-left font-semibold text-primary underline-offset-2 hover:underline"
                           onClick={() => history(row, "details")}
                         >
                           {row.name}
                         </button>
                         <p
                           id={"guest-contact-" + row.id}
-                          className="break-all text-sm text-muted-foreground"
+                          className="text-sm text-muted-foreground wrap-anywhere"
                         >
                           {guestDescription(row) || "No contact details"}
                         </p>
@@ -943,7 +1018,7 @@ export function GuestWorkspace({
                           : "not sent"}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2 xl:justify-end">
+                    <div className="flex min-w-0 items-center justify-between gap-2 border-t pt-2 xl:justify-end xl:border-0 xl:pt-0 [&>button]:min-w-0 [&>button]:wrap-anywhere">
                       {invitations && tab === "responses" ? (
                         <button
                           type="button"
@@ -982,7 +1057,7 @@ export function GuestWorkspace({
               </ul>
             </section>
           ) : (
-            <p className={card}>
+            <p className="workspace-empty text-sm">
               {Object.keys(filters).length
                 ? "No guest groups match these filters."
                 : "No guest groups yet. Add a guest or import a CSV."}

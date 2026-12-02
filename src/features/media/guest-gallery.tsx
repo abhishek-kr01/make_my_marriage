@@ -154,13 +154,16 @@ export function GuestGallery({ token }: { token: string }) {
       <main className="invitation-container space-y-6 py-6 sm:py-10">
         {loading && <p role="status">Loading wedding gallery…</p>}
         {!photo && error && (
-          <p role="alert" className="workspace-card text-sm text-destructive">
-            {error}
-          </p>
+          <div className="workspace-card space-y-2">
+            {!gallery && <h1 className="public-title">Gallery unavailable</h1>}
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          </div>
         )}
         {gallery && (
           <>
-            <header className="space-y-2 rounded-2xl border bg-primary-tint p-6 text-center sm:p-9">
+            <header className="editorial-surface space-y-2 rounded-t-[3rem] rounded-b-xl border p-6 text-center sm:rounded-t-[5rem] sm:p-9">
               <Heart
                 aria-hidden="true"
                 size={24}

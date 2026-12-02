@@ -1,3 +1,4 @@
+import { usesFixtureIndexes } from "@/server/database/connection";
 import "server-only";
 import type { Connection, Types } from "mongoose";
 import { AuthError, authUnavailable } from "@/server/auth/auth-errors";
@@ -30,7 +31,7 @@ export type StreamRow = Stored &
 async function initialize(connection: Connection) {
   const db = connection.db;
   if (!db) throw authUnavailable();
-  if (process.env.NODE_ENV === "production") {
+  if (!usesFixtureIndexes(connection)) {
     if (
       !(await db
         .collection<{ _id: string }>("schema_migrations")

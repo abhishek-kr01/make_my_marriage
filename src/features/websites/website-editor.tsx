@@ -313,7 +313,7 @@ export function WebsiteEditor({
       />
       {!dialog && problem}
       {!saved && !choosing && (
-        <section className="grid gap-5 rounded-2xl border bg-card p-6 md:grid-cols-2 md:p-9">
+        <section className="editorial-surface grid items-center gap-5 rounded-2xl border p-6 md:grid-cols-2 md:p-9">
           <div className="space-y-4">
             <Globe2 className="text-primary" aria-hidden="true" />
             <h2 className="section-title">
@@ -687,9 +687,9 @@ export function WebsiteEditor({
               </div>
             </form>
             <section className="min-w-0 overflow-hidden rounded-xl border bg-card">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
+              <div className="editorial-surface flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
                 <h2 className="font-semibold">Website preview</h2>
-                <div className="flex gap-1">
+                <div className="flex flex-wrap gap-1">
                   <button
                     className={secondary}
                     type="button"

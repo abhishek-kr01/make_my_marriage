@@ -71,10 +71,10 @@ export function AuthEntry({
       {showSample && (
         <aside
           aria-label="Sample wedding invitation"
-          className="hidden min-w-0 flex-col items-center justify-center gap-6 px-[var(--public-gutter)] py-12 text-center lg:flex"
+          className="hidden min-w-0 flex-col items-center justify-center gap-6 bg-linear-to-b from-primary-tint/70 to-background px-[var(--public-gutter)] py-12 text-center lg:flex"
         >
-          <div className="w-full max-w-[25rem] rounded-2xl border bg-card p-4 shadow-sm">
-            <div className="flex flex-col items-center gap-4 rounded-xl border border-accent/40 px-6 py-12">
+          <div className="editorial-surface w-full max-w-[25rem] rounded-t-[5rem] rounded-b-2xl border p-4 shadow-sm">
+            <div className="flex flex-col items-center gap-4 rounded-t-[4rem] rounded-b-xl border border-accent/45 px-6 py-12">
               <p className="grid size-11 place-items-center rounded-full border border-accent/70 bg-background font-editorial text-lg text-primary">
                 A&amp;M
               </p>

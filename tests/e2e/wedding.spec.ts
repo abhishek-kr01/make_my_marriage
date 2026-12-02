@@ -219,6 +219,14 @@ test("creates and reopens a real wedding workspace on mobile and desktop", async
   await expect(
     page.getByRole("group", { name: "Wedding countdown" }),
   ).toContainText("Wedding day is here");
+  await expect(
+    page.getByRole("link", { name: "View upcoming events" }),
+  ).toHaveText("View");
+  await page
+    .getByRole("navigation", { name: "Planning shortcuts" })
+    .getByRole("link", { name: "Open calendar" })
+    .click();
+  await expect(page).toHaveURL(/\/calendar$/);
 });
 
 test("serializes creation and keeps reads, writes and aggregates within the current wedding", async ({

@@ -7,7 +7,7 @@
 **Product baseline:** PRD v1.0, as amended by approved architecture decisions  
 **Technical baselines:** SDAD v1.0 · DDSD v1.0  
 **Architecture:** Full-stack Next.js modular monolith · Node.js · TypeScript · REST · Zod · MongoDB Atlas / Mongoose  
-**Scope:** V1 / controlled public beta
+**Scope:** V1 deployed application
 
 ---
 
@@ -1067,7 +1067,7 @@ This fragment illustrates conventions, not all TaskDTO properties. A full OpenAP
 | Data deletion | Admin/owner reauthentication, mark inaccessible first, recoverable jobs and retention |
 | Logging | Request correlation, redaction, basic server logs; no analytics or external monitoring |
 
-Rate windows and thresholds remain configurable; do not hardcode provider allowance as a customer entitlement. Apply global email budget to password recovery and organizer emails as well as guest campaigns. Never allow a user to choose the outbound sender or arbitrary email HTML. Validate webhook signature before rate/processing trust. Limit response sizes; cap list, CSV and batch body lengths before parsing. Protect media decompression and database aggregation from unbounded resource use. Validate provider-specific data storage/attribution rules before production. Maintain backup/recovery of both Atlas and R2; deletion does not guarantee instantaneous erasure from protected backups. Signed URLs remain usable until expiry. Internal cron and provider credentials require separate secrets and rotation procedures.
+Rate windows and thresholds remain configurable; do not hardcode provider allowance as a customer entitlement. Apply global email budget to password recovery and organizer emails as well as guest campaigns. Never allow a user to choose the outbound sender or arbitrary email HTML. Validate webhook signature before rate/processing trust. Limit response sizes; cap list, CSV and batch body lengths before parsing. Protect media decompression and database aggregation from unbounded resource use. Validate provider-specific data storage/attribution rules before production. Document the retention of any provider-managed copies separately from application deletion. Signed URLs remain usable until expiry. Internal cron and provider credentials require separate secrets and rotation procedures.
 
 ## 12. API acceptance and integration tests
 
@@ -1115,7 +1115,7 @@ Use Vitest with isolated MongoDB test deployment supporting transactions, route-
 | Internal | Cron without secret | Denied |
 | Privacy | Inspect public response/log/cache | No non-published organizer contacts, finance, storage keys or raw secrets |
 
-Load tests use representative 1,000 guests, 5,000 photos and bounded event/task collections; test concurrent RSVP, uploads, campaign progress and provider failures. Performance targets inherited from SDAD; not measured guarantees. Verify API body and duration constraints on target Vercel plan, region connectivity, backup restore and failure handling before actual weddings.
+Load tests use representative 1,000 guests, 5,000 photos and bounded event/task collections; test concurrent RSVP, uploads, campaign progress and provider failures. Performance targets inherited from SDAD; not measured guarantees. Verify API body and duration constraints on target Vercel plan, region connectivity and failure handling for the final deployment.
 
 ## 13. Implementation order and PRD traceability
 
@@ -1126,7 +1126,7 @@ Load tests use representative 1,000 guests, 5,000 photos and bounded event/task 
 | 3 Guests | guests/import, invitation issue/share/revoke, RSVP, email campaigns | M12–M14, M18 |
 | 4 Website | themes, website config, publish, scoped website, livestreams | M15, M17 |
 | 5 Memories | albums, gallery links, media uploads/finalize/download, reports | M16, M20 |
-| 6 Public beta | vendor discovery, exports, platform ops, provider webhooks, cron, security/load tests | M11, M19, M21 |
+| 6 Settings, reports and operations | vendor discovery, exports, platform ops, provider webhooks, cron, security/load tests | M11, M19, M21 |
 
 Landing pages, theme preview graphics, client QR generation, manual WhatsApp links, PWA install and browser print are UI responsibilities, not unnecessary database-backed endpoints. Security, permissions, tests, background durability and failure handling are implemented as each milestone needs them; do not postpone provider/webhook requirements for already released email features.
 
@@ -1152,7 +1152,7 @@ The approved product and architectural decisions remain unchanged. This API docu
 | Operator usage | Bounded operational counters; no historical analytics system |
 | OpenAPI | Full machine-readable contract generated/maintained in implementation; fragment here is illustrative |
 | Testing | Routes, DTOs and provider behaviors specified but not implemented/live-tested |
-| Pre-launch | Final quotas, retention, hosting eligibility, cron cadence, provider plans, rate limits, privacy/legal review, backup restore |
+| Completion | Final quotas, retention, hosting eligibility, cron cadence, provider plans, rate limits, privacy/legal review and the deployed acceptance checks |
 
 Potential refinements requiring no new V1 infrastructure: use scoped cookies for clean guest URLs if necessary; add durable generic idempotency keys only if observed retry patterns justify it. These are not hidden requirements. All decisions must respect approved exclusions (no Redis, analytics, mandatory signup verification or manual moderation).
 

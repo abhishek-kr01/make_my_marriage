@@ -1,7 +1,10 @@
 import "server-only";
 import type { Connection, Types } from "mongoose";
 import { authUnavailable } from "@/server/auth/auth-errors";
-import { mongoConnection } from "@/server/database/connection";
+import {
+  usesFixtureIndexes,
+  mongoConnection,
+} from "@/server/database/connection";
 import { organizerCollaborationMigration } from "@/server/database/migrations/003-organizer-collaboration.mjs";
 import type {
   InvitationStatus,
@@ -95,7 +98,7 @@ async function initialize(connection: Connection) {
   const db = connection.db;
   if (!db) throw authUnavailable();
   const { id, collections } = organizerCollaborationMigration;
-  if (process.env.NODE_ENV === "production") {
+  if (!usesFixtureIndexes(connection)) {
     if (
       !(await db
         .collection<{ _id: string }>("schema_migrations")

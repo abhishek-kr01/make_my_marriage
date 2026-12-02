@@ -32,11 +32,11 @@ export function GuestDialog({
         if (!pending) close();
       }}
       className={cn(
-        "dialog-panel rounded-xl border bg-card text-foreground shadow-xl backdrop:bg-foreground/45",
+        "dialog-panel workspace-dialog",
         wide && "dialog-panel-wide",
       )}
     >
-      <div className="mb-4 flex items-center justify-between gap-2">
+      <div className="workspace-dialog-header">
         <h2 id="guest-dialog-title" className="dialog-title">
           {title}
         </h2>

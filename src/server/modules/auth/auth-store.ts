@@ -1,7 +1,13 @@
 import "server-only";
-import { Schema, type InferSchemaType, type Types } from "mongoose";
+import {
+  Schema,
+  type Connection,
+  type InferSchemaType,
+  type Types,
+} from "mongoose";
 import { authUnavailable } from "@/server/auth/auth-errors";
 import {
+  usesFixtureIndexes,
   discardMongoConnection,
   mongoConnection,
 } from "@/server/database/connection";
@@ -133,75 +139,77 @@ type EmailEvent = InferSchemaType<typeof emailEventSchema>;
 export type AuthUser = User & { _id: Types.ObjectId };
 
 const database = globalThis as typeof globalThis & {
-  authStore?: ReturnType<typeof connect>;
+  mongoAuthStores?: WeakMap<Connection, ReturnType<typeof initialize>>;
 };
+const stores = (database.mongoAuthStores ??= new WeakMap());
 
-async function connect() {
+async function initialize(connection: Connection) {
+  if (!usesFixtureIndexes(connection)) {
+    const migration = await connection.db
+      ?.collection<{ _id: string }>("schema_migrations")
+      .findOne({ _id: organizerAccountsMigration.id });
+    if (!migration)
+      throw new Error("Organizer account indexes have not been migrated");
+  }
+  const users = connection.model<User>("User", userSchema);
+  const sessions = connection.model<Session>("Session", sessionSchema);
+  const rateLimits = connection.model<RateLimit>("RateLimit", rateLimitSchema);
+  const resetTokens = connection.model<ResetToken>(
+    "PasswordResetToken",
+    resetTokenSchema,
+  );
+  const resetDeliveries = connection.model<ResetDelivery>(
+    "PasswordResetDelivery",
+    resetDeliverySchema,
+  );
+  const emailEvents = connection.model<EmailEvent>(
+    "ProviderWebhookEvent",
+    emailEventSchema,
+  );
+  if (usesFixtureIndexes(connection)) {
+    try {
+      await Promise.all(
+        [
+          users,
+          sessions,
+          rateLimits,
+          resetTokens,
+          resetDeliveries,
+          emailEvents,
+        ].map((model) => model.init()),
+      );
+    } catch (error) {
+      await discardMongoConnection(connection).catch(() => {});
+      throw error;
+    }
+  }
+  return {
+    connection,
+    users,
+    sessions,
+    rateLimits,
+    resetTokens,
+    resetDeliveries,
+    emailEvents,
+  };
+}
+
+export async function authStore() {
   try {
     const connection = await mongoConnection();
-    if (process.env.NODE_ENV === "production") {
-      const migration = await connection.db
-        ?.collection<{ _id: string }>("schema_migrations")
-        .findOne({ _id: organizerAccountsMigration.id });
-      if (!migration)
-        throw new Error("Organizer account indexes have not been migrated");
-    }
-    const users = connection.model<User>("User", userSchema);
-    const sessions = connection.model<Session>("Session", sessionSchema);
-    const rateLimits = connection.model<RateLimit>(
-      "RateLimit",
-      rateLimitSchema,
-    );
-    const resetTokens = connection.model<ResetToken>(
-      "PasswordResetToken",
-      resetTokenSchema,
-    );
-    const resetDeliveries = connection.model<ResetDelivery>(
-      "PasswordResetDelivery",
-      resetDeliverySchema,
-    );
-    const emailEvents = connection.model<EmailEvent>(
-      "ProviderWebhookEvent",
-      emailEventSchema,
-    );
-    if (process.env.NODE_ENV !== "production") {
-      try {
-        await Promise.all(
-          [
-            users,
-            sessions,
-            rateLimits,
-            resetTokens,
-            resetDeliveries,
-            emailEvents,
-          ].map((model) => model.init()),
-        );
-      } catch (error) {
-        await discardMongoConnection(connection).catch(() => {});
+    let store = stores.get(connection);
+    if (!store) {
+      store = initialize(connection).catch((error) => {
+        stores.delete(connection);
         throw error;
-      }
+      });
+      stores.set(connection, store);
     }
-    return {
-      connection,
-      users,
-      sessions,
-      rateLimits,
-      resetTokens,
-      resetDeliveries,
-      emailEvents,
-    };
+    return await store;
   } catch (error) {
     console.error("Account database initialization failed", {
       error: error instanceof Error ? error.name : "UnknownError",
     });
     throw authUnavailable();
   }
-}
-
-export function authStore() {
-  database.authStore ??= connect().catch((error) => {
-    delete database.authStore;
-    throw error;
-  });
-  return database.authStore;
 }

@@ -14,7 +14,6 @@
 | Product Category     | Wedding Management & Collaboration                  |
 | Target Market        | India                                               |
 | Target Platform      | Responsive Web Application / PWA                    |
-| Business Model       | Free beta, followed by one-time payment per wedding |
 | Development Model    | Solo Developer                                      |
 
 ---
@@ -138,7 +137,7 @@ Guests who cannot physically attend the wedding need an easy way to access lives
 6. Deliver a seamless, login-free guest experience.
 7. Provide personalized wedding websites.
 8. Make wedding photo collection and sharing convenient.
-9. Build a reliable foundation for future commercial expansion.
+9. Keep the deployed application reliable, secure and maintainable.
 
 ## 4.2 Product Principles
 
@@ -400,7 +399,7 @@ Introduce the product, communicate its benefits and convert visitors into regist
 | LAND-06 | Display frequently asked questions.                     |
 | LAND-07 | Provide contact and support information.                |
 | LAND-08 | Provide privacy policy and terms of service.            |
-| LAND-09 | Communicate current pricing or free-beta availability.  |
+| LAND-09 | Retired milestone requirement.                          |
 | LAND-10 | Provide responsive layouts across supported devices.    |
 
 ## Public Pages
@@ -408,7 +407,6 @@ Introduce the product, communicate its benefits and convert visitors into regist
 - Home.
 - Features.
 - Wedding website templates.
-- Pricing or beta information.
 - About.
 - Contact.
 - FAQ.
@@ -1798,7 +1796,7 @@ Provide centralized controls for personal accounts, wedding preferences and gues
 - Wedding-level destructive operations require Admin authorization.
 - Sensitive operations require explicit confirmation and appropriate reauthentication.
 - Deleting a wedding revokes its invitation and gallery access links.
-- Data deletion must follow the documented retention and backup policy.
+- Data deletion must follow the documented retention policy.
 
 ## Acceptance Criteria
 
@@ -1848,7 +1846,6 @@ An extensive business analytics or enterprise administration dashboard is not re
 - Home
 - Features
 - Templates
-- Pricing / Beta
 - About
 - Contact
 - FAQ
@@ -2305,7 +2302,7 @@ These are proposed performance targets rather than guaranteed production measure
 - Vendor discovery failures must not prevent vendor management.
 - YouTube failures must not prevent wedding website access.
 - Media upload failures must not corrupt existing albums.
-- The system must support data backup and recovery.
+- Document the hosting and data-loss limitations of the current deployment.
 - Critical operational errors must be monitored.
 
 ## 16.4 Scalability
@@ -2326,7 +2323,7 @@ No specific production concurrency or traffic guarantee is assumed before load t
 
 ## 16.5 Availability
 
-- Target 99.5% monthly availability during the initial public beta.
+- Use 99.5% monthly availability as a proposed operating target.
 - Monitor availability of essential application functionality.
 - Provide maintenance and incident communication where appropriate.
 - Do not claim availability guarantees before operational validation.
@@ -2377,12 +2374,12 @@ Make My Marriage handles potentially sensitive family information, financial rec
 - Keep photo galleries private by default.
 - Provide revocable guest access links.
 - Provide account and wedding deletion mechanisms.
-- Define media and backup retention policies.
+- Define media retention and deletion policies.
 - Provide appropriate data export mechanisms.
 - Provide a method for reporting abusive or unauthorized content.
 - Avoid exposing unnecessary photo metadata.
 - Protect private information in application logs and operational metrics.
-- Conduct an applicable Indian data protection and legal compliance review before public launch.
+- Review applicable data protection obligations and approve the notices and data-handling procedures before project completion.
 
 ## Shared Link Limitations
 
@@ -2407,7 +2404,6 @@ A login-free design cannot guarantee the identity of every guest accessing a for
 | YouTube                | Livestream embedding                                                   | Required               |
 | WhatsApp sharing       | Manual invitation sharing                                              | Required               |
 | QR code generation     | Invitation and gallery access                                          | Required               |
-| Payment gateway        | Commercial product payments                                            | Future                 |
 | WhatsApp Business API  | Automated messaging                                                    | Future                 |
 | SMS provider           | Automated SMS communication                                            | Future                 |
 | AI services            | Intelligent wedding assistance                                         | Future                 |
@@ -2427,9 +2423,7 @@ Specific service providers, implementation libraries and infrastructure plans wi
 
 # 19. Operational Limits
 
-The following are proposed starting configurations for beta testing.
-
-They are not final commercial entitlements.
+The following proposed operating limits are starting points for validation. The implementation and provider limits govern actual use.
 
 | Resource                                 |  Proposed Initial Limit |
 | ---------------------------------------- | ----------------------: |
@@ -2457,71 +2451,20 @@ They are not final commercial entitlements.
 - Inform users when approaching relevant limits.
 - Reject operations exceeding limits with clear explanations.
 - Apply additional account-level and platform-level abuse protection.
-- Review limits using real infrastructure costs and beta usage.
-- Define gallery access and media retention durations before public release.
+- Review limits using measured demand and provider allowances.
+- Approve gallery access and media retention durations before project completion.
 
 The objective is to protect infrastructure sustainability while preserving a useful wedding planning experience.
 
 ---
 
-# 20. Operational Metrics and Beta Evaluation
+# 20. Operational Verification
 
-Use basic application logs, built-in provider metrics, and qualitative beta feedback. Monitor application errors and availability, email outcomes, upload failures, storage use, provider costs, and support requests. Product analytics and individual behavioral tracking are outside V1.
+Use application logs and existing provider dashboards to review availability, failed email and uploads, storage use, overdue jobs and support requests. Record the observed result, relevant deployment and any limits. Verify representative authorized journeys and investigate any critical cross-wedding disclosure or unexpected processing outcome before completion.
 
-## 20.1 Proposed Beta Success Criteria
+# 21. Project Completion Scope
 
-| Metric                                       | Initial Validation Target                                    |
-| -------------------------------------------- | ------------------------------------------------------------ |
-| Weddings participating in beta               | 10–20                                                        |
-| Active planning duration                     | At least 2 weeks for participating weddings where practical  |
-| Wedding activation rate                      | 60% or higher                                                |
-| RSVP response rate                           | 50% or higher among participating weddings using invitations |
-| Critical cross-wedding data exposure defects | Zero                                                         |
-| Successful valid photo uploads               | 95% or higher under supported conditions                     |
-| Willingness-to-pay feedback                  | Qualitative interviews with beta organizers                  |
-
-These are validation targets, not market forecasts or established performance benchmarks.
-
----
-
-# 21. Business Model and Monetization
-
-## 21.1 Initial Launch
-
-The initial product will launch as a free beta.
-
-Objectives:
-
-- Validate actual user needs.
-- Understand feature adoption.
-- Observe wedding planning behavior.
-- Identify usability problems.
-- Estimate operational costs.
-- Collect customer feedback.
-- Evaluate willingness to pay.
-
-## 21.2 Future Monetization
-
-The preferred business model is one-time payment per wedding.
-
-Potential paid entitlements may include:
-
-- Increased photo storage.
-- Extended gallery availability.
-- Premium wedding website themes.
-- Increased email communication allowance.
-- Automated WhatsApp reminders.
-- Additional organizer capacity.
-- Custom wedding website domains.
-- Extended access to completed weddings.
-
-## 21.3 Monetization Principles
-
-- Pricing should be based on actual costs and customer research.
-- Core functionality should remain understandable without complex subscription tiers.
-- Storage and communication entitlements must be transparent.
-- Payment processing for wedding vendors is excluded.
-- Product payment integration is deferred until commercial validation.
+The completion scope is the deployed V1 application and the evidence that it is secure, reliable and maintainable. Refer to the [implementation roadmap](IMPLEMENTATION_ROADMAP.md) for the final milestones. Product payment processing and payments to wedding vendors are outside scope.
 
 ---
 
@@ -2529,7 +2472,7 @@ Potential paid entitlements may include:
 
 ## P0 — Essential Product Requirements
 
-Must be available in the complete public beta:
+Required for the completed V1 application:
 
 - Authentication, account recovery, and secure organizer invitation acceptance.
 - Wedding workspace.
@@ -2675,7 +2618,7 @@ Exit Criteria:
 
 An invited guest can securely upload and access validated wedding photographs without creating an account.
 
-## Milestone 6 — Public Beta Readiness
+## Milestone 6 — Settings, Reports and Operations
 
 Deliverables:
 
@@ -2686,13 +2629,13 @@ Deliverables:
 - Operational monitoring.
 - Usage limits.
 - Privacy and legal documentation.
-- Backup and recovery validation.
+- Database migration safety and data integrity validation.
 - End-to-end testing.
 - Deployment and support readiness.
 
 Exit Criteria:
 
-The application is suitable for controlled public beta testing with actual wedding organizers.
+Settings, reports and essential operational controls meet their approved behavior. Hosted acceptance and final quality assurance have separate exit criteria in the [implementation roadmap](IMPLEMENTATION_ROADMAP.md).
 
 Security, privacy and testing are continuous requirements across all milestones rather than activities postponed until the final milestone.
 
@@ -2905,8 +2848,6 @@ The following features will not be included in the first major release:
 | ----------------------------- | ----------------------------- | ----------------------------------------------- |
 | Excessive development scope   | Delayed release               | Follow milestone-based delivery                 |
 | Solo developer capacity       | Development bottlenecks       | Prioritize essential workflows                  |
-| Low adoption                  | Weak product validation       | Test with actual couples and families           |
-| Limited recurring revenue     | Commercial sustainability     | Validate per-wedding pricing                    |
 | High photo storage costs      | Increased operating expenses  | Apply storage quotas and retention policies     |
 | Guest upload abuse            | Harmful or unwanted content   | Technical validation, removal and rate limits          |
 | Forwarded private links       | Unauthorized viewing          | Revocation, scoped access and clear disclosures |
@@ -2916,14 +2857,14 @@ The following features will not be included in the first major release:
 | Places API costs              | Unexpected operating expenses | Search quotas and usage monitoring              |
 | Third-party API restrictions  | Integration limitations       | Provider-compliant implementation               |
 | YouTube playback restrictions | Livestream unavailable        | External viewing fallback                       |
-| Poor mobile experience        | Reduced guest adoption        | Mobile-first development and testing            |
+| Poor mobile experience        | Guest tasks harder to complete        | Mobile-first development and testing            |
 | Inaccurate attendance totals  | Planning errors               | Strict RSVP calculations and validation         |
-| Data loss                     | Loss of wedding information   | Backups and recovery testing                    |
+| Data loss                     | Loss of wedding information   | Migration rehearsals, scoped data access and documented recovery limits                    |
 | Unclear retention policies    | Privacy and cost concerns     | Publish transparent retention terms             |
 
 ---
 
-# 27. Launch Readiness Checklist
+# 27. Project Completion Checklist
 
 ## Product Functionality
 
@@ -2950,7 +2891,7 @@ The following features will not be included in the first major release:
 
 - [ ] Transactional email delivery is configured.
 - [ ] Production email domain authentication is configured.
-- [ ] Vendor discovery integration is validated.
+- [ ] Optional vendor discovery degrades gracefully while Google Places is deferred.
 - [ ] Provider terms and attribution are reviewed.
 - [ ] Media storage is configured.
 - [ ] Storage and communication limits are enforced.
@@ -2962,19 +2903,18 @@ The following features will not be included in the first major release:
 - [ ] Production environment is configured.
 - [ ] Error monitoring is enabled.
 - [ ] Usage monitoring is enabled.
-- [ ] Backup procedures are configured.
+- [ ] Migration safety and current data recovery limitations are documented.
 - [ ] Recovery procedures are tested.
 - [ ] Platform abuse handling is available.
 - [ ] Support contact information is available.
 - [ ] Critical operational documentation is prepared.
 
-## Beta Launch
+## Final Deployed Verification
 
-- [ ] Beta participants are identified.
-- [ ] Feedback collection process is available.
-- [ ] Infrastructure cost monitoring is enabled.
-- [ ] Critical defects are resolved.
-- [ ] Known limitations are communicated.
+- [ ] GitHub Actions, the deployed commit, custom domain and health are verified.
+- [ ] Affected hosted journeys are checked after any final change.
+- [ ] Critical defects are resolved and known limitations are recorded.
+- [ ] Completion receives explicit approval.
 
 ---
 
@@ -3024,26 +2964,14 @@ The following implementation-level product defaults are adopted for planning pur
 | Guest photo publication    | Automatic after technical validation          |
 | Livestream provider        | YouTube                                       |
 | Completed weddings         | Remain accessible subject to retention policy |
-| Initial monetization       | Free beta                                     |
-| Future monetization        | One-time payment per wedding                  |
 | Internal administration    | Minimal operational controls                  |
 
-## Remaining Pre-Launch Configuration Decisions
+## Remaining Completion Decisions
 
-These do not block initial development but must be finalized before public launch:
-
-- Production domain and brand availability.
-- Email delivery provider.
-- Media storage provider.
-- Vendor discovery provider configuration.
-- Final storage and usage quotas.
-- Media retention period.
-- Completed wedding retention policy.
-- Backup retention period.
-- Account and wedding deletion timelines.
-- Infrastructure capacity and monthly operating costs.
-- Applicable legal and privacy obligations.
-- Commercial pricing and paid entitlements.
+- Shared Atlas safeguards for development, isolated tests and reviewed changes. Keep development storage, email and credentials separate.
+- Effective provider quotas, media and completed-wedding retention, and deletion timelines.
+- Application data retention and deletion periods.
+- Privacy notices, terms, incident response, support and ownership-conflict handling.
 
 ---
 
@@ -3057,7 +2985,6 @@ These do not block initial development but must be finalized before public launc
 - Improved reports and exports.
 - Increased gallery capabilities.
 - User experience refinements.
-- Product payment integration.
 
 ## Version 2.0 — Communication and Professional Expansion
 
@@ -3067,7 +2994,6 @@ These do not block initial development but must be finalized before public launc
 - Professional wedding planner accounts.
 - Client collaboration.
 - Reusable wedding templates.
-- Additional commercial packages.
 
 ## Version 3.0 — Intelligent Wedding Platform
 
@@ -3111,7 +3037,7 @@ Event information, guest communication, livestreams and QR-based photo collectio
 
 Private photo galleries, wedding recordings, completed wedding information and preserved memories.
 
-Make My Marriage will begin as a simple, publicly usable wedding management product with the foundation required for future commercial growth.
+Make My Marriage brings these workflows together in one secure, maintainable wedding workspace.
 
 **Plan Together. Celebrate Together.**
 

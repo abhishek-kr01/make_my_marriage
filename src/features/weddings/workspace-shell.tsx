@@ -222,7 +222,7 @@ export function WorkspaceShell({
         <aside
           className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-card lg:flex ${collapsed ? "w-18" : "w-(--workspace-sidebar)"}`}
         >
-          <div className="space-y-4 border-b px-3 py-4">
+          <div className="space-y-2 border-b px-3 pt-3 pb-2">
             <Link
               href="/dashboard"
               className={`flex min-h-11 items-center gap-2 font-semibold ${collapsed ? "justify-center" : "px-2"}`}
@@ -233,7 +233,7 @@ export function WorkspaceShell({
               </span>
             </Link>
             <div
-              className={`flex min-w-0 items-center gap-2 rounded-lg bg-background p-2 ${collapsed ? "justify-center" : ""}`}
+              className={`flex min-w-0 items-center gap-2 rounded-lg border border-primary/10 bg-primary-tint/40 p-2 ${collapsed ? "justify-center" : ""}`}
             >
               <span className={badge} aria-hidden="true">
                 {monogram}
@@ -255,7 +255,7 @@ export function WorkspaceShell({
           </div>
           <nav
             aria-label="Workspace navigation"
-            className="grow space-y-4 overflow-y-auto overscroll-contain px-3 py-4 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]"
+            className="grow space-y-3 overflow-y-auto overscroll-contain px-3 py-3 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]"
             onScroll={() => setHint(null)}
           >
             {groups.map((group) => (
@@ -264,7 +264,7 @@ export function WorkspaceShell({
                   className={
                     collapsed
                       ? "sr-only"
-                      : "px-3 text-xs font-semibold text-muted-foreground"
+                      : "px-3 text-xs font-semibold tracking-wide text-muted-foreground"
                   }
                 >
                   {group.label}
@@ -302,7 +302,7 @@ export function WorkspaceShell({
                 }}
                 aria-expanded={!collapsed}
                 aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                className="hidden size-11 shrink-0 items-center justify-center rounded-md border text-primary hover:bg-primary-tint lg:inline-flex"
+                className="hidden size-11 shrink-0 items-center justify-center rounded-md border text-primary transition-colors hover:bg-primary-tint lg:inline-flex"
               >
                 {collapsed ? (
                   <ChevronRight aria-hidden="true" size={18} />
@@ -330,7 +330,7 @@ export function WorkspaceShell({
                 </div>
               </div>
               <details className="relative">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-1.5">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-1.5 transition-colors hover:bg-primary-tint">
                   <span aria-hidden="true" className={badge}>
                     {initials(account.user.name)}
                   </span>
@@ -393,7 +393,7 @@ export function WorkspaceShell({
             >
               {groups.map((group) => (
                 <div key={group.label} className="mb-3">
-                  <p className="px-3 text-xs font-semibold text-muted-foreground">
+                  <p className="px-3 text-xs font-semibold tracking-wide text-muted-foreground">
                     {group.label}
                   </p>
                   {group.items

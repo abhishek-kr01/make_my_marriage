@@ -82,24 +82,28 @@ export default async function ReportsPage() {
       account={{ ...account, membership: access.membership }}
       wedding={weddingDto(access.wedding)}
     >
-      <div className="workspace-page">
+      <div className="workspace-page workspace-focused">
         <WorkspacePageHeader
           title="Reports"
           description="Download private planning reports or print your wedding schedule."
         />
         {sections.map(({ title, reports }) => (
-          <section key={title} className="space-y-3">
-            <h2 className="section-title">{title}</h2>
-            <div className="record-grid">
+          <section key={title} className="workspace-panel">
+            <header className="workspace-panel-header border-b">
+              <h2 className="card-title">{title}</h2>
+            </header>
+            <div className="divide-y">
               {reports.map(([name, description, key]) => (
                 <article
                   key={key}
-                  className="workspace-card flex flex-col items-start gap-3"
+                  className="grid items-start gap-2 px-(--workspace-inset) py-3 @min-[44rem]:grid-cols-[minmax(0,1fr)_minmax(12rem,1fr)]"
                 >
-                  <h3 className="card-title">{name}</h3>
-                  <p className="flex-1 text-sm text-muted-foreground">
-                    {description}
-                  </p>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-semibold">{name}</h3>
+                    <p className="text-sm text-muted-foreground">
+                      {description}
+                    </p>
+                  </div>
                   <ReportExport
                     report={key}
                     label={name}

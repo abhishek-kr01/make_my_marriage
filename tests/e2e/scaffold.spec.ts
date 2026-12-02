@@ -1,13 +1,27 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
+test("browser workers use the local mail fixture URL", () => {
+  expect(process.env.RESEND_BASE_URL).toBe("http://127.0.0.1:3195");
+});
+
 test("serves complete public sharing metadata and excludes private routes", async ({
   request,
 }) => {
   const origin = "https://makemymarriage.poddarji.com";
   const headers = { "User-Agent": "LinkedInBot/1.0" };
   const image = "/social-card-v1.png";
-  const publicPaths = ["/", "/about", "/support", "/privacy", "/terms"];
+  const publicPaths = [
+    "/",
+    "/about",
+    "/support",
+    "/privacy",
+    "/terms",
+    "/sample-wedding",
+    "/website-themes/royal-traditional",
+    "/website-themes/modern-minimal",
+    "/website-themes/floral-romance",
+  ];
   for (const path of publicPaths) {
     const response = await request.get(path + "?utm_source=linkedin", {
       headers,
@@ -45,7 +59,6 @@ test("serves complete public sharing metadata and excludes private routes", asyn
     "/invite/test-credential",
     "/gallery/test-credential",
     "/dashboard",
-    "/website-themes/modern-minimal",
   ]) {
     const response = await request.get(path, { headers });
     const [head] = (await response.text()).split("</head>");
@@ -61,6 +74,21 @@ test("serves complete public sharing metadata and excludes private routes", asyn
   ).toEqual(publicPaths.map((path) => origin + path));
   expect(await (await request.get("/robots.txt")).text()).toContain(
     `Sitemap: ${origin}/sitemap.xml`,
+  );
+});
+
+test("offers a crawlable dashboard demo without a session", async ({
+  request,
+}) => {
+  const homepage = await request.get("/");
+  const html = await homepage.text();
+  expect(html).toContain('href="/sample-wedding"');
+  expect(html).toContain('"@type":"WebSite"');
+  const demo = await request.get("/sample-wedding");
+  expect(demo.status()).toBe(200);
+  expect(demo.headers()["set-cookie"]).toBeUndefined();
+  expect(await demo.text()).toContain(
+    "All names and figures below are fictional.",
   );
 });
 
@@ -115,12 +143,10 @@ test("shows the branded home", async ({ page }) => {
   await expect(
     workspace.getByRole("heading", { name: "Guest responses" }),
   ).toBeVisible();
-  const figures = page.getByRole("figure", {
-    name: "Illustrative figures · example values for this preview",
-  });
-  await expect(figures).toContainText("4,200");
-  await expect(figures).toContainText("4.9/5");
-  await expect(figures).toContainText("99.9%");
+  await expect(
+    page.getByRole("link", { name: "Explore the sample workspace" }),
+  ).toHaveAttribute("href", "#sample-wedding");
+  await expect(page.getByText("99.9%", { exact: true })).toHaveCount(0);
 });
 
 test("fits a narrow screen and keeps the light palette", async ({ page }) => {
@@ -303,7 +329,7 @@ test("tries a sample RSVP and reads a guest FAQ", async ({ page }) => {
     .press("Enter");
   await expect(
     page.getByText(
-      "Guests will be able to open a personalized invitation and RSVP without creating an account.",
+      "Guests can open a personalized invitation and RSVP without creating an account.",
     ),
   ).toBeVisible();
 });

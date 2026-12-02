@@ -1,7 +1,13 @@
+import { publicMetadata } from "@/lib/site-metadata";
 import Link from "next/link";
 import { PublicInfo } from "@/features/support/public-info";
 
-export const metadata = { title: "About | Make My Marriage" };
+export const metadata = publicMetadata({
+  path: "/about",
+  title: "About Make My Marriage",
+  description:
+    "Meet Make My Marriage, a shared wedding planning workspace for organizing events, checklists, vendors, expenses, guest invitations and RSVPs.",
+});
 export default function AboutPage() {
   return (
     <PublicInfo title="About Make My Marriage">

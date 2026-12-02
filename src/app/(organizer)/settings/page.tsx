@@ -13,7 +13,6 @@ import { weddingDto } from "@/server/modules/weddings/wedding-service";
 
 export const metadata = {
   title: "Wedding settings | Make My Marriage",
-  robots: { index: false },
 };
 
 export default async function SettingsPage() {

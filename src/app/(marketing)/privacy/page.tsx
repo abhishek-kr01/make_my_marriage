@@ -1,7 +1,13 @@
+import { publicMetadata } from "@/lib/site-metadata";
 import Link from "next/link";
 import { PublicInfo } from "@/features/support/public-info";
 
-export const metadata = { title: "Privacy notice | Make My Marriage" };
+export const metadata = publicMetadata({
+  path: "/privacy",
+  title: "Privacy Notice | Make My Marriage",
+  description:
+    "Learn how Make My Marriage handles wedding, organizer and guest information, including shared links, service providers, exports and deletion requests.",
+});
 export default function PrivacyPage() {
   return (
     <PublicInfo title="Privacy notice">

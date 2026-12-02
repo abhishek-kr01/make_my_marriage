@@ -15,7 +15,6 @@ import { vendorCategories } from "@/shared/contracts/planning";
 
 export const metadata = {
   title: "Discover vendors | Make My Marriage",
-  robots: { index: false },
 };
 
 export default async function DiscoverVendorsPage() {

@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+import { siteName, siteOrigin } from "@/lib/site-metadata";
 import { Notifications } from "@/components/notifications";
 import { RegisterApp } from "@/features/support/install-app";
 
@@ -25,8 +26,14 @@ const fraunces = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Make My Marriage",
-  description: "Plan together. Celebrate together.",
+  metadataBase: new URL(siteOrigin),
+  title: siteName,
+  robots: {
+    index: false,
+    follow: false,
+    nosnippet: true,
+    noimageindex: true,
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

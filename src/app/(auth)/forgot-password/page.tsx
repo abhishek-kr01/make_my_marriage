@@ -3,7 +3,6 @@ import { ForgotPasswordForm } from "@/features/auth/recovery-form";
 
 export const metadata = {
   title: "Forgot password | Make My Marriage",
-  robots: { index: false },
 };
 
 export default function ForgotPasswordPage() {

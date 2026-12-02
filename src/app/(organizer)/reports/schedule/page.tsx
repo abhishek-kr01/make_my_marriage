@@ -17,7 +17,6 @@ import { displayWeddingDate } from "@/shared/contracts/wedding-date";
 
 export const metadata = {
   title: "Printable schedule | Make My Marriage",
-  robots: { index: false },
 };
 
 const dateField =

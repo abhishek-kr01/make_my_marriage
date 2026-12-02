@@ -422,7 +422,7 @@ export function GalleryWorkspace({
               </div>
             </div>
             {!photos.length && (
-              <p className="workspace-card text-sm text-muted-foreground">
+              <p className="workspace-empty text-sm">
                 No photos with this status.
               </p>
             )}
@@ -523,7 +523,7 @@ export function GalleryWorkspace({
         <section className="space-y-4">
           <h2 className="section-title">Wedding memories</h2>
           {!live.length && (
-            <div className="workspace-card space-y-2">
+            <div className="workspace-empty space-y-2">
               <Camera size={24} className="text-primary" aria-hidden="true" />
               <h3 className="card-title">No albums yet</h3>
               <p className="text-sm text-muted-foreground">
@@ -544,7 +544,7 @@ export function GalleryWorkspace({
                 ) : (
                   <div
                     aria-hidden="true"
-                    className="grid aspect-[16/9] place-items-center rounded-lg bg-primary-tint text-primary"
+                    className="editorial-surface grid aspect-[16/9] place-items-center rounded-t-[2rem] rounded-b-lg border text-primary"
                   >
                     <ImageIcon size={28} />
                   </div>

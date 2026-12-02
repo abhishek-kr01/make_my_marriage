@@ -1,11 +1,10 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
+  ArrowRight,
   CalendarDays,
   CheckSquare,
-  Heart,
   Store,
-  Timer,
   UsersRound,
   Wallet,
 } from "lucide-react";
@@ -63,12 +62,14 @@ export default async function DashboardPage() {
   const metrics = [
     {
       label: "Guests confirmed",
+      href: "/guests",
       value: count.format(overview.guests.confirmedAttendees),
       detail: "Response rate: " + percentLabel(overview.guests.responseRate),
       icon: UsersRound,
     },
     {
       label: "Actual expenses",
+      href: "/expenses",
       value: formatPaise(overview.expenses.totalInPaise),
       detail: overview.recentExpenses.length
         ? "Recorded wedding expenses"
@@ -77,6 +78,7 @@ export default async function DashboardPage() {
     },
     {
       label: "Tasks completed",
+      href: "/tasks",
       value:
         count.format(overview.tasks.completed) +
         " of " +
@@ -86,16 +88,23 @@ export default async function DashboardPage() {
     },
     {
       label: "Wedding events",
+      href: "/events",
       value: count.format(overview.events.total),
       detail: overview.events.upcoming + " upcoming",
       icon: CalendarDays,
     },
     {
       label: "Vendors",
+      href: "/vendors",
       value: count.format(overview.vendors.total),
       detail: overview.vendors.confirmed + " confirmed",
       icon: Store,
     },
+  ];
+  const quickLinks = [
+    { label: "Open calendar", href: "/calendar", icon: CalendarDays },
+    { label: "Review tasks", href: "/tasks", icon: CheckSquare },
+    { label: "Manage guests", href: "/guests", icon: UsersRound },
   ];
   const sections = [
     {
@@ -135,145 +144,171 @@ export default async function DashboardPage() {
       account={{ ...account, membership: access.membership }}
       wedding={wedding}
     >
-      <div className="workspace-page">
+      <div className="workspace-page workspace-overview">
         <WorkspacePageHeader
           title={`Welcome, ${firstName}.`}
-          description="Here’s what’s happening in your wedding workspace."
+          description="Your wedding at a glance."
           actions={
-            <time
-              dateTime={today}
-              className="text-sm font-medium text-muted-foreground"
-            >
+            <time dateTime={today} className="text-sm text-muted-foreground">
               {displayWeddingDate(today)}
             </time>
           }
         />
-        <div className="space-y-4">
-          <div className="min-w-0">
-            <section
-              aria-labelledby="wedding-title"
-              className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-2 rounded-xl border bg-card p-4 @sm:p-5 @2xl:grid-cols-[auto_minmax(0,1fr)_auto]"
-            >
-              <span className="rounded-lg bg-primary-tint p-3 text-primary">
-                <Heart size={23} aria-hidden="true" />
-              </span>
-              <div className="min-w-0 space-y-1">
-                <p className="break-words text-sm font-medium text-primary">
+
+        <section
+          aria-labelledby="wedding-title"
+          className="editorial-surface overflow-hidden rounded-xl border"
+        >
+          <div className="grid items-start gap-4 p-4 sm:p-5 @min-[36rem]:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="min-w-0 space-y-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                <p className="font-medium text-primary wrap-anywhere">
                   {wedding.couple.partnerOneName} &amp;{" "}
-                  {wedding.couple.partnerTwoName}{" "}
-                  <span className="ml-1 inline-block rounded-full bg-primary-tint px-2 py-1 text-xs">
-                    {access.membership.role === "ADMIN" ? "Admin" : "Manager"}
-                  </span>
+                  {wedding.couple.partnerTwoName}
                 </p>
-                <h2
-                  id="wedding-title"
-                  className="card-title font-editorial font-medium"
-                >
-                  {wedding.title}
-                </h2>
-                <p className="break-words text-sm text-muted-foreground">
-                  {wedding.status === "COMPLETED" ? "Wedding completed · " : ""}
-                  {wedding.weddingDate
-                    ? displayWeddingDate(wedding.weddingDate)
-                    : "Wedding date not set yet"}
-                  {wedding.location?.city ? " · " + wedding.location.city : ""}
-                </p>
-                {!wedding.weddingDate && (
-                  <p className="text-sm text-muted-foreground">
-                    Add your wedding date whenever you’re ready.
-                  </p>
-                )}
-              </div>
-              <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 @sm:col-span-1 @sm:col-start-2 @2xl:col-start-3 @2xl:row-start-1 @2xl:self-center @2xl:justify-end">
-                {showCountdown && (
-                  <div
-                    role="group"
-                    aria-label="Wedding countdown"
-                    className="flex min-w-0 items-center gap-3 rounded-lg bg-primary-tint px-4 py-2 text-primary"
-                  >
-                    <Timer size={20} aria-hidden="true" className="shrink-0" />
-                    <div className="min-w-0 wrap-anywhere">
-                      <p className="text-xs font-medium">Wedding countdown</p>
-                      {days === 0 ? (
-                        <p className="text-base font-semibold">
-                          Wedding day is here
-                        </p>
-                      ) : (
-                        <p className="text-sm font-medium">
-                          <span className="text-2xl leading-tight font-semibold tabular-nums">
-                            {count.format(days)}
-                          </span>{" "}
-                          {days === 1 ? "day to go" : "days to go"}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                )}
-                <WeddingDateForm date={wedding.weddingDate} />
-              </div>
-            </section>
-          </div>
-          <div
-            aria-label="Wedding summary"
-            className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 wrap-anywhere @lg:grid-cols-3 @min-[56rem]:grid-cols-5 @min-[56rem]:gap-4"
-          >
-            {metrics.map(({ label, value, detail, icon: Icon }) => (
-              <section
-                key={label}
-                className="min-w-0 rounded-xl border bg-card p-3 @sm:p-4 @min-[68rem]:flex @min-[68rem]:items-start @min-[68rem]:gap-3"
-              >
-                <span className="mb-2 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-primary-tint text-primary @min-[68rem]:mb-0">
-                  <Icon size={18} aria-hidden="true" />
+                <span className="rounded-full border border-primary/15 bg-card px-2 py-0.5 text-xs font-medium text-primary">
+                  {access.membership.role === "ADMIN" ? "Admin" : "Manager"}
                 </span>
-                <div className="min-w-0 space-y-1">
-                  <h2 className="text-[0.875rem] font-medium text-muted-foreground">
-                    {label}
-                  </h2>
-                  <p className="break-words text-[1.625rem] leading-tight font-semibold tabular-nums @md:text-[1.75rem] @min-[68rem]:text-[2rem]">
-                    {value}
-                  </p>
-                  <p className="text-xs text-muted-foreground">{detail}</p>
+              </div>
+              <h2 id="wedding-title" className="section-title">
+                {wedding.title}
+              </h2>
+              <p className="text-sm text-muted-foreground wrap-anywhere">
+                {wedding.status === "COMPLETED" ? "Wedding completed · " : ""}
+                {wedding.weddingDate
+                  ? displayWeddingDate(wedding.weddingDate)
+                  : "Wedding date not set yet"}
+                {wedding.location?.city ? " · " + wedding.location.city : ""}
+              </p>
+            </div>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 @min-[36rem]:flex-col @min-[36rem]:items-end">
+              {showCountdown && (
+                <div
+                  role="group"
+                  aria-label="Wedding countdown"
+                  className="min-w-0 text-primary wrap-anywhere @min-[36rem]:text-end"
+                >
+                  <p className="text-xs font-semibold">Wedding countdown</p>
+                  {days === 0 ? (
+                    <p className="font-semibold">Wedding day is here</p>
+                  ) : (
+                    <p className="text-sm">
+                      <span className="font-editorial text-3xl leading-none tabular-nums">
+                        {count.format(days)}
+                      </span>{" "}
+                      {days === 1 ? "day to go" : "days to go"}
+                    </p>
+                  )}
                 </div>
+              )}
+              <WeddingDateForm date={wedding.weddingDate} />
+            </div>
+          </div>
+          <nav
+            aria-label="Planning shortcuts"
+            className="flex flex-wrap gap-x-4 border-t border-primary/10 bg-card/60 px-4 sm:px-5"
+          >
+            {quickLinks.map(({ label, href, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                <Icon size={16} className="shrink-0" aria-hidden="true" />
+                {label}
+              </Link>
+            ))}
+          </nav>
+        </section>
+
+        <div className="grid items-start gap-(--workspace-section-gap) @min-[50rem]:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)]">
+          <section aria-labelledby="agenda-title" className="workspace-panel">
+            <header className="workspace-panel-header">
+              <h2 id="agenda-title" className="card-title">
+                Planning agenda
+              </h2>
+            </header>
+            {sections.map(({ title, empty, icon: Icon, items, href }) => (
+              <section
+                key={title}
+                className="border-t px-(--workspace-inset) first:border-t-0"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-x-3">
+                  <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+                    <Icon
+                      size={17}
+                      className="shrink-0 text-primary"
+                      aria-hidden="true"
+                    />
+                    {title}
+                  </h3>
+                  <Link
+                    href={href}
+                    aria-label={"View " + title.toLowerCase()}
+                    className="inline-flex min-h-11 items-center gap-1 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline"
+                  >
+                    View <ArrowRight size={15} aria-hidden="true" />
+                  </Link>
+                </div>
+                {items.length ? (
+                  <ul className="divide-y pb-2">
+                    {items.map((item) => (
+                      <li key={item.id}>
+                        <Link
+                          href={href + "?record=" + item.id}
+                          className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-sm py-2 text-sm hover:bg-primary-tint/40"
+                        >
+                          <span className="min-w-0 font-medium text-primary wrap-anywhere">
+                            {item.name}
+                          </span>
+                          <span className="text-muted-foreground tabular-nums">
+                            {item.detail}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="pb-3 text-sm text-muted-foreground">{empty}</p>
+                )}
               </section>
             ))}
-          </div>
-        </div>
-        <div className="grid items-start gap-4 @min-[48rem]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          {sections.map(({ title, empty, icon: Icon, items, href }) => (
-            <section
-              key={title}
-              className="workspace-card space-y-3 @min-[48rem]:first:row-span-2"
-            >
-              <h2 className="card-title flex items-center gap-2">
-                <Icon size={21} className="text-primary" aria-hidden="true" />
-                {title}
+          </section>
+
+          <section aria-labelledby="snapshot-title" className="workspace-panel">
+            <header className="workspace-panel-header">
+              <h2 id="snapshot-title" className="card-title">
+                Wedding summary
               </h2>
-              {items.length ? (
-                <ul className="divide-y">
-                  {items.map((item) => (
-                    <li
-                      key={item.id}
-                      className="flex min-w-0 flex-wrap justify-between gap-2 py-2 text-sm"
-                    >
-                      <Link
-                        className="break-words font-medium text-primary hover:underline"
-                        href={href + "?record=" + item.id}
-                      >
-                        {item.name}
-                      </Link>
-                      <span className="text-muted-foreground">
-                        {item.detail}
+            </header>
+            <ul className="divide-y">
+              {metrics.map(({ label, value, detail, href, icon: Icon }) => (
+                <li key={label}>
+                  <Link
+                    href={href}
+                    className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)] items-center gap-2 rounded-sm px-(--workspace-inset) py-2.5 hover:bg-primary-tint/40"
+                  >
+                    <Icon
+                      size={17}
+                      className="text-primary"
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 wrap-anywhere">
+                      <span className="block text-sm font-semibold">
+                        {label}
                       </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="rounded-md bg-background p-4 text-sm text-muted-foreground">
-                  {empty}
-                </p>
-              )}
-            </section>
-          ))}
+                      <span className="block text-xs text-muted-foreground">
+                        {detail}
+                      </span>
+                    </span>
+                    <span className="min-w-0 text-end text-base font-semibold text-primary tabular-nums wrap-anywhere">
+                      {value}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       </div>
     </WorkspaceShell>

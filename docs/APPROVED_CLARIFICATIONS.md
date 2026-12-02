@@ -29,3 +29,9 @@ See [database design §6.11](DATABASE_DESIGN.md#611-guests--invitation-groups-an
 - Wedding suspension revokes outstanding organizer invitations, guest invitation credentials, and the shared gallery credential. Restoration preserves revocation. A permitted organizer must explicitly reissue or rotate the relevant credential.
 - Per-device session management and a single aggregate wedding-data archive are outside V1. Individual approved reports and exports remain in scope.
 - Signup and password reset use an 8–128 character password policy and allow spaces. Signup has no mandatory mailbox verification step. Sensitive joining and recovery flows use mailbox proof where required.
+
+## Milestone 8 scope confirmed on 2 December 2026
+
+- Local development and the deployed application retain the existing MongoDB Atlas database, credentials and connection configuration. Use existing isolated automated fixtures for write and destructive tests. Keep migration, tenant and credential safeguards.
+- Preserve the existing Vercel configuration. Dedicated backup infrastructure, backup configuration and recovery drills are outside project completion scope. Document production recovery limitations.
+- Milestone 8 covers functional completeness, security, reliability, error handling, performance, accessibility, responsive design, code quality, documentation and final deployed verification. Milestone 7 stays open until hosted automatic lifecycle cleanup passes. Google Places and RSVP confirmation emails remain deferred.

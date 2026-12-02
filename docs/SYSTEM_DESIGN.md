@@ -4,7 +4,7 @@
 **Version 1.0 | 25 November 2026**  
 **Status:** Approved architecture baseline; implementation design pending  
 **Product baseline:** PRD v1.0, amended by the final architecture decisions  
-**Scope:** V1 / controlled public beta  
+**Scope:** V1 deployed application
 **Tagline:** Plan Together. Celebrate Together.
 
 ## 1. Executive summary
@@ -97,12 +97,12 @@ Figure 1. Logical system context and runtime boundaries. The API and processor b
 |---|---|
 | Security | Zero known cross-wedding exposure; authorization on every protected operation |
 | Correctness | Consistent RSVP counts, monetary totals and membership invariants under retries/concurrency |
-| Availability | PRD target 99.5% monthly during beta; not a free-tier SLA or measured result |
+| Availability | PRD operating target of 99.5% monthly; not a provider SLA or measured result |
 | Performance | PRD web targets: LCP ≤2.5 s, INP ≤200 ms, CLS ≤0.1 at p75 under representative conditions |
 | API latency | Aim for p95 under 1 s for routine operations, excluding third-party delays and file transfers; validate by testing |
 | Accessibility | WCAG 2.2 AA target; mobile-first interfaces and clear error states |
 | Maintainability | Thin HTTP handlers; feature modules, shared validation and integration adapters |
-| Recovery | Durable jobs, database and media backup/restore tests before live wedding data |
+| Recovery | Durable jobs, explicit error recovery and documented data recovery limitations |
 
 ## 4. Application structure and module boundaries
 
@@ -369,7 +369,7 @@ Statuses: Uploading → Processing → Available; Failed and Deleted are termina
 
 ### 9.3 Capacity and processing policy
 
-Proposed initial maximum file size 15 MB, batch of up to 20 uploads, two concurrent client uploads and a configurable image pixel limit. These are defaults to benchmark, not guaranteed entitlements. Process one or a small number of images per invocation within a strict wall-clock and memory budget; return 202 and poll if processing cannot complete in the finalization request. Persistent state and a recovery trigger are mandatory for asynchronous processing. Benchmark Sharp on Vercel before public beta; if processing cannot meet limits, lower limits or move the processor to a separately scaled runtime only when required. Receipts use separate restricted upload rules and never become guest-visible. Backup/restore must cover actual R2 media as well as metadata.
+Proposed initial maximum file size 15 MB, batch of up to 20 uploads, two concurrent client uploads and a configurable image pixel limit. These are defaults to benchmark, not guaranteed entitlements. Process one or a small number of images per invocation within a strict wall-clock and memory budget; return 202 and poll if processing cannot complete in the finalization request. Persistent state and a recovery trigger are mandatory for asynchronous processing. Benchmark Sharp on Vercel under a representative deployed workload; if processing cannot meet limits, lower limits or move the processor to a separately scaled runtime only when required. Receipts use separate restricted upload rules and never become guest-visible.
 
 Expense receipts initially accept validated JPEG, PNG and WebP images. Media permissions remain separate from the wedding sharing links.
 
@@ -446,31 +446,33 @@ Use structured location fields for wedding/event/vendor records: venue name, add
 
 Use HTTPS everywhere. Define CSP to allow necessary YouTube framing and R2 connections, restrictive frame-ancestors, safe content types and sensible security headers. Restrict R2 CORS to known origins. Do not expose guest contact details, internal tasks or expenses in public payloads. Do not log raw request URLs containing tokens, passwords, JWTs, guest emails or storage signed URLs. Provider-level request logging/retention must be reviewed too. No third-party analytics in MVP. Use MongoDB-backed atomic counters for sensitive rate limits rather than process-local counters, with expiry checked at request time. Retain security/operational logs without building a user-facing activity log.
 
-Completed weddings remain accessible under configurable retention. On deletion or suspension, immediately revoke app access and stop email and upload jobs. Suspension invalidates pending organizer invites, personalized guest tokens, and the shared gallery link by incrementing a dedicated credential version. Restoring the wedding preserves that version and requires explicit reissuance or rotation for affected credentials. Deletion uses idempotent cleanup according to published policy. Do not purge the tenant root until dependent cleanup is complete. Define account deletion and membership removal separately; preserve legitimate wedding history without exposing removed users' unnecessary personal information. Document data export, retention windows, backup expiry, privacy notice and applicable Indian data protection obligations before public launch. This document does not constitute a legal compliance assessment.
+Completed weddings remain accessible under configurable retention. On deletion or suspension, immediately revoke app access and stop email and upload jobs. Suspension invalidates pending organizer invites, personalized guest tokens, and the shared gallery link by incrementing a dedicated credential version. Restoring the wedding preserves that version and requires explicit reissuance or rotation for affected credentials. Deletion uses idempotent cleanup according to published policy. Do not purge the tenant root until dependent cleanup is complete. Define account deletion and membership removal separately; preserve legitimate wedding history without exposing removed users' unnecessary personal information. Document data export, retention windows, privacy notice and applicable Indian data protection obligations before project completion. This document does not constitute a legal compliance assessment.
 
 ## 13. Deployment and infrastructure
 
-One GitHub repository deploys a single full-stack Next.js project to Vercel. Route Handlers requiring Mongoose, Sharp or Argon2id use Node.js runtime, not Edge. Choose mutually supported stable Next.js and Node.js LTS versions at initialization; validate native module deployment. Prefer application and database regions geographically close to each other and the target audience where supported. Vercel handles HTTPS, deployment routing and function scaling; no Docker or manually managed load balancer initially. Use GitHub Actions for lint, type checking, unit/integration tests and build; critical E2E checks against isolated preview/staging data. Promote only passing changes. Roll back application releases with attention to backward-compatible data/index migrations.
+One GitHub repository deploys a single full-stack Next.js project to Vercel. Route Handlers requiring Mongoose, Sharp or Argon2id use Node.js runtime, not Edge. Choose mutually supported stable Next.js and Node.js LTS versions at initialization; validate native module deployment. Prefer application and database regions geographically close to each other and the target audience where supported. Vercel handles HTTPS, deployment routing and function scaling; no Docker or manually managed load balancer initially. Use GitHub Actions for lint, type checking, unit/integration tests and build; critical E2E checks against isolated test data, with scoped hosted smoke tests. Promote only passing changes. Roll back application releases with attention to backward-compatible data/index migrations.
 
 | Environment | Isolation |
 |---|---|
-| Local development | Local MongoDB replica set or separate Atlas development database, test R2 bucket and sandbox email configuration |
-| Preview / staging | Separate credentials and test data; email recipients restricted; production cron disabled unless intentionally testing |
-| Production | Dedicated secrets and isolated database/storage; real sender domain and quota enforcement |
+| Local development | Existing shared Atlas connection and credentials. Skip automatic collection and index initialization on shared Atlas. Automated writes and destructive checks use existing isolated fixtures with loopback providers. |
+| Optional test deployment | Separate credentials and disposable test data if needed; email recipients restricted and production jobs inaccessible |
+| Production | Same Atlas database as local development, with dedicated runtime credentials, private production storage, real sender domain, and quota enforcement. |
 
-Example configuration categories (names illustrative): `MONGODB_URI`, `APP_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `TOKEN_ENCRYPTION_KEY`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `EMAIL_FROM`, `GOOGLE_PLACES_API_KEY`, `CRON_SECRET`. Validate configuration at startup/first use; keep `.env.example` free of real values. Only explicitly safe client configuration may use `NEXT_PUBLIC_` variables. Use least-privileged MongoDB and R2 credentials, TLS, and review Atlas network access settings for Vercel's egress model; do not assume static outbound IPs on free hosting.
+The shared database is a production data boundary. Require an explicit isolated fixture target for tests and rehearsals, and verify startup cannot create collections, build indexes, or mutate shared data. Shared writes and migrations require explicit approval. See [database environments and migrations](DATABASE_DESIGN.md#12-database-deployment-and-migrations).
+
+Use the variable names in [the configuration template](../.env.example), including `MONGODB_URI`, `APP_ORIGIN`, `AUTH_ACCESS_SECRET`, `AUTH_REFRESH_SECRET` and `CRON_SECRET`. Validate configuration at startup/first use; keep `.env.example` free of real values. Only explicitly safe client configuration may use `NEXT_PUBLIC_` variables. Use least-privileged MongoDB and R2 credentials, TLS, and review Atlas network access settings for Vercel's egress model; do not assume static outbound IPs on free hosting.
 
 ### 13.1 Free-first deployment constraints
 
 | Resource | Reference allowance / limitation |
 |---|---|
-| Vercel Hobby | Personal/non-commercial use only; daily cron; bounded function resources [2] |
+| Vercel Hobby | Provider eligibility applies [2]. Vercel Schedules allows a 15-minute cadence and has a 15-minute Hobby jitter window [10]. |
 | Atlas Free | 512 MB for data and indexes; operational limits; not a production backup strategy [7] |
 | R2 Standard | 10 GB-month free allowance, plus operation allowances; excess usage billed [4] |
 | Resend Free | 100 transactional emails/day; 3,000/month; per-account, not per-wedding [5] |
 | Google Places | SKU-based usage and applicable allowances; billing and key restrictions required [6] |
 
-Provider limits are subject to change and must be rechecked before deployment. Use free tiers for non-commercial demonstrations; confirm hosting terms and upgrade before commercial operation. A free beta is not automatically non-commercial merely because no money is collected. For 1,000 invitation recipients, the Resend free daily limit alone implies at least ten quota days if all allowance is available; password recovery, reminders and other weddings extend this. Batching reduces request overhead, not recipient quota. A wedding with 5,000 photos averaging 2 MB requires about 10 GB before thumbnails and receipts. Set both account-wide and per-wedding limits, track storage and API usage, and reserve capacity before writes. No guaranteed zero-cost production launch or fixed cost projection is assumed.
+Provider limits are subject to change and must be rechecked before deployment. Confirm provider eligibility, current usage and quota headroom for the configured workload. For 1,000 invitation recipients, the Resend free daily limit alone implies at least ten quota days if all allowance is available; password recovery, reminders and other weddings extend this. Batching reduces request overhead, not recipient quota. A wedding with 5,000 photos averaging 2 MB requires about 10 GB before thumbnails and receipts. Set both account-wide and per-wedding limits, track storage and API usage, and reserve capacity before writes. Track actual usage and apply configured quotas.
 
 ## 14. Scalability, reliability and operations
 
@@ -478,29 +480,27 @@ Provider limits are subject to change and must be rechecked before deployment. U
 
 | Dimension | Design target |
 |---|---:|
-| Initial beta weddings | 10–20 |
 | Organizers per wedding | 10 |
 | Events / tasks per wedding | 30 / 500 |
 | Vendors / expenses per wedding | 100 / 1,000 |
 | Guest invitation groups per wedding | 1,000 |
 | Photos per wedding | 5,000 |
-| Long-term active weddings | Thousands (future design direction) |
 
 Initial entitlement examples: 2 GB per wedding, 15 MB per photo, 20-photo batch, configurable 25-email batch and quotas for vendor search, uploads and sending. These are deliberately independent of the design workload. At 10 weddings × 5,000 photos × 2 MB, originals alone occupy about 100 GB (decimal). No concurrency or throughput guarantee until load testing. Estimate database size from measured representative documents plus indexes; avoid inferring capacity from raw photo count alone. Test bursty guest RSVP and gallery traffic, not only average usage.
 
 ### 14.2 Scaling path
 
-Phase 1: one Next.js application, managed DB and object storage, bounded MongoDB jobs. Use indexes, projected queries, pagination, thumbnail loading and controlled parallelism. Phase 2: upgrade Atlas and Vercel plans, tune pools, optimize slow queries and increase scheduler frequency. Phase 3: move sustained image or email workloads to a dedicated worker or introduce Redis/queue only if measured job latency, failure rate or execution limits justify it; preserve domain boundaries and REST contracts. No automatic migration to microservices. Horizontal Vercel scale requires stateless request handlers and shared durable sessions, rate limits and job state; do not rely on local filesystem or memory for persistent application data.
+Phase 1: one Next.js application, managed DB and object storage, bounded MongoDB jobs. Use indexes, projected queries, pagination, thumbnail loading and controlled parallelism. If measurements show a bottleneck, tune queries, pools, request budgets and existing job limits first. Changes to infrastructure require a separate decision supported by observed latency, failures or capacity limits. No automatic migration to microservices. Horizontal Vercel scale requires stateless request handlers and shared durable sessions, rate limits and job state; do not rely on local filesystem or memory for persistent application data.
 
 ### 14.3 Reliability and recovery
 
-Use timeouts and explicit failure responses for external services. Preserve planning functionality when Places, Resend or YouTube fails; expose retry or manual alternatives. If Atlas is unavailable, fail closed on private data and return a retryable service error; do not serve stale authorized data without permission checks. Jobs retain pending state across restarts. Upload completion and delete workflows use compensating cleanup because MongoDB and R2 cannot participate in one atomic transaction. Establish independent database and media backup procedures, restore into isolated environments, test consistency and document recovery. Proposed pre-launch recovery objectives: RPO 24 hours and RTO 24 hours for ordinary planning records; validate or revise with selected backup tiers. Irreplaceable media requires its own verified backup/export policy, not just Atlas backup. Retention windows and incident response ownership are pre-launch decisions.
+Use timeouts and explicit failure responses for external services. Preserve planning functionality when Places, Resend or YouTube fails; expose retry or manual alternatives. If Atlas is unavailable, fail closed on private data and return a retryable service error; do not serve stale authorized data without permission checks. Jobs retain pending state across restarts. Upload completion and delete workflows use compensating cleanup because MongoDB and R2 cannot participate in one atomic transaction. Production recovery time and data-loss guarantees remain unverified. Dedicated backups and restore drills are outside the current completion scope. Retention windows and incident response ownership require approval before project completion.
 
 ### 14.4 Basic logging and operational visibility
 
 Use a shared JSON logging utility built on standard server console logs. Include timestamp, level, request ID, operation name, outcome, duration and sanitized error code. For jobs include internal batch ID, attempt and status; never raw tokens, recipient details or signed URLs. Use Vercel runtime logs and Atlas built-in metrics, plus provider dashboards for storage, emails and discovery costs. `/api/health` returns minimal liveness only; operational checks may verify DB access internally. No Sentry, Datadog, product analytics or custom observability stack. The platform operator needs visibility into suspended accounts, stuck jobs, failed deliveries, quota consumption and abuse reports; simple protected views or scripts are sufficient. Define retention for operational records and clean them periodically.
 
-## 15. Testing strategy and launch gates
+## 15. Testing strategy and completion gates
 
 | Test level | Approach and critical coverage |
 |---|---|
@@ -513,7 +513,7 @@ Use a shared JSON logging utility built on standard server console logs. Include
 | Security | Pre-registration attack, refresh rotation races, CSRF, IDOR, revoked links, oversized/decompression-risk uploads, duplicate sends, CSV formula injection |
 | Recovery | Reclaim expired job leases, reconcile ambiguous sends, restore database/media, simulate provider outages and deletion interruptions |
 
-Release gate: all P0 product workflows and critical security tests pass; P1 features completed or explicitly deferred; PRD amendments recorded; no known critical cross-tenant exposure; environment isolation confirmed; sender domain configured; provider plans/quotas verified; storage cleanup and recovery tested; privacy and retention terms published; basic operational controls available. Measure performance and availability against the targets rather than claiming them before testing. Public launch requires an explicit decision on unverified-account outbound email safeguards and deployment eligibility.
+Completion gate: all P0 product workflows and critical security tests pass; P1 features completed or explicitly deferred; PRD amendments recorded; no known critical cross-tenant exposure; automated environment isolation confirmed; sender domain configured; provider plans/quotas verified; storage cleanup tested; privacy and retention terms published; basic operational controls available. Measure performance and availability against the targets rather than claiming them before testing. Confirm unverified-account outbound email safeguards and hosting eligibility before completion.
 
 ## 16. Implementation sequence
 
@@ -524,9 +524,11 @@ Release gate: all P0 product workflows and critical security tests pass; P1 feat
 | 3. Guest workflows | Guest CSV, tokens, RSVP, email templates, durable batches, manual share and reminders. Login-free response works with correct counts. |
 | 4. Website | Three themes, stable slugs, preview/publish, public/invitation-only visibility, YouTube. Private events remain restricted. |
 | 5. Media | R2 direct uploads, Sharp processing, albums, shared QR, private downloads, quota and deletion. Validated guest photos publish without manual approval. |
-| 6. Beta readiness | Places discovery, exports, PWA, minimal platform operations, logging, recovery, privacy, deployment and E2E/load testing. Controlled live use only after gates pass. |
+| 6. Settings, reports and operations | Exports, PWA, account and wedding settings, minimal platform operations, logging, and policy pages. Google Places remains deferred. |
+| 7. Hosted Acceptance | Verify actual provider and organizer/guest workflows. Confirm automatic cleanup reaches its terminal state. |
+| 8. Final Quality Assurance & Project Completion | Complete the approved shared-database safeguards, policy, reliability, usability and final deployment checks in the [roadmap](IMPLEMENTATION_ROADMAP.md). |
 
-Implement security, validation, tests and basic logging within each milestone rather than postponing them to launch. Do not introduce Docker, Redis, dedicated queues, external observability or analytics simply to make the stack appear more advanced.
+Implement security, validation, tests and basic logging within each milestone throughout development. Do not introduce Docker, Redis, dedicated queues, external observability or analytics simply to make the stack appear more advanced.
 
 ## 17. Risk register and outstanding decisions
 
@@ -536,13 +538,13 @@ Implement security, validation, tests and basic logging within each milestone ra
 | Anonymous gallery abuse | Validated files, quota, short-lived links, immediate delete/disable/report; accept shared-link forwarding risk |
 | Serverless execution limits | Direct R2 transfers, bounded processing, persistent jobs and tested recovery; upgrade scheduling as needed |
 | Duplicate/uncertain email sends | Durable immutable batches, provider idempotency window, reconciliation for ambiguous outcomes |
-| Free-tier capacity / hosting terms | Free-first development, appropriate commercial plan and cost review before public beta |
+| Free-tier capacity / hosting terms | Verify provider eligibility, usage and capacity before completion. |
 | Provider data restrictions | Places attribution and permitted storage; do not persist prohibited content |
-| Data loss | Independent DB/media backup, restore drill and transparent retention |
+| Data loss | Migration safeguards, transparent retention and documented recovery limitations |
 | Native module compatibility | Test Sharp/Argon2id on selected Vercel Node runtime before committing versions |
 | Solo development scope | Incremental milestones, install dependencies only when used, freeze MVP boundaries |
 
-Implementation defaults introduced here (not separately product-approved): cookie/token details, refresh concurrency policy, atomic guards, upload concurrency, idempotency/reconciliation policy, API latency and recovery objectives. They implement the agreed architecture and should be reviewed during detailed design. Remaining configuration: final package versions, physical schemas/indexes, API contracts, production domain and region, sending enablement policy, provider plans, quotas, retention/deletion timelines, backup storage and restoration frequency, supported file types after device testing, and actual budget. These do not block foundation development but the applicable launch gates must be satisfied before real weddings are onboarded.
+Implementation defaults introduced here (not separately product-approved): cookie/token details, refresh concurrency policy, atomic guards, upload concurrency, idempotency/reconciliation policy, and API latency targets. They implement the agreed architecture and should be reviewed during detailed design. Remaining configuration: final package versions, physical schemas/indexes, API contracts, production domain and region, sending enablement policy, provider plans, quotas, retention/deletion timelines, supported file types after device testing, and actual budget. These do not block foundation development but the applicable completion gates must be satisfied before sign-off.
 
 ## 18. Follow-on technical deliverables
 
@@ -554,10 +556,10 @@ Implementation defaults introduced here (not separately product-approved): cooki
 
 ## 19. Technical references
 
-Provider documentation consulted for architectural constraints (recheck plan-specific values before launch):
+Provider documentation consulted for architectural constraints (recheck plan-specific values before completion):
 
 - [1] Next.js: Backend for Frontend — https://nextjs.org/docs/app/guides/backend-for-frontend ; after — https://nextjs.org/docs/app/api-reference/functions/after
-- [2] Vercel: Function limitations — https://vercel.com/docs/functions/limitations ; scheduling overview — https://vercel.com/i/event-driven-architecture ; terms — https://vercel.com/legal/terms
+- [2] Vercel: Function limitations — https://vercel.com/docs/functions/limitations ; terms — https://vercel.com/legal/terms
 - [3] Cloudflare R2: Presigned URLs — https://developers.cloudflare.com/r2/api/s3/presigned-urls/
 - [4] Cloudflare R2: Pricing — https://developers.cloudflare.com/r2/pricing/
 - [5] Resend: Pricing — https://resend.com/pricing ; batch API idempotency — https://resend.com/changelog/batch-idempotency-keys
@@ -565,5 +567,7 @@ Provider documentation consulted for architectural constraints (recheck plan-spe
 - [7] MongoDB Atlas: Cluster management — https://www.mongodb.com/docs/atlas/manage-clusters/ ; free limits — https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/
 - [8] Next.js: Server and Client Components — https://nextjs.org/docs/app/getting-started/server-and-client-components
 - [9] OWASP: Password Storage Cheat Sheet — https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+
+- [10] Vercel Schedules: Limits — https://vercel.com/docs/schedules/limits
 
 **End of document — SDAD v1.0**

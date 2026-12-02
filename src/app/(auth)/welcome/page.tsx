@@ -42,7 +42,7 @@ export default async function WelcomePage() {
         </p>
       </div>
       <div className="mx-auto grid max-w-[60rem] gap-4 sm:grid-cols-2 lg:gap-6">
-        <section className="flex flex-col items-start gap-4 rounded-xl border bg-card p-5 sm:p-7">
+        <section className="editorial-surface flex flex-col items-start gap-4 rounded-xl border p-5 sm:p-7">
           <span className="rounded-lg bg-primary-tint p-3 text-primary">
             <Plus aria-hidden="true" size={22} />
           </span>

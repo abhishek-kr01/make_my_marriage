@@ -7,7 +7,7 @@
 **Product baseline:** PRD v1.0, as amended by approved architecture decisions  
 **Architecture baseline:** System Design & Architecture Document (SDAD) v1.0  
 **Database:** MongoDB Atlas · Mongoose · TypeScript · Zod  
-**Scope:** V1 / controlled public beta
+**Scope:** V1 deployed application
 
 ## 1. Executive summary
 
@@ -219,7 +219,7 @@ Normalize emails by trimming and lowercasing consistently for identity compariso
 | Additional guests | 0–20; proposed default allowance 5 |
 | Photo file size | 15 MB proposed; enforce bytes server-side |
 
-These are proposed implementation defaults, not newly approved commercial limits. Validate bounds at API and model levels, with tenant-specific quotas checked by services. Required conditional fields and cross-document checks cannot rely on Mongoose alone.
+These are proposed implementation defaults, and do not override approved operational limits. Validate bounds at API and model levels, with tenant-specific quotas checked by services. Required conditional fields and cross-document checks cannot rely on Mongoose alone.
 
 ## 6. Physical collection schemas and indexes
 
@@ -1200,7 +1200,7 @@ For hard deletion of parent records with linked children, perform small bounded 
 6. End memberships and release one-active-membership constraint. Remove the wedding root after all dependent cleanup completes. Global user accounts remain unless separately deleted.
 7. Retain a minimal deletion result or support record if needed, without private wedding data. Retry incomplete phases from job checkpoint.
 
-TTL cannot implement cross-collection or R2 cascade deletion. Use application jobs and storage lifecycle rules. Document backup retention separately; deleted data may remain in protected backups until expiry and must not become accessible if restored.
+TTL cannot implement cross-collection or R2 cascade deletion. Use application jobs and storage lifecycle rules. If protected provider copies exist, document their retention separately. Deleted data must not become accessible after a restore.
 
 The lifecycle worker claims due jobs by `nextAt` and processes up to eight bounded phases within eight seconds of a scheduled invocation. Each phase handles up to 40 records. A transaction verifies the lease and commits the scoped changes with their checkpoint, or removes the parent and job together in the final phase. Waiting phases yield to other work. Failed phases retain their checkpoint and record optional attempt and error metadata with capped retry backoff. Existing job rows require no backfill. A commit interrupted by a deadline is reconciled through the persisted checkpoint or the next eligible lease.
 
@@ -1219,8 +1219,8 @@ The lifecycle worker claims due jobs by `nextAt` and processes up to eight bound
 | Email delivery metadata | 30–90 days proposed; review support needs |
 | Webhook dedupe record | 30 days proposed, subject to provider replay requirements |
 | Rate counter | Window end plus short cleanup buffer |
-| Completed wedding/media | Configurable; final policy before public beta |
-| Backup copies | Final policy before public beta |
+| Completed wedding/media | Configurable; final policy before project completion |
+| Provider-managed copies, if retained | Document the applicable retention separately from application deletion |
 
 Set `purgeAt` only when a record is safe to remove and no active references or reconciliation requirements remain. Token expiry always checked directly. Confirm legal obligations and retention commitments before storing actual wedding data.
 
@@ -1230,12 +1230,11 @@ Set `purgeAt` only when a record is safe to remove and no active references or r
 
 | Environment | Database strategy |
 |---|---|
-| Local development | Separate Atlas development database or local MongoDB replica set without requiring Docker |
-| Automated tests | Isolated replica set/test Atlas database; never production |
-| Vercel preview | Separate non-production database and credentials |
-| Production | Dedicated production database/credentials on appropriate Atlas tier |
+| Local development | Existing Atlas database, credentials and connection configuration shared with the deployed application. Use read-only queries for routine inspection. |
+| Automated tests and destructive rehearsals | Existing isolated replica-set fixtures with explicit test-only targets and disposable data. |
+| Deployed application | Same Atlas database with the deployed application's scoped runtime credentials. |
 
-Prefer separate clusters/projects for production when practical; a separate database name alone is not a full security boundary if credentials are shared. Use least-privilege database accounts. Migration credentials can be separate from runtime credentials. Keep Atlas URI server-only, use TLS, restrict network access as supported by the hosting plan and test connectivity. Choose a supported app/database region pair. Reuse a connection promise per runtime instance, configure small pool sizes and timeouts based on load testing. Do not expose MongoDB credentials in frontend environment variables.
+Treat the shared Atlas data as production data. Keep the existing Atlas URI server-only. Normal local actions use the configured credential and can write to shared data. Local startup omits explicit and automatic collection and index creation on shared Atlas. Tests and destructive rehearsals must reject the shared target before connecting and must never fall back to credentials from `.env`. Verify that local startup cannot automatically create collections or indexes on the shared target. Automated runs keep email, storage and secrets isolated from the configured live providers. Use TLS, restrict network access as supported by the hosting plan, and use a supported app/database region pair. Reuse a connection promise per runtime instance, and configure pool sizes and timeouts based on observed load.
 
 ### 12.2 Index and migration workflow
 
@@ -1246,13 +1245,14 @@ Prefer separate clusters/projects for production when practical; a separate data
 - Inspect duplicate records before unique index creation; never silently merge accounts or guest groups.
 - Disable automatic index creation in production; explicitly apply reviewed indexes. Mongoose documentation recommends controlling production index creation [4].
 - Record migration completion in a small migration ledger or deployment metadata; if a database collection is used, it is infrastructure metadata beyond the 23 domain/operational collections above.
-- Use backup and restore-tested rollback plans for destructive changes; avoid pretending every data migration is reversible.
+- Assess recovery and rollback before approving any destructive change. Document any irreversible effects.
+- Require explicit approval and target verification before shared migrations or destructive operations. Rehearse on the existing isolated fixtures. The CLI requires the explicitly supplied migration URI, exact database name and `--shared` for the shared target.
 
 `npm run db:migrate` processes the explicit migration registry in order. It skips ledger entries, applies each pending migration, and records completion only after all its operations succeed. Migration `001` remains immutable. Migration `002` adds the wedding and membership indexes, including the partial unique index for active memberships. Separate index, seed, and verification commands can be added as those workflows are implemented. Production seeds must never insert sample users, known passwords or fictional wedding data. Seed only code-level defaults where necessary; fixtures belong in test environments.
 
 ### 12.3 Backup and recovery
 
-Atlas backups and R2 media backups are independent. Select a production backup approach appropriate to the Atlas plan, including database records and indexes; export/replicate media independently. Verify restoration into an isolated environment and reconcile asset keys, counters and pending jobs. Pause email jobs before restoring historical data to avoid replaying already sent messages. Apply deletion/credential revocation reconciliation before re-exposing restored records; rotate sensitive keys when required. Keep provider secrets and key versions securely recoverable, separately from database dumps. Proposed recovery objectives follow SDAD (24-hour RPO/RTO for ordinary planning data), not a tested service guarantee. Free-tier capacity and recovery features must be reviewed before live onboarding.
+Database and R2 data have separate recovery needs. Production recovery capabilities, recovery time and possible data loss remain unverified. Dedicated backup setup and recovery drills are outside project completion scope. If a restore is approved later, isolate it, disable sending and workers, reconcile media references and jobs, and verify deletion and credential revocation before exposing restored data.
 
 ## 13. Database testing and acceptance criteria
 
@@ -1291,24 +1291,24 @@ Use integration tests against a real isolated MongoDB replica set, not solely mo
 | 3 — Invitations and email | guests, guest_invitations, email_campaigns, email_deliveries, jobs, provider_webhook_events; grouped RSVP, batch and webhook tests |
 | 4 — Wedding website | wedding_websites, livestreams; slug and visibility constraints |
 | 5 — Media | albums, media_assets, gallery_access_links; quota, upload processing, private access and deletion |
-| 6 — Public beta | abuse_reports, operational administration, retention, recovery, index review and load tests |
+| 6 — Settings, reports and operations | abuse_reports, operational administration, retention, recovery, index review and load tests |
 
 Dependencies may move forward where necessary: basic auth and organizer emails require the email delivery/job subset during milestone 1; profile and cover uploads require a small media subset before gallery completion. Introduce collections only when used. Prioritize data integrity and tenant isolation from the first migration.
 
-## 15. Decisions to verify before implementation or public launch
+## 15. Decisions to verify before project completion
 
 | Item | Status / required verification |
 |---|---|
 | 23 collection boundaries | Proposed physical design; confirm during implementation review |
 | Account claim support path | Required security safeguard for no-verification signup; define precise flow in LLD |
-| High-volume email enablement | Proposed controlled operator flag and strict quotas; confirm before public beta |
+| High-volume email enablement | Proposed controlled operator flag and strict quotas; confirm before project completion |
 | Exact Mongoose/MongoDB versions | Select and test during project setup |
 | Field lengths, initial quotas, session durations | Proposed configurable defaults |
 | Published website update semantics | Explicit saved/published configuration, no version history; confirm API/UI behavior |
 | Receipt formats | Image-only initially proposed; PDF support is not assumed |
 | Media processing concurrency and native modules | Test Sharp on Vercel runtime |
 | Index selectivity and costs | Validate with representative query plans and load |
-| Backup, restore, deletion and completed-wedding retention | Required before public use |
+| Deletion and completed-wedding retention | Verify against the approved policy before project completion |
 | Provider storage and email retry constraints | Verify current policies and SDK behavior before release |
 
 The physical model deliberately avoids budgets, payment schedules, accommodation, individual family-member attendance, guest accounts, AI, manual photo approval, compulsory signup email verification, activity feeds and analytics. No Redis or other database infrastructure is introduced. Session-based authentication retains JWTs as agreed in the SDAD. The document is a proposed design baseline, not evidence of an implemented or load-tested system.

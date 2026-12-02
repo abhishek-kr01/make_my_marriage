@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { CalendarDays, Heart, MapPin } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
+import { SkipLink } from "@/components/skip-link";
 import { accountInputClass } from "@/features/auth/auth-fields";
 import {
   organizerRequest,
@@ -141,6 +142,7 @@ export function GuestInvitation({ credential }: { credential?: string }) {
       setState({ ...state, data: { ...state.data, rsvp: data } });
       notify("Your RSVP has been saved.");
       setEditing(false);
+      requestAnimationFrame(goToRsvp);
     } catch (error) {
       setProblem(
         error instanceof Error
@@ -242,6 +244,7 @@ export function GuestInvitation({ credential }: { credential?: string }) {
       </main>
     );
   const invitation = state.data;
+  const hasResponse = invitation.rsvp.status !== "PENDING";
   const deadline = invitation.rsvpDeadlineAt
     ? new Intl.DateTimeFormat("en-IN", {
         dateStyle: "long",
@@ -251,263 +254,318 @@ export function GuestInvitation({ credential }: { credential?: string }) {
     : null;
   return (
     <div className="min-h-dvh bg-background">
+      <SkipLink
+        onClick={(event) => {
+          event.preventDefault();
+          const main = document.getElementById("main-content");
+          main?.focus({ preventScroll: true });
+          main?.scrollIntoView();
+        }}
+      />
       <header className="sticky top-0 z-10 border-b bg-card">
-        <div className="invitation-container flex min-h-17 items-center justify-between gap-3">
+        <div className="invitation-container flex min-h-16 items-center justify-between gap-3 py-2">
           <span className="flex min-w-0 items-center gap-3 font-semibold">
             <BrandMark className="size-8 shrink-0 text-primary" />
-            <span className="break-words">
+            <span className="wrap-anywhere">
               {invitation.couple.partnerOneName} &amp;{" "}
               {invitation.couple.partnerTwoName}
             </span>
           </span>
-          <button type="button" onClick={goToRsvp} className={secondary}>
-            RSVP
+          <button
+            type="button"
+            onClick={goToRsvp}
+            className={secondary + " shrink-0"}
+          >
+            {hasResponse || !invitation.canRespond ? "View RSVP" : "RSVP"}
           </button>
         </div>
       </header>
-      <main className="invitation-container space-y-7 py-6 sm:py-9">
-        <div className="space-y-3 rounded-2xl border bg-card p-6 text-center sm:p-9">
-          <Heart aria-hidden="true" className="mx-auto text-primary" />
-          <h1 className="public-title">{invitation.weddingTitle}</h1>
-          {invitation.weddingDate && (
-            <p className="text-muted-foreground">
-              {displayWeddingDate(invitation.weddingDate)}
-            </p>
-          )}
-          <p className="break-words font-semibold">
-            Dear {invitation.recipientName},
-          </p>
-          {invitation.invitationMessage && (
-            <p className="public-lead mx-auto break-words whitespace-pre-wrap">
-              {invitation.invitationMessage}
-            </p>
-          )}
-          {deadline && (
-            <p className="text-sm text-muted-foreground">
-              RSVP by {deadline} ({invitation.timezone})
-            </p>
-          )}
-          <div className="flex flex-wrap justify-center gap-2">
-            <button type="button" className={primary} onClick={goToRsvp}>
-              RSVP for your group
-            </button>
-            {invitation.website && (
-              <button
-                type="button"
-                className={secondary}
-                disabled={loadingWebsite}
-                onClick={() => void openWebsite()}
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="invitation-container scroll-mt-24 space-y-5 py-4 sm:space-y-8 sm:py-8"
+      >
+        <section
+          aria-labelledby="invitation-title"
+          className="rounded-t-[2.5rem] rounded-b-xl border border-primary/15 bg-linear-to-b from-primary-tint to-card p-2.5 sm:rounded-t-[4rem] sm:p-4"
+        >
+          <div className="space-y-3 rounded-t-[2rem] rounded-b-lg border border-accent/55 px-4 py-5 text-center sm:rounded-t-[3.25rem] sm:px-8 sm:py-8">
+            <Heart
+              size={23}
+              aria-hidden="true"
+              className="mx-auto text-primary"
+            />
+            <h1
+              id="invitation-title"
+              className="public-title mx-auto max-w-[26ch] text-balance"
+            >
+              {invitation.weddingTitle}
+            </h1>
+            {invitation.weddingDate && (
+              <time
+                dateTime={invitation.weddingDate}
+                className="block font-medium text-primary"
               >
-                {loadingWebsite ? "Opening website…" : "View wedding website"}
+                {displayWeddingDate(invitation.weddingDate)}
+              </time>
+            )}
+            <p className="break-words font-semibold">
+              Dear {invitation.recipientName},
+            </p>
+            {invitation.invitationMessage && (
+              <p className="public-lead mx-auto break-words whitespace-pre-wrap">
+                {invitation.invitationMessage}
+              </p>
+            )}
+            {deadline && (
+              <p className="text-sm text-muted-foreground">
+                RSVP by {deadline} ({invitation.timezone})
+              </p>
+            )}
+            <div className="flex flex-wrap justify-center gap-2">
+              <button type="button" className={primary} onClick={goToRsvp}>
+                {hasResponse || !invitation.canRespond
+                  ? "View your RSVP"
+                  : "RSVP for your group"}
               </button>
+              {invitation.website && (
+                <button
+                  type="button"
+                  className={secondary}
+                  disabled={loadingWebsite}
+                  onClick={() => void openWebsite()}
+                >
+                  {loadingWebsite ? "Opening website…" : "View wedding website"}
+                </button>
+              )}
+            </div>
+            {websiteProblem && (
+              <p role="alert" className="text-sm text-destructive">
+                {websiteProblem}
+              </p>
             )}
           </div>
-          {websiteProblem && (
-            <p role="alert" className="text-sm text-destructive">
-              {websiteProblem}
-            </p>
-          )}
-        </div>
-        <section aria-labelledby="events-heading" className="space-y-4">
-          <h2 id="events-heading" className="section-title">
-            Your invited events
-          </h2>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {invitation.events.map((event) => (
-              <article
-                key={event.id}
-                className="min-w-0 space-y-2 rounded-xl border bg-card p-5"
-              >
-                <h3 className="card-title font-editorial">{event.name}</h3>
-                <p className="flex items-start gap-2 text-sm">
-                  <CalendarDays
-                    size={17}
-                    className="shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
-                  {event.localStartDate &&
-                    displayWeddingDate(event.localStartDate)}
-                  {event.localEndDate &&
-                    event.localEndDate !== event.localStartDate &&
-                    " – " + displayWeddingDate(event.localEndDate)}
-                  {event.startsAt &&
-                    " · " + zonedTime(event.startsAt, invitation.timezone)}
-                  {event.endsAt &&
-                    " – " + zonedTime(event.endsAt, invitation.timezone)}
-                </p>
-                {event.location && (
-                  <p className="flex items-start gap-2 break-words text-sm">
-                    <MapPin
+        </section>
+        <div className="grid items-start gap-5 md:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+          <section
+            aria-labelledby="events-heading"
+            className="min-w-0 space-y-3"
+          >
+            <h2 id="events-heading" className="section-title">
+              Your invited events
+            </h2>
+            <ol className="grid gap-2 md:max-lg:grid-cols-2">
+              {invitation.events.map((event) => (
+                <li
+                  key={event.id}
+                  className="min-w-0 space-y-2 rounded-lg border border-s-primary/40 border-s-2 bg-card px-4 py-3 sm:p-4"
+                >
+                  <h3 className="card-title font-editorial">{event.name}</h3>
+                  <p className="flex items-start gap-2 text-sm">
+                    <CalendarDays
                       size={17}
                       className="shrink-0 text-primary"
                       aria-hidden="true"
                     />
-                    {[
-                      event.location.venueName,
-                      event.location.addressLine1,
-                      event.location.city,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+                    {event.localStartDate &&
+                      displayWeddingDate(event.localStartDate)}
+                    {event.localEndDate &&
+                      event.localEndDate !== event.localStartDate &&
+                      " – " + displayWeddingDate(event.localEndDate)}
+                    {event.startsAt &&
+                      " · " + zonedTime(event.startsAt, invitation.timezone)}
+                    {event.endsAt &&
+                      " – " + zonedTime(event.endsAt, invitation.timezone)}
                   </p>
+                  {event.location && (
+                    <p className="flex items-start gap-2 break-words text-sm">
+                      <MapPin
+                        size={17}
+                        className="shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                      {[
+                        event.location.venueName,
+                        event.location.addressLine1,
+                        event.location.city,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  )}
+                  {event.dressCode && (
+                    <p className="break-words text-sm">
+                      Dress code · {event.dressCode}
+                    </p>
+                  )}
+                  {event.description && (
+                    <p className="break-words text-sm">{event.description}</p>
+                  )}
+                  {event.location?.mapsUrl && (
+                    <a
+                      href={event.location.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline"
+                    >
+                      External directions
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </section>
+          <section
+            id="rsvp"
+            aria-labelledby="rsvp-heading"
+            className="min-w-0 scroll-mt-28 space-y-4 rounded-xl border border-primary/15 bg-card p-4 sm:p-6"
+          >
+            <h2 id="rsvp-heading" tabIndex={-1} className="section-title">
+              RSVP
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Your response applies to all events on this invitation.
+            </p>
+            {problem && (
+              <div className="space-y-2">
+                <p role="alert" className="text-destructive">
+                  {problem}
+                </p>
+                <button className={secondary} onClick={reload}>
+                  Reload invitation
+                </button>
+              </div>
+            )}
+            {invitation.rsvp.status !== "PENDING" && !editing && (
+              <div className="space-y-3 rounded-lg border border-primary/15 bg-primary-tint/50 p-3.5">
+                <p role="status" className="font-semibold text-primary">
+                  {invitation.rsvp.status === "ACCEPTED"
+                    ? "Accepted · " +
+                      invitation.rsvp.confirmedAttendees +
+                      " attending"
+                    : "Declined"}
+                </p>
+                {invitation.rsvp.message && (
+                  <p className="break-words">{invitation.rsvp.message}</p>
                 )}
-                {event.dressCode && (
-                  <p className="break-words text-sm">
-                    Dress code · {event.dressCode}
-                  </p>
-                )}
-                {event.description && (
-                  <p className="break-words text-sm">{event.description}</p>
-                )}
-                {event.location?.mapsUrl && (
-                  <a
-                    href={event.location.mapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline"
+                {invitation.canRespond && (
+                  <button
+                    type="button"
+                    className={secondary}
+                    onClick={() => {
+                      setEditing(true);
+                      requestAnimationFrame(() =>
+                        document
+                          .querySelector<HTMLInputElement>(
+                            '#rsvp input[name="response"]:checked',
+                          )
+                          ?.focus(),
+                      );
+                    }}
                   >
-                    External directions
-                  </a>
+                    Edit RSVP
+                  </button>
                 )}
-              </article>
-            ))}
-          </div>
-        </section>
-        <section
-          id="rsvp"
-          aria-labelledby="rsvp-heading"
-          className="focused-content scroll-mt-22 space-y-4 rounded-xl border bg-card p-5 sm:p-8"
-        >
-          <h2 id="rsvp-heading" tabIndex={-1} className="section-title">
-            RSVP
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Your response applies to all events on this invitation.
-          </p>
-          {problem && (
-            <div className="space-y-2">
-              <p role="alert" className="text-destructive">
-                {problem}
+              </div>
+            )}
+            {!invitation.canRespond ? (
+              <p className="rounded-md border p-3">
+                The RSVP deadline has passed. Contact your organizer if your
+                plans change.
               </p>
-              <button className={secondary} onClick={reload}>
-                Reload invitation
-              </button>
-            </div>
-          )}
-          {invitation.rsvp.status !== "PENDING" && !editing && (
-            <div className="space-y-3">
-              <p className="font-semibold">
-                {invitation.rsvp.status === "ACCEPTED"
-                  ? "Accepted · " +
-                    invitation.rsvp.confirmedAttendees +
-                    " attending"
-                  : "Declined"}
-              </p>
-              {invitation.rsvp.message && (
-                <p className="break-words">{invitation.rsvp.message}</p>
-              )}
-              {invitation.canRespond && (
+            ) : (
+              (editing || invitation.rsvp.status === "PENDING") && (
+                <form onSubmit={send} aria-busy={pending} className="space-y-4">
+                  <fieldset className="space-y-2">
+                    <legend className="font-semibold">Response</legend>
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
+                      {(["ACCEPTED", "DECLINED"] as const).map((value) => (
+                        <label
+                          key={value}
+                          className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 transition-colors has-checked:border-primary/40 has-checked:bg-primary-tint/60"
+                        >
+                          <input
+                            type="radio"
+                            name="response"
+                            className="accent-primary"
+                            checked={value === response}
+                            onChange={() => setResponse(value)}
+                          />
+                          {value === "ACCEPTED" ? "Attending" : "Declining"}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  {response === "ACCEPTED" && (
+                    <label className="block text-sm font-semibold">
+                      Additional guests
+                      <select
+                        className={accountInputClass}
+                        value={count}
+                        onChange={(event) =>
+                          setCount(Number(event.target.value))
+                        }
+                      >
+                        {Array.from(
+                          { length: invitation.maxAdditionalGuests + 1 },
+                          (_, number) => (
+                            <option key={number}>{number}</option>
+                          ),
+                        )}
+                      </select>
+                    </label>
+                  )}
+                  <p className="text-sm font-semibold">
+                    Total attendees · {response === "ACCEPTED" ? 1 + count : 0}
+                  </p>
+                  <label className="block text-sm font-semibold">
+                    Optional message
+                    <textarea
+                      name="message"
+                      rows={3}
+                      className={accountInputClass}
+                      maxLength={1000}
+                      defaultValue={invitation.rsvp.message}
+                    />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      className={primary + " w-full sm:w-auto"}
+                      disabled={pending}
+                    >
+                      {pending ? "Saving…" : "Confirm RSVP"}
+                    </button>
+                    {editing && (
+                      <button
+                        type="button"
+                        className={secondary}
+                        onClick={() => setEditing(false)}
+                      >
+                        Back
+                      </button>
+                    )}
+                  </div>
+                </form>
+              )
+            )}
+            <div className="border-t pt-3">
+              {invitation.remindersOptedOut ? (
+                <p className="text-sm text-muted-foreground">
+                  RSVP reminders are turned off.
+                </p>
+              ) : (
                 <button
                   type="button"
+                  disabled={pending}
                   className={secondary}
-                  onClick={() => setEditing(true)}
+                  onClick={() => void optOut()}
                 >
-                  Edit RSVP
+                  Opt out of reminders
                 </button>
               )}
             </div>
-          )}
-          {!invitation.canRespond ? (
-            <p className="rounded-md border p-3">
-              The RSVP deadline has passed. Contact your organizer if your plans
-              change.
-            </p>
-          ) : (
-            (editing || invitation.rsvp.status === "PENDING") && (
-              <form onSubmit={send} className="space-y-4">
-                <fieldset className="space-y-2">
-                  <legend className="font-semibold">Response</legend>
-                  <div className="flex flex-wrap gap-3">
-                    {(["ACCEPTED", "DECLINED"] as const).map((value) => (
-                      <label
-                        key={value}
-                        className="flex min-h-11 items-center gap-2 rounded-md border px-3"
-                      >
-                        <input
-                          type="radio"
-                          name="response"
-                          checked={value === response}
-                          onChange={() => setResponse(value)}
-                        />
-                        {value === "ACCEPTED" ? "Attending" : "Declining"}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-                {response === "ACCEPTED" && (
-                  <label className="block text-sm font-semibold">
-                    Additional guests
-                    <select
-                      className={accountInputClass}
-                      value={count}
-                      onChange={(event) => setCount(Number(event.target.value))}
-                    >
-                      {Array.from(
-                        { length: invitation.maxAdditionalGuests + 1 },
-                        (_, number) => (
-                          <option key={number}>{number}</option>
-                        ),
-                      )}
-                    </select>
-                  </label>
-                )}
-                <p className="text-sm font-semibold">
-                  Total attendees · {response === "ACCEPTED" ? 1 + count : 0}
-                </p>
-                <label className="block text-sm font-semibold">
-                  Optional message
-                  <textarea
-                    name="message"
-                    rows={3}
-                    className={accountInputClass}
-                    maxLength={1000}
-                    defaultValue={invitation.rsvp.message}
-                  />
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  <button className={primary} disabled={pending}>
-                    {pending ? "Saving…" : "Confirm RSVP"}
-                  </button>
-                  {editing && (
-                    <button
-                      type="button"
-                      className={secondary}
-                      onClick={() => setEditing(false)}
-                    >
-                      Back
-                    </button>
-                  )}
-                </div>
-              </form>
-            )
-          )}
-          <div className="border-t pt-3">
-            {invitation.remindersOptedOut ? (
-              <p className="text-sm text-muted-foreground">
-                RSVP reminders are turned off.
-              </p>
-            ) : (
-              <button
-                type="button"
-                disabled={pending}
-                className={secondary}
-                onClick={() => void optOut()}
-              >
-                Opt out of reminders
-              </button>
-            )}
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
       {invitation.livestreams.length > 0 && (
         <section

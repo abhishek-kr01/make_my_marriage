@@ -114,9 +114,9 @@ function PlanningDialog({
         event.preventDefault();
         if (!pending) close();
       }}
-      className="dialog-panel rounded-xl border bg-card text-foreground shadow-xl backdrop:bg-foreground/45"
+      className="dialog-panel workspace-dialog"
     >
-      <div className="mb-4 flex items-start justify-between gap-3">
+      <div className="workspace-dialog-header">
         <h2 id="planning-dialog-title" className="dialog-title">
           {heading}
         </h2>
@@ -538,7 +538,11 @@ export function PlanningWorkspace({
     return (
       <li
         key={row.id}
-        className={card}
+        className={
+          board && kind === "tasks"
+            ? card
+            : "min-w-0 px-(--workspace-inset) py-2 @min-[45rem]:grid @min-[45rem]:grid-cols-[minmax(11rem,1fr)_minmax(12rem,1fr)_auto] @min-[45rem]:items-center @min-[45rem]:gap-x-4 [&>div]:col-span-full [&>label]:col-span-full"
+        }
         draggable={board && kind === "tasks" && !pending}
         onDragStart={(event) => {
           event.dataTransfer.setData("text/plain", row.id);
@@ -548,7 +552,7 @@ export function PlanningWorkspace({
         <button
           type="button"
           onClick={() => open({ type: "detail", row })}
-          className="flex min-h-11 w-full items-start justify-between gap-3 text-left hover:text-primary"
+          className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 text-left hover:text-primary"
         >
           <span className="min-w-0 break-words font-semibold">
             {titleOf(row)}
@@ -565,14 +569,24 @@ export function PlanningWorkspace({
             />
           )}
         </button>
-        <p className="break-words text-sm text-muted-foreground">{details}</p>
+        {details && (
+          <p className="text-sm text-muted-foreground wrap-anywhere">
+            {details}
+          </p>
+        )}
         {status && !(kind === "tasks" && board) && (
           <span className="mt-3 inline-block rounded-full bg-primary-tint px-2.5 py-1 text-xs font-medium text-primary">
             {titleCase(status)}
           </span>
         )}
         {kind === "tasks" && status && (
-          <label className="mt-3 block text-sm font-medium">
+          <label
+            className={
+              board
+                ? "mt-3 block text-sm font-medium"
+                : "mt-2 block max-w-52 text-sm font-medium"
+            }
+          >
             Change status
             <select
               aria-label={"Change status for " + titleOf(row)}
@@ -647,16 +661,21 @@ export function PlanningWorkspace({
         }
       />
       {summary && (
-        <section className={card + " space-y-3"} aria-label="Expense totals">
-          <p className="font-semibold">
-            {Object.keys(filters).length
-              ? "Filtered actual expenses"
-              : "Total actual expenses"}
-          </p>
-          <p className="break-words font-editorial text-3xl">
-            {formatPaise(summary.totalInPaise)}
-          </p>
-          <div className="grid gap-3 sm:grid-cols-3">
+        <section
+          className="workspace-card grid items-start gap-3 @min-[48rem]:grid-cols-[minmax(10rem,1fr)_minmax(0,2fr)]"
+          aria-label="Expense totals"
+        >
+          <div className="min-w-0 space-y-1">
+            <p className="font-semibold">
+              {Object.keys(filters).length
+                ? "Filtered actual expenses"
+                : "Total actual expenses"}
+            </p>
+            <p className="break-words font-editorial text-3xl">
+              {formatPaise(summary.totalInPaise)}
+            </p>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-3">
             {(
               [
                 [
@@ -670,11 +689,19 @@ export function PlanningWorkspace({
                 ["By vendor", summary.byVendor],
               ] as const
             ).map(([label, values]) => (
-              <details key={label} className="rounded-md border p-3">
-                <summary className="cursor-pointer text-sm font-medium">
+              <details
+                key={label}
+                className="rounded-md border bg-background px-3"
+              >
+                <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
                   {label}
                 </summary>
-                <ul>
+                {values.length === 0 && (
+                  <p className="pb-3 text-sm text-muted-foreground">
+                    No entries yet.
+                  </p>
+                )}
+                <ul className={values.length ? "pb-3" : ""}>
                   {values.map((value, index) => (
                     <li
                       key={value.label + index}
@@ -694,18 +721,18 @@ export function PlanningWorkspace({
       )}
       {kind === "vendors" && (
         <section
-          className="grid gap-2 sm:grid-cols-3"
+          className="workspace-totals max-sm:grid-cols-2 max-sm:[&>:last-child:nth-child(odd)]:col-span-2"
           aria-label="Vendor totals"
         >
-          <p className={card}>
-            <strong>{listing.meta.total}</strong>{" "}
+          <p className="workspace-total">
+            <strong className="tabular-nums">{listing.meta.total}</strong>{" "}
             {Object.keys(filters).length ? "matching vendors" : "total vendors"}
           </p>
           {!Object.keys(filters).length &&
             listing.meta.total <= listing.data.length &&
             ["CONFIRMED", "CONTACTED"].map((status) => (
-              <p className={card} key={status}>
-                <strong>
+              <p className="workspace-total" key={status}>
+                <strong className="tabular-nums">
                   {
                     listing.data.filter(
                       (row) => "status" in row && row.status === status,
@@ -720,9 +747,9 @@ export function PlanningWorkspace({
       <form
         key={Object.keys(filters).length === 0 ? "clear" : "filtered"}
         onSubmit={filter}
-        className={card + " flex flex-wrap items-end gap-3"}
+        className="workspace-toolbar grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-end gap-2 sm:flex sm:flex-wrap [&>label]:min-w-0 [&>label]:max-w-full max-sm:[&_select]:px-2"
       >
-        <label className="block w-full min-w-0 text-sm font-medium sm:w-64 xl:w-72">
+        <label className="col-span-full block w-full min-w-0 text-sm font-medium sm:w-64 xl:w-72">
           Search
           <input
             type="search"
@@ -789,7 +816,7 @@ export function PlanningWorkspace({
               className={selectClass}
               defaultValue={filters.visibility}
             >
-              <option value="">All visibility levels</option>
+              <option value="">Any visibility</option>
               {options(eventVisibilities)}
             </select>
           </label>
@@ -949,13 +976,19 @@ export function PlanningWorkspace({
             ))}
           </div>
         ) : (
-          <ul className="record-grid">{listing.data.map(rowCard)}</ul>
+          <ul className="workspace-panel divide-y">
+            {listing.data.map(rowCard)}
+          </ul>
         )
       ) : (
         !loadError && (
-          <section className={card + " space-y-3"}>
-            <CalendarDays size={20} className="text-primary" />
-            <h2 className="font-editorial text-2xl">
+          <section className="workspace-empty space-y-2">
+            <h2 className="card-title flex items-center gap-2 text-foreground">
+              <CalendarDays
+                size={18}
+                className="shrink-0 text-primary"
+                aria-hidden="true"
+              />
               {Object.keys(filters).length
                 ? "No matching records"
                 : kind === "events"

@@ -73,6 +73,8 @@
   --workspace-gutter: clamp(16px, 3.125vw, 24px);
   --workspace-sidebar: clamp(13.5rem, 7.5rem + 9.375vw, 15rem);
   --workspace-content: 97.5rem;
+  --workspace-inset: clamp(0.875rem, 1.4vw, 1.25rem);
+  --workspace-section-gap: clamp(1rem, 1.65vw, 1.5rem);
   --focused-content: 54rem;
   --auth-content: 28.5rem;
   --reading-measure: 66ch;
@@ -172,11 +174,58 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: clamp(1.25rem, 2vw, 1.75rem);
+  gap: var(--workspace-section-gap);
+}
+
+@utility workspace-overview {
+  width: 100%;
+  max-width: 76rem;
+  margin-inline: auto;
+}
+
+@utility workspace-focused {
+  width: 100%;
+  max-width: 68rem;
+}
+
+@utility workspace-panel {
+  @apply min-w-0 rounded-xl border bg-card;
+}
+
+@utility workspace-panel-header {
+  @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-background/50 py-3;
+  padding-inline: var(--workspace-inset);
+  border-start-start-radius: var(--radius-xl);
+  border-start-end-radius: var(--radius-xl);
 }
 
 @utility workspace-card {
-  @apply min-w-0 rounded-xl border bg-card p-4 sm:p-5;
+  @apply min-w-0 rounded-xl border bg-card;
+  padding: var(--workspace-inset);
+}
+
+@utility workspace-toolbar {
+  @apply min-w-0 rounded-lg border bg-card;
+  padding: 0.75rem var(--workspace-inset);
+}
+
+@utility workspace-empty {
+  @apply min-w-0 rounded-lg border border-dashed bg-card/60 text-muted-foreground;
+  padding: var(--workspace-inset);
+}
+
+@utility workspace-totals {
+  @apply grid gap-px overflow-hidden rounded-lg border bg-border;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+
+@utility workspace-total {
+  @apply min-w-0 bg-card py-2.5;
+  padding-inline: var(--workspace-inset);
+}
+
+@utility editorial-surface {
+  @apply border-primary/15 bg-linear-to-br from-card via-card to-primary-tint/65;
 }
 
 @utility workspace-loading {
@@ -198,7 +247,7 @@
 }
 
 @utility workspace-title {
-  font-size: clamp(1.75rem, 1.35rem + 1.22vw, 2.5rem);
+  font-size: clamp(1.625rem, 1.4rem + 0.85vw, 2.25rem);
 }
 
 @utility auth-title {
@@ -250,8 +299,9 @@
 
 @utility record-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: var(--workspace-section-gap);
+  align-items: start;
 }
 
 @utility dialog-panel {
@@ -261,7 +311,7 @@
   margin: auto;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: clamp(1rem, 2.25vw, 1.75rem);
+  padding: clamp(1rem, 1.7vw, 1.5rem);
 }
 
 @utility dialog-title {
@@ -269,6 +319,18 @@
   font-size: clamp(1.25rem, 1.16rem + 0.35vw, 1.5rem);
   line-height: 1.25;
   overflow-wrap: anywhere;
+}
+
+@utility workspace-dialog {
+  @apply rounded-xl border bg-card text-foreground shadow-xl backdrop:bg-foreground/45;
+}
+
+@utility workspace-dialog-header {
+  @apply mb-3 flex items-center justify-between gap-3 border-b pb-2;
+}
+
+@utility workspace-button {
+  @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md px-4 py-2 text-sm/5 font-semibold disabled:cursor-not-allowed disabled:opacity-55 motion-safe:transition-colors;
 }
 
 @utility dialog-panel-wide {

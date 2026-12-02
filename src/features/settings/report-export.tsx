@@ -74,13 +74,13 @@ export function ReportExport({
     status: titled(vendorStatuses),
   };
   return (
-    <>
-      <details className="w-full rounded-lg border p-2">
-        <summary className="cursor-pointer text-sm font-medium">
+    <div className="min-w-0 space-y-2">
+      <details className="w-full rounded-lg border bg-background/50 px-3">
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
           Filter {label.toLowerCase()}
         </summary>
         <form
-          className="mt-2 grid gap-2"
+          className="grid gap-2 pb-3"
           onChange={(event) => {
             const params = new URLSearchParams();
             new FormData(event.currentTarget).forEach((value, key) => {
@@ -123,6 +123,6 @@ export function ReportExport({
         <Download size={18} aria-hidden="true" /> Download CSV
         <span className="sr-only"> for {label}</span>
       </a>
-    </>
+    </div>
   );
 }

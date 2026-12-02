@@ -7,7 +7,10 @@ import {
   type Types,
 } from "mongoose";
 import { authUnavailable } from "@/server/auth/auth-errors";
-import { mongoConnection } from "@/server/database/connection";
+import {
+  usesFixtureIndexes,
+  mongoConnection,
+} from "@/server/database/connection";
 import { weddingWorkspacesMigration } from "@/server/database/migrations/002-wedding-workspaces.mjs";
 
 const objectId = Schema.Types.ObjectId;
@@ -140,7 +143,7 @@ export function withinWeddingRetention(
 const stores = new WeakMap<Connection, ReturnType<typeof initialize>>();
 
 async function initialize(connection: Connection) {
-  if (process.env.NODE_ENV === "production") {
+  if (!usesFixtureIndexes(connection)) {
     const applied = await connection.db
       ?.collection<{ _id: string }>("schema_migrations")
       .findOne({
@@ -154,7 +157,7 @@ async function initialize(connection: Connection) {
   const memberships =
     (connection.models.WeddingMembership as Model<Membership> | undefined) ??
     connection.model<Membership>("WeddingMembership", membershipSchema);
-  if (process.env.NODE_ENV !== "production") {
+  if (usesFixtureIndexes(connection)) {
     await Promise.all([weddings.init(), memberships.init()]);
   }
   return { connection, weddings, memberships };

@@ -191,7 +191,7 @@ export function LivestreamEditor({
     });
   }
   return (
-    <div className="workspace-page">
+    <div className="workspace-page workspace-focused">
       <WorkspacePageHeader
         title="Livestream"
         description="Connect YouTube livestreams or recordings to your wedding events."

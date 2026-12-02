@@ -83,8 +83,8 @@ export function WeddingCalendar({
   return (
     <div className="workspace-page">
       <WorkspacePageHeader title="Wedding calendar" description={timezone} />
-      <section className="@container rounded-xl border bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
+      <section className="workspace-panel @container">
+        <div className="workspace-panel-header border-b">
           <h2 className="font-editorial text-2xl">
             {monthLabel.format(first)}
           </h2>
@@ -144,7 +144,7 @@ export function WeddingCalendar({
             </button>
           </div>
         ) : (
-          <div className="@min-[70rem]:grid @min-[70rem]:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]">
+          <div className="@min-[58rem]:grid @min-[58rem]:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]">
             <div className="min-w-0">
               <div className="hidden grid-cols-7 divide-x md:grid">
                 {weekdays.map((name) => (
@@ -163,7 +163,7 @@ export function WeddingCalendar({
                     aria-label={displayWeddingDate(date)}
                     aria-pressed={date === day}
                     className={
-                      "flex min-h-24 min-w-0 flex-col items-stretch gap-1 border-b p-2 text-left hover:bg-primary-tint " +
+                      "flex min-h-18 min-w-0 flex-col items-stretch gap-1 border-b p-2 text-left hover:bg-primary-tint " +
                       (date === day
                         ? "bg-primary-tint "
                         : date < from || date > to
@@ -219,7 +219,7 @@ export function WeddingCalendar({
                 ))}
               </div>
             </div>
-            <div className="space-y-3 p-4 @min-[70rem]:border-l">
+            <div className="space-y-3 bg-background/50 p-(--workspace-inset) @min-[58rem]:border-l">
               <h3 className="card-title flex items-center gap-2">
                 <CalendarDays size={18} aria-hidden="true" />
                 {displayWeddingDate(day)}

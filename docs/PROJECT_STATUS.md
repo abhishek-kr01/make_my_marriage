@@ -228,7 +228,7 @@ Phase 0 and Milestones 1A, 1B, and 2 are approved. Milestone 3 passed local veri
 - Hosted R2 upload, WebP processing, authorized download, access revocation and cleanup of all three fixture objects passed. The production owner reported two completed schedule runs. The fixture cleanup was observed without manually invoking the worker. Hosted organizer and guest emails, manual reminders and password recovery reached delivered status. Seven signed delivery events were applied in the hosted database. The hosted invitation toast and inline duplicate feedback passed in Chromium.
 - A hosted password reset succeeded and rejected replay. The new Manager accepted the emailed invitation, reached the workspace, refreshed the session, and was denied the Admin-only endpoint. Changing guest link access did not affect organizer access, and leaving as an organizer preserved the guest RSVP. The existing Admin accepted the emailed invitation, reloaded the dashboard, passed the Admin-only permission check, and reached the dashboard after forced session refresh on the targeted rerun.
 - The follow-up passed hosted **Log in** after Admin invitation acceptance and verified real playback in the invitation-only YouTube player. A Vercel schedule log showed an automatic HTTP 200 worker request, and MongoDB showed nine jobs advance. All 24 scoped R2 prefixes were empty, but disposable account and wedding rows and lifecycle jobs remain queued. Milestone 7 stays open for terminal database cleanup. See [hosted acceptance results](PRODUCTION_READINESS.md#milestone-7-hosted-acceptance).
-- Backup and restore drills, policy approvals, and the ownership-conflict support procedure are tracked under Milestone 8 and remain controlled-beta requirements. Google Places and RSVP confirmation emails remain deferred.
+- Policy approvals and the ownership-conflict support procedure remain Milestone 8 requirements. The later Milestone 8 decision removed the backup and restore drill from completion scope. Google Places and RSVP confirmation emails remain deferred.
 
 ### 1 December 2026 — Bounded lifecycle cleanup ready for review on `dev`
 
@@ -242,9 +242,72 @@ Phase 0 and Milestones 1A, 1B, and 2 are approved. Milestone 3 passed local veri
 - The isolated 80-job fixture processed eight phases in 110 ms. A deliberately stalled claim returned in 2.04 seconds and a stalled commit in 2.55 seconds. Both preserved the child record and checkpoint in the failure cases. Existing jobs still use the same checkpoints, and no database migration is required.
 - Final validation passed five unit tests, seven replica-set integration tests, and the complete 64-test Chromium suite. The session-refresh test now waits for the authenticated page before clearing its access cookie, keeping its stalled-refresh and no-replay assertions intact. The default Turbopack build, lint, formatting, and TypeScript checks passed. Milestone 7 remains open for release approval and terminal hosted cleanup evidence.
 
+### 2 December 2026 — Milestone 8 readiness audit
+
+- Release PR #2 is deployed at `5f2235f`. CI, custom domain and health passed. An automatic scheduled run advanced a fixture wedding, and all 24 scoped R2 prefixes were empty at the latest check. Terminal removal of the eight disposable accounts, four weddings, dependent rows and matching jobs remains open in Milestone 7.
+- The initial **Milestone 8 — Final Quality Assurance & Project Completion** audit identified data safety, recoverable database and media backups, privacy and support decisions, and targeted final checks. No implementation began. Google Places and RSVP confirmation emails remain deferred. See the [readiness audit](PRODUCTION_READINESS.md#milestone-8-readiness-audit).
+
+### 2 December 2026 — Milestone 8 plan approved, start gated on hosted cleanup
+
+- The read-only 01:07 IST check found all eight disposable accounts, four weddings, and 12 lifecycle jobs still in progress. The 01:03 IST automatic run advanced an account job to its final phase and reduced the scoped session count from 19 to 18. All 24 fixture R2 prefixes remained empty. No cross-tenant fixture memberships or jobs targeting non-deleting roots were found. Milestone 7 remains open for terminal cleanup verification.
+- The Milestone 8 order was approved. The initial proposal for a separate routine development database was superseded by the shared Atlas decision below.
+
+### 2 December 2026 — Shared Atlas decision for Milestone 8
+
+- Routine local development and the deployed application will use the existing single Atlas database. The initial Milestone 8 plan was to verify read-only local access, reject the shared target in automated tests and destructive rehearsals, and prevent implicit writes such as index initialization. The final decision below supersedes the provisional credential and recovery requirements. Application code, environment configuration, and hosted resources were left unchanged.
+- Milestone 7 remains open for terminal hosted cleanup. The shared-database decision revises only the Milestone 8 plan.
+
+### 2 December 2026 — Milestone 8 shared Atlas safeguards
+
+- The 01:39 IST hosted snapshot still showed eight disposable accounts, four weddings, and 12 fixture jobs, with at least 75 phases remaining. Scoped sessions decreased from 18 to eight. All 24 fixture R2 prefixes were empty on the latest storage check. Milestone 7 stays open for terminal cleanup and orphan checks.
+- Milestone 8 began in parallel. The initial implementation added a local read-only role and Vercel system-variable checks. The final decision below replaces those restrictions and keeps fixture and migration isolation.
+- Local verification passed 11 unit tests, seven replica-set integration tests and all 64 Chromium cases, including the website and media rerun after correcting the synthetic signing fixture. The default Turbopack build, TypeScript, lint and formatting passed. Both guarded commands rejected a synthetic Atlas target before startup. An isolated repeat of the migration command skipped all eight applied entries. No production migration was needed or performed.
+
+### 2 December 2026 — Milestone 8 final scope and existing local connection
+
+- The app uses the configured MongoDB URI and credentials directly. Normal local actions can still write to shared Atlas. Automatic collection and index initialization remain off for shared Atlas. The browser and lifecycle suites and default migration command require explicit loopback fixtures. Shared migrations retain approval and target verification. No migration is required for these changes.
+- The existing Vercel and provider configuration stays in place. Automated browser checks use local mail and storage fixtures with synthetic credentials and per-run secrets. Dedicated backup setup and recovery drills are outside project completion scope. Production recovery capability remains unverified.
+- At 01:52 IST, the eight disposable accounts, four weddings, 12 lifecycle jobs and scoped child records remained. Automatic runs advanced fixture work through 01:48 IST, and six scoped sessions remained, down from eight. All 24 fixture R2 prefixes were empty. The audit found no recorded fixture failure, cross-tenant fixture membership or cleanup job targeting a non-deleting root. Milestone 7 stays open for terminal cleanup verification.
+- Remaining Milestone 8 work covers targeted functional and security checks, job and error handling, performance, accessibility and mobile usability, policy and ownership-conflict approval, documentation and final deployed verification. Google Places and RSVP confirmation emails remain deferred.
+
+### 2 December 2026 — Milestones 7 and 8 QA checkpoint
+
+- The interrupted local run finished successfully. Nine unit tests, seven isolated MongoDB integration tests and 64 Chromium browser tests passed, along with the production build, TypeScript, ESLint and formatting. Three test or migration entry points rejected a synthetic Atlas target before connecting. No migration or production write was needed.
+- Read-only hosted checks passed for the custom domain, health, public pages, PWA endpoints, anonymous API access boundaries and sampled security headers. Mobile emulation passed the public layout and basic keyboard smoke. Actual phone, assistive-technology and final approved deployment checks remain pending.
+- Milestone 7 stays open. The 02:10 IST audit saw the same eight accounts, four weddings and 12 fixture jobs, with no recorded fixture failures or cross-tenant fixture memberships. The broader queue advanced through 02:03 IST. The latest scoped R2 audit remains clear. Milestone 8 stays open for approval of the policy and ownership-conflict procedure and the outstanding verification documented in [Production readiness](PRODUCTION_READINESS.md#2-december-2026-final-qa-checkpoint).
+
 ### 2 December 2026 — Public SEO and sharing metadata
 
 - The home, about, support, privacy and terms pages now use their own descriptions and production canonical URLs. LinkedIn and other Open Graph consumers receive `website` metadata and a branded 1200 × 630 PNG. Twitter receives a large-image card. Product pages omit article publication timestamps. The public sitemap lists these five pages.
 - Organizer, wedding, invitation, gallery, account and sample theme routes keep generic metadata and are excluded from the sitemap. Sharing tags never use wedding data, guest information, private imagery or link credentials. The change leaves access policy and page behavior in place.
 - Local production-mode tests verified the LinkedIn response head, PNG headers and dimensions, sitemap, and private metadata, including a published fixture wedding. The homepage canonical uses the existing production domain even when QA runs on localhost.
 - After an approved `dev` to `main` release, re-inspect the production homepage with LinkedIn Post Inspector to refresh its cached preview. Local crawler verification does not refresh LinkedIn's production cache.
+
+### 2 December 2026 — Warm Editorial Productivity pilot
+
+- Refined the public homepage hierarchy, preserved the product and RSVP previews, and removed illustrative proof figures. The dashboard and shell retain the wedding context, role, countdown, and navigation, with planning shortcuts and upcoming work before secondary totals. Guests and Invitations use a compact search toolbar and disclosed filters. The guest invitation pairs its editorial header with an accessible, login-free RSVP flow.
+- Development loopback connections now use the same pinned MongoDB URI that is checked before automatic fixture index initialization is enabled. Local Atlas and deployed connections keep their configured URI. The README and readiness guidance both retain approval of the ownership-conflict support procedure as a prerequisite for enabling the affected membership flow.
+- The pilot awaits visual approval. No production deployment, migration or policy change was made. Milestone 7 and 8 acceptance requirements stay in effect. Review captures remain under the ignored design directory.
+- Local verification covered the production build, the pinned fixture regression, organizer ownership holds and the pilot journeys. Desktop, tablet and mobile browser captures include eight viewport widths. At 320px with text enlarged to 200%, the guest roster and invitation rows reflow within the viewport.
+
+### 2 December 2026 — Sitewide editorial refinement and public discovery
+
+- Extended the approved palette, editorial card treatment and workspace hierarchy through shared page headers, auth, onboarding, public information, website templates and editor, and both gallery experiences. Kept planning controls compact and retained each wedding theme’s typography, alignment and color roles.
+- Added an indexable public dashboard demo using the existing fictional sample. Added descriptive metadata and sitemap entries for the three fictional theme previews and `WebSite` structured data for the homepage. Actual organizer workspaces, wedding websites, invitation links and galleries keep their existing search and access boundaries.
+- Changes remain local for review. Search indexing is provider-controlled. A hosted crawl and Search Console inspection can follow an approved release.
+- Verified 132 desktop, tablet and mobile renders across 44 scenarios, with no document-level overflow or page exceptions. The home, public demo and sample themes reflowed at 320px with 200% text and application scripts blocked. Production build, TypeScript, lint, formatting, 10 unit tests and 45 targeted Chromium regressions passed using isolated fixtures.
+
+### 3 December 2026 — Editorial review fixes
+
+- The guest invitation skip link moves focus without replacing the credential fragment. Guest list search uses applied filters, clearing resets the filter controls across invitation tabs, and dashboard link names include the visible View label.
+- Fixture index permissions now belong to the opened MongoDB connection. A runtime change in target invalidates the cached connection and account store selection. The existing connection settings and migration policy stay in place, with no migration required.
+- The sitewide changes and these fixes are pending visual review on `dev`. Comparison captures remain under the ignored design directory.
+
+### 3 December 2026 — Workspace composition refinement
+
+- Shared organizer layouts now use consistent panel, toolbar, statistic, button, dialog and spacing rules. Dense data and the website editor use the wider workspace, while overview, reports and focused tools constrain their content according to the task.
+- The overview groups upcoming work in an agenda and links each summary measure to its module. Planning lists, calendar, organizer roster and reports use grouped surfaces and content-sized rows so sparse records do not create oversized individual cards. Existing workflows and access rules are unchanged.
+- Local visual verification covered 44 routes and states in Chromium, with the key workspace layouts checked from 320 to 2560 CSS pixels. The browser regression covered public pages, onboarding, planning, collaboration, guest invitations and RSVP, website publishing, media and settings using isolated fixtures.
+- The composition and homepage refinements received visual approval. The open homepage hero keeps its editorial typography, with extra vertical space on desktop. Captures and fixture scripts stay under the ignored design directory.
+- The final review fixes restore keyboard submission of advanced guest filters and pin Playwright workers to the local mail fixture. Final local validation passed 37 targeted Chromium tests, 17 unit and isolated integration tests, the Turbopack production build, TypeScript, lint, formatting, and `git diff --check`.
+- Milestone 7 remains open for terminal hosted cleanup evidence. Milestone 8 remains open for policy and ownership-conflict procedure approval, physical-device and assistive-technology checks, and final deployed verification. Google Places and RSVP confirmation emails remain deferred.

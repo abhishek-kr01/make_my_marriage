@@ -95,9 +95,9 @@ function OrganizerDialog({
         event.preventDefault();
         if (!pending) onClose();
       }}
-      className="dialog-panel rounded-xl border bg-card text-foreground shadow-xl backdrop:bg-foreground/45"
+      className="dialog-panel workspace-dialog"
     >
-      <div className="mb-4 flex items-start justify-between gap-3">
+      <div className="workspace-dialog-header">
         <h2 id="organizer-dialog-title" className="dialog-title">
           {title}
         </h2>
@@ -337,13 +337,10 @@ export function OrganizerRoster({
       )}
       {tab === "active" ? (
         <>
-          <section
-            className="rounded-xl border bg-card"
-            aria-labelledby="roster-heading"
-          >
+          <section className="workspace-panel" aria-labelledby="roster-heading">
             <h2
               id="roster-heading"
-              className="flex items-center gap-2 border-b p-4 font-semibold sm:px-5"
+              className="workspace-panel-header justify-start border-b font-semibold"
             >
               <UsersRound
                 aria-hidden="true"
@@ -358,7 +355,7 @@ export function OrganizerRoster({
             <div
               aria-hidden="true"
               className={
-                "hidden gap-3 border-b bg-background px-5 py-3 text-sm font-semibold text-muted-foreground xl:grid " +
+                "hidden gap-3 border-b bg-background px-(--workspace-inset) py-2.5 text-sm font-semibold text-muted-foreground xl:grid " +
                 rosterColumns
               }
             >
@@ -373,7 +370,8 @@ export function OrganizerRoster({
                 <li
                   key={member.id}
                   className={
-                    "grid items-center gap-3 p-4 sm:px-5 " + rosterColumns
+                    "grid items-center gap-3 px-(--workspace-inset) py-3 " +
+                    rosterColumns
                   }
                 >
                   <div className="flex min-w-0 items-center gap-3">
@@ -481,8 +479,8 @@ export function OrganizerRoster({
           </section>
         </>
       ) : (
-        <section aria-label="Invitations" className="rounded-xl border bg-card">
-          <div className="flex items-center gap-2 border-b p-4 font-semibold sm:px-5">
+        <section aria-label="Invitations" className="workspace-panel">
+          <div className="workspace-panel-header justify-start border-b font-semibold">
             <Mail aria-hidden="true" size={18} className="text-primary" />{" "}
             Invitations
           </div>
@@ -516,7 +514,7 @@ export function OrganizerRoster({
                 return (
                   <li
                     key={invitation.id}
-                    className="grid min-w-0 items-center gap-3 p-4 sm:px-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                    className="grid min-w-0 items-center gap-3 px-(--workspace-inset) py-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
                   >
                     <div className="min-w-0">
                       <p className="break-all font-semibold">

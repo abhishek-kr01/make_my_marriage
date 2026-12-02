@@ -13,35 +13,6 @@ const highlights = [
   "Made for every wedding tradition",
 ];
 
-const illustrativeFigures = [
-  { label: "Couples", value: "4,200" },
-  { label: "Average rating", value: "4.9/5" },
-  { label: "Uptime", value: "99.9%" },
-];
-
-const planningComparison = [
-  {
-    label: "Before",
-    title: "Scattered planning",
-    items: [
-      ["Guest spreadsheets", "Multiple lists with different headcounts"],
-      ["Family group chats", "Venue details and timings get buried"],
-      ["Paper checklists", "Everyone keeps track of different tasks"],
-      ["Loose receipts", "Expenses are hard to tally"],
-    ],
-  },
-  {
-    label: "With Make My Marriage",
-    title: "One connected workspace",
-    items: [
-      ["Guest list and RSVP", "See invitation responses and confirmed guests"],
-      ["Ceremony schedule", "Keep times and venues with each event"],
-      ["Assigned tasks", "See who is handling each detail"],
-      ["Recorded expenses", "Review actual costs in one place"],
-    ],
-  },
-];
-
 const themes = [
   {
     name: "Royal Traditional",
@@ -93,27 +64,6 @@ const steps = [
   ],
 ] as const;
 
-const journey = [
-  [
-    "Before the wedding",
-    "Plan with confidence.",
-    "Organize events, tasks, expenses, vendors, and invitations.",
-    ["Events", "Tasks", "Expenses", "Invitations"],
-  ],
-  [
-    "During the wedding",
-    "Be present in the moment.",
-    "Share ceremony schedules and supported YouTube livestreams, and collect photos through a gallery link.",
-    ["Guest schedules", "Livestream", "Photo sharing"],
-  ],
-  [
-    "After the wedding",
-    "Keep the memories close.",
-    "Revisit your private albums and wedding details.",
-    ["Private albums", "Wedding details"],
-  ],
-] as const;
-
 const privacy = [
   [
     "Protected planning workspace",
@@ -139,8 +89,8 @@ const faqs = [
     "A shared wedding workspace for couples and families to organize ceremonies, tasks, expenses, vendors, invitations, and guests.",
   ],
   [
-    "Will it be free to use?",
-    "Make My Marriage is planned to launch as a free beta. This homepage gives you a preview of the experience.",
+    "How do I start planning?",
+    "Create an organizer account, then set up a wedding or join one through an invitation from its organizer.",
   ],
   [
     "Can my partner and family help plan?",
@@ -148,7 +98,7 @@ const faqs = [
   ],
   [
     "Do guests need an account?",
-    "Guests will be able to open a personalized invitation and RSVP without creating an account.",
+    "Guests can open a personalized invitation and RSVP without creating an account.",
   ],
   [
     "Can we plan several ceremonies?",
@@ -156,7 +106,7 @@ const faqs = [
   ],
   [
     "Can we create a wedding website?",
-    "The planned wedding website builder offers Royal Traditional, Modern Minimal, and Floral Romance themes, with public or invitation-only visibility.",
+    "The wedding website builder offers Royal Traditional, Modern Minimal, and Floral Romance themes, with public or invitation-only visibility.",
   ],
   [
     "How will guests share photos?",
@@ -189,7 +139,7 @@ const qrPreview = [
 ].join("");
 
 const sectionWidth = "public-container";
-const sectionSpace = "py-12 md:py-20";
+const sectionSpace = "py-10 md:py-16";
 const headingStyle =
   "section-title max-w-[30ch] font-medium tracking-tight text-balance";
 const detailStyle = "mt-3 public-lead text-pretty text-muted-foreground";
@@ -530,10 +480,10 @@ function GuestExperience() {
             Your guests came to celebrate. Give them one place for the details.
           </h2>
           <p className={detailStyle}>
-            The planned guest experience starts with a personalized invitation
-            that guests can open without an account.
+            Send a personal invitation with the events each guest is invited to.
+            They can view the details and reply without an account.
           </p>
-          <ul className="mt-6 grid gap-4 text-sm sm:grid-cols-2">
+          <ul className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
             {[
               [
                 "Personalized invitations",
@@ -552,7 +502,7 @@ function GuestExperience() {
                 "Share supported livestream embeds with guests when available.",
               ],
             ].map(([title, description]) => (
-              <li key={title} className="rounded-xl border bg-background p-4">
+              <li key={title} className="border-t py-2">
                 <p className="font-semibold">{title}</p>
                 <p className="mt-0.5 leading-6 text-muted-foreground">
                   {description}
@@ -681,7 +631,7 @@ export function HomepageSections() {
         <ul
           className={
             sectionWidth +
-            " grid gap-4 py-6 text-sm font-medium text-foreground sm:grid-cols-2 md:py-8 lg:grid-cols-4"
+            " grid grid-cols-2 gap-x-3 gap-y-4 py-5 text-sm font-medium text-foreground md:py-6 lg:grid-cols-4"
           }
         >
           {highlights.map((highlight) => (
@@ -705,59 +655,9 @@ export function HomepageSections() {
         </ul>
       </div>
 
-      <section
-        aria-labelledby="planning-heading"
-        className={sectionWidth + " " + sectionSpace}
-      >
-        <h2
-          id="planning-heading"
-          className={headingStyle + " mx-auto text-center"}
-        >
-          Your wedding has a hundred little details. They don’t need a hundred
-          different places.
-        </h2>
-        <p className={detailStyle + " mx-auto text-center"}>
-          It’s easier to plan with family when everyone knows where to find the
-          latest list, schedule, and task assignments.
-        </p>
-        <div className="mt-8 grid gap-6 md:mt-12 md:grid-cols-2">
-          {planningComparison.map(({ label, title, items }, index) => (
-            <div
-              key={title}
-              className={
-                "rounded-2xl border p-5 sm:p-6 " +
-                (index === 0
-                  ? "bg-secondary/30"
-                  : "border-primary/20 bg-primary-tint")
-              }
-            >
-              <p className="text-sm font-medium text-primary">{label}</p>
-              <h3 className="mt-1 font-editorial text-2xl sm:text-3xl">
-                {title}
-              </h3>
-              <ul
-                className={`mt-4 grid gap-3 text-sm ${index === 0 ? "sm:grid-cols-2" : ""}`}
-              >
-                {items.map(([label, description]) => (
-                  <li
-                    key={label}
-                    className="rounded-xl border bg-card px-3 py-2.5"
-                  >
-                    <p className="font-semibold">{label}</p>
-                    <p className="mt-0.5 leading-6 text-muted-foreground">
-                      {description}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <Features />
-      <WebsiteTemplates />
       <GuestExperience />
+      <WebsiteTemplates />
+      <Features />
       <GalleryPreview />
 
       <section
@@ -802,39 +702,6 @@ export function HomepageSections() {
       </section>
 
       <section
-        aria-labelledby="journey-heading"
-        className={sectionWidth + " " + sectionSpace}
-      >
-        <h2 id="journey-heading" className={headingStyle}>
-          With you, from the first plan to the final memory.
-        </h2>
-        <div className="mt-8 grid gap-6 md:mt-12 md:grid-cols-3">
-          {journey.map(([label, title, description, tags]) => (
-            <article
-              key={label}
-              className="flex flex-col rounded-2xl border bg-card p-5 sm:p-6"
-            >
-              <p className="text-sm font-semibold text-primary">{label}</p>
-              <h3 className="mt-2 font-editorial text-2xl">{title}</h3>
-              <p className="mt-2 text-base/7 text-muted-foreground">
-                {description}
-              </p>
-              <ul className="mt-auto flex flex-wrap gap-2 pt-4 text-xs text-primary-hover">
-                {tags.map((tag) => (
-                  <li
-                    key={tag}
-                    className="rounded-full bg-primary-tint px-2.5 py-1"
-                  >
-                    {tag}
-                  </li>
-                ))}
-              </ul>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section
         aria-labelledby="privacy-heading"
         className={"border-y bg-card " + sectionSpace}
       >
@@ -843,8 +710,8 @@ export function HomepageSections() {
             Your wedding is personal. Your data should stay that way.
           </h2>
           <p className={detailStyle}>
-            The planned access controls give organizers a say in what guests can
-            see.
+            Choose what guests can see when you share an invitation, a wedding
+            website or a gallery link.
           </p>
           <div className="mt-8 grid gap-6 sm:grid-cols-2 md:mt-12 lg:grid-cols-4">
             {privacy.map(([title, description]) => (
@@ -906,15 +773,12 @@ export function HomepageSections() {
         aria-labelledby="closing-heading"
         className={sectionWidth + " pb-14 md:pb-20"}
       >
-        <div className="grid items-center gap-8 rounded-[1.25rem] border border-primary/10 bg-primary-tint px-5 py-10 text-center md:px-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-10 lg:p-10 lg:text-left">
+        <div className="rounded-[1.25rem] border border-primary/10 bg-primary-tint px-5 py-10 text-center sm:py-14">
           <div>
-            <h2
-              id="closing-heading"
-              className={headingStyle + " mx-auto lg:mx-0"}
-            >
+            <h2 id="closing-heading" className={headingStyle + " mx-auto"}>
               Less managing. More celebrating.
             </h2>
-            <p className="public-lead mx-auto mt-4 text-muted-foreground lg:mx-0">
+            <p className="public-lead mx-auto mt-4 text-muted-foreground">
               See how your ceremonies, people, and plans can come together in
               one wedding workspace.
             </p>
@@ -925,21 +789,6 @@ export function HomepageSections() {
               Explore the sample workspace
             </a>
           </div>
-          <figure className="mx-auto w-full max-w-2xl border-t border-primary/15 pt-5 text-center lg:border-t-0 lg:border-l lg:py-4 lg:pl-7">
-            <figcaption className="text-xs font-medium text-muted-foreground">
-              Illustrative figures · example values for this preview
-            </figcaption>
-            <dl className="mt-4 grid grid-cols-3 gap-2 text-xs sm:text-sm">
-              {illustrativeFigures.map(({ label, value }) => (
-                <div key={label} className="flex flex-col-reverse">
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="text-base font-semibold text-primary tabular-nums sm:text-xl">
-                    {value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </figure>
         </div>
       </section>
     </>
@@ -962,6 +811,9 @@ export function HomeFooter() {
             className="grid content-start gap-2 text-sm text-muted-foreground"
           >
             <p className="font-semibold text-foreground">Product</p>
+            <Link href="/sample-wedding" className="rounded hover:text-primary">
+              Wedding dashboard demo
+            </Link>
             <a href="#features" className="rounded hover:text-primary">
               Features
             </a>

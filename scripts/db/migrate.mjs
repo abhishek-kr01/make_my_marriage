@@ -1,11 +1,14 @@
 import mongoose from "mongoose";
+import { migrationDatabaseUri } from "../../src/server/database/database-target.mjs";
 import { migrations } from "../../src/server/database/migrations/index.mjs";
 
-const uri = process.env.MONGODB_URI;
+let uri;
+try {
+  uri = migrationDatabaseUri(process.env, process.argv.slice(2));
+} catch (error) {
+  console.error(error.message);
+}
 if (!uri) {
-  console.error(
-    "Supply MONGODB_URI in the command environment for the database you intend to migrate.",
-  );
   process.exitCode = 1;
 } else {
   const connection = mongoose.createConnection(uri, {

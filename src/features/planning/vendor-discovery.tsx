@@ -124,7 +124,7 @@ export function VendorDiscovery({
     });
   }
   return (
-    <div className="workspace-page">
+    <div className="workspace-page workspace-focused">
       <WorkspacePageHeader
         title="Discover vendors"
         description="Search Google Maps for businesses near your wedding or ceremony."
@@ -145,7 +145,7 @@ export function VendorDiscovery({
           {error}
         </p>
       )}
-      <form className="workspace-card" onSubmit={search}>
+      <form className="workspace-toolbar" onSubmit={search}>
         <fieldset
           disabled={!configured || busy || locating}
           className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 xl:grid-cols-4"

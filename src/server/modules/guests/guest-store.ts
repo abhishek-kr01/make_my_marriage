@@ -1,3 +1,4 @@
+import { usesFixtureIndexes } from "@/server/database/connection";
 import "server-only";
 import { type Connection, type ClientSession, type Types } from "mongoose";
 import { AuthError, authUnavailable } from "@/server/auth/auth-errors";
@@ -58,7 +59,7 @@ async function initialize(connection: Connection) {
   const db = connection.db;
   if (!db) throw authUnavailable();
   const { id, collections } = guestInvitationMigration;
-  if (process.env.NODE_ENV === "production") {
+  if (!usesFixtureIndexes(connection)) {
     if (
       !(await db
         .collection<{ _id: string }>("schema_migrations")

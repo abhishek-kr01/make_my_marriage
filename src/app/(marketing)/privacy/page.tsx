@@ -12,34 +12,40 @@ export default function PrivacyPage() {
   return (
     <PublicInfo title="Privacy notice">
       <p>
-        Pre-release notice. Final retention periods and contact details are
-        subject to approval before public launch.
+        Make My Marriage uses account and wedding information to provide
+        planning, invitations, RSVPs and sharing.
       </p>
       <h2 className="section-title">Information and sharing</h2>
       <p>
-        Accounts and wedding workspaces hold information that organizers
-        provide. Guest details, replies, receipt images, and workspace records
-        are available only to authorized users. Organizers decide which wedding
-        details or photos to share publicly or by invitation.
+        Workspaces can contain plans, guest contact details, RSVP responses,
+        receipts and photos. Workspace access is restricted to authorized
+        organizers. Organizers choose which wedding details and photos to share.
+        Anyone with a valid guest link may be able to view shared content or
+        respond within that link’s permissions.
       </p>
       <p>
-        We use service providers for hosting, private storage, and email
-        delivery. Optional venue discovery sends the search terms and location
-        to Google Maps. A published YouTube stream loads from YouTube when a
-        visitor opens it.
+        Vercel hosts the app, MongoDB Atlas stores application records,
+        Cloudflare R2 stores media, and Resend delivers email. Opening a wedding
+        livestream can load content from YouTube.
       </p>
-      <h2 className="section-title">Access and deletion</h2>
+      <h2 className="section-title">Access, retention and deletion</h2>
       <p>
-        Organizers can export approved reports and request wedding deletion.
-        Account holders can request account deletion. Deleted records may remain
-        in restricted backups until those backups expire.
+        Authorized organizers can export the reports available to them. We keep
+        completed wedding records and media until an authorized deletion. An
+        access cutoff can end access while the data stays in place.
+      </p>
+      <p>
+        A wedding Admin can request wedding deletion, and account holders can
+        request deletion of their own account. Once a deletion request is
+        accepted, access to the affected account or wedding ends and background
+        cleanup removes its associated records and stored files.
       </p>
       <p>
         Use{" "}
         <Link className="text-primary underline" href="/support">
           Help &amp; Support
         </Link>{" "}
-        to raise a privacy concern.
+        for a privacy request or concern.
       </p>
     </PublicInfo>
   );

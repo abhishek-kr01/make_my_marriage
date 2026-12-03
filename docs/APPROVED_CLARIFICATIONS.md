@@ -35,3 +35,9 @@ See [database design §6.11](DATABASE_DESIGN.md#611-guests--invitation-groups-an
 - Local development and the deployed application retain the existing MongoDB Atlas database, credentials and connection configuration. Use existing isolated automated fixtures for write and destructive tests. Keep migration, tenant and credential safeguards.
 - Preserve the existing Vercel configuration. Dedicated backup infrastructure, backup configuration and recovery drills are outside project completion scope. Document production recovery limitations.
 - Milestone 8 covers functional completeness, security, reliability, error handling, performance, accessibility, responsive design, code quality, documentation and final deployed verification. Milestone 7 stays open until hosted automatic lifecycle cleanup passes. Google Places and RSVP confirmation emails remain deferred.
+
+## Milestone 8 retention and support decisions on 3 December 2026
+
+- Keep completed wedding records and media until an authorized deletion. An access expiry restricts access and does not queue deletion. Authorized deletion uses the existing lifecycle cleanup procedure.
+- The owner is the responsible support operator. Keep ownership-conflict access holds and the one-active-membership rule in force. Rehearse the existing procedure with synthetic accounts before handling a live conflict.
+- Retain existing MongoDB credentials, Vercel configuration and infrastructure. The owner approved the final public policy wording, support procedure and project completion with the documented verification limitations accepted as unverified.

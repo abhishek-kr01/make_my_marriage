@@ -1,6 +1,6 @@
 # Project status
 
-The application is live at release PR #4 (`07a3fae`). Milestone 7 hosted acceptance is complete. Milestone 8 final QA and handoff remain open. See the latest checkpoint below.
+Make My Marriage is complete. Hosted acceptance and final quality assurance are closed with the owner's approval and accepted verification limitations. See the latest checkpoint below.
 
 ## Delivered
 
@@ -318,3 +318,13 @@ The application is live at release PR #4 (`07a3fae`). Milestone 7 hosted accepta
 - The organizer browser test now follows the application's sign-out, account-switch and access-revocation navigations. The release's synchronized `dev` CI failures were `ERR_ABORTED` from competing test and session-guard navigations. The organizer and stalled-refresh tests now remove the test access cookie from an inert page before entering the protected route. These changes are limited to the tests and preserve their server-denial, session-refresh and browser-redirect assertions.
 - All 13 organizer and authentication Chromium tests passed on isolated fixtures. Both previously intermittent cases also passed three runs each with two workers, using the existing timeouts and no retries. TypeScript, focused ESLint and formatting checks passed.
 - Release PR #4 passed its required CI and deployed automatically. A focused hosted recheck passed production health, mobile-emulated keyboard navigation, and Axe scans for the homepage, sign-in and public demo. [Production readiness](PRODUCTION_READINESS.md#3-december-2026-hosted-acceptance-closure-and-final-qa) records the evidence and remaining Milestone 8 requirements.
+
+### 3 December 2026 — Milestone 8 approval handoff
+
+- PR #5 is live at `d2e4796`, with post-merge CI green on `main` and `dev`. A focused rehearsal passed the ownership-hold, operator reauthentication and guest-access checks on isolated fixtures. Hosted support, PWA assets and automated accessibility checks passed in Android Chromium and iPhone WebKit emulation.
+- The owner is the responsible operator. Milestone 8 awaits policy and procedure approval, mailbox confirmation, physical-device and screen-reader evidence, and provider review. The current local Atlas credential has a broader role than the application requires. The existing credential decision remains in effect, and this risk is recorded for owner sign-off. [Milestone 8 handoff](PRODUCTION_READINESS.md#3-december-2026-milestone-8-approval-handoff)
+
+### 3 December 2026 — Milestone 8 complete
+
+- The owner approved the final Privacy, Terms and Help & Support wording and the ownership-conflict procedure. Completed wedding data stays until authorized deletion. Expiry ends access without queuing deletion. The owner remains the responsible operator. Credentials and infrastructure remain as configured.
+- The build, four targeted Chromium tests, six automated policy accessibility scans and the isolated retention check passed. The public support link matches the configured address and the domain has an MX record. The owner accepted the documented limitations. Inbox receipt and monitoring, physical-device and screen-reader checks, and private provider-dashboard evidence remain unverified. [Completion evidence](PRODUCTION_READINESS.md#3-december-2026-milestone-8-final-review)

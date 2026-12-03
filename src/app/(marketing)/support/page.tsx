@@ -27,7 +27,10 @@ export default async function SupportPage() {
         <p>
           <a className="text-primary underline" href={`mailto:${email}`}>
             Email support
-          </a>
+          </a>{" "}
+          for account access or privacy requests. Include the email address you
+          use with the app and a short description. Keep passwords, verification
+          codes and private links out of your message.
         </p>
       )}
       <ReportForm organizer={Boolean(account?.membership)} />

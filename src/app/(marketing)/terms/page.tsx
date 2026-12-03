@@ -11,20 +11,26 @@ export const metadata = publicMetadata({
 export default function TermsPage() {
   return (
     <PublicInfo title="Terms of use">
-      <p>
-        Pre-release terms for the review environment. Final terms require
-        approval before public launch.
-      </p>
       <h2 className="section-title">Use of this service</h2>
       <p>
-        Use invitation links and gallery sharing only with the intended
-        recipients. Upload and share photographs or other material that you have
-        permission to use. Do not use the service to send spam or interfere with
-        another wedding workspace.
+        Use Make My Marriage to plan and share wedding information with your
+        organizers and guests. Share invitation and gallery links with their
+        intended recipients. Upload guest information, photos or other material
+        only when you have permission to use it.
       </p>
       <p>
         Organizers manage access to their workspace and choose what guests can
-        see. Third-party websites, vendors and livestreams have their own terms.
+        see. Use invitations and reminders for the wedding they relate to. Do
+        not send spam or attempt to access or interfere with another wedding’s
+        workspace. Third-party websites, vendors and livestreams may have their
+        own terms.
+      </p>
+      <p>
+        See the{" "}
+        <Link className="text-primary underline" href="/privacy">
+          Privacy notice
+        </Link>{" "}
+        for information on access, retention and deletion.
       </p>
       <p>
         Use{" "}

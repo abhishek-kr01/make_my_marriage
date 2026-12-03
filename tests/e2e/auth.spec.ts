@@ -294,8 +294,9 @@ test("bounds a stalled refresh without replaying the cookie", async ({
   const welcome = page.getByRole("heading", {
     name: "Something beautiful is about to begin.",
   });
-  // Let the post-login navigation finish before removing its access cookie.
   await expect(welcome).toBeVisible();
+  // Remove the access cookie with no protected document running a session check.
+  await page.goto("about:blank");
   await context.route(
     `**${api}/refresh`,
     async (route) => {
@@ -306,7 +307,11 @@ test("bounds a stalled refresh without replaying the cookie", async ({
     { times: 1 },
   );
   await context.clearCookies({ name: "mmm_access" });
-  await page.reload();
+  const healthyRefresh = page.waitForResponse((response) =>
+    response.url().endsWith(`${api}/refresh`),
+  );
+  await page.goto("/welcome", { waitUntil: "commit" });
+  expect((await healthyRefresh).status()).toBe(200);
   await expect(welcome).toBeVisible();
   expect(refreshRequests).toBe(2);
 });

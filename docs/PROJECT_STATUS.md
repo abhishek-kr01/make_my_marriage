@@ -1,6 +1,6 @@
 # Project status
 
-Phase 0 and Milestones 1A, 1B, and 2 are approved. Milestone 3 passed local verification and awaits review.
+The application is live at release PR #4 (`07a3fae`). Milestone 7 hosted acceptance is complete. Milestone 8 final QA and handoff remain open. See the latest checkpoint below.
 
 ## Delivered
 
@@ -311,3 +311,10 @@ Phase 0 and Milestones 1A, 1B, and 2 are approved. Milestone 3 passed local veri
 - The composition and homepage refinements received visual approval. The open homepage hero keeps its editorial typography, with extra vertical space on desktop. Captures and fixture scripts stay under the ignored design directory.
 - The final review fixes restore keyboard submission of advanced guest filters and pin Playwright workers to the local mail fixture. Final local validation passed 37 targeted Chromium tests, 17 unit and isolated integration tests, the Turbopack production build, TypeScript, lint, formatting, and `git diff --check`.
 - Milestone 7 remains open for terminal hosted cleanup evidence. Milestone 8 remains open for policy and ownership-conflict procedure approval, physical-device and assistive-technology checks, and final deployed verification. Google Places and RSVP confirmation emails remain deferred.
+
+### 3 December 2026 — Hosted acceptance closure and final QA
+
+- Milestone 7 closed after the 20:36 IST read-only Atlas and R2 verification. All eight disposable accounts and four weddings, scoped child records and corresponding lifecycle jobs were gone. All 24 fixture R2 prefixes were empty, and no fixture membership crossed wedding scope. Earlier scheduler logs and checkpoint changes establish automatic processing. This check did not invoke workers or mutate hosted data.
+- The organizer browser test now follows the application's sign-out, account-switch and access-revocation navigations. The release's synchronized `dev` CI failures were `ERR_ABORTED` from competing test and session-guard navigations. The organizer and stalled-refresh tests now remove the test access cookie from an inert page before entering the protected route. These changes are limited to the tests and preserve their server-denial, session-refresh and browser-redirect assertions.
+- All 13 organizer and authentication Chromium tests passed on isolated fixtures. Both previously intermittent cases also passed three runs each with two workers, using the existing timeouts and no retries. TypeScript, focused ESLint and formatting checks passed.
+- Release PR #4 passed its required CI and deployed automatically. A focused hosted recheck passed production health, mobile-emulated keyboard navigation, and Axe scans for the homepage, sign-in and public demo. [Production readiness](PRODUCTION_READINESS.md#3-december-2026-hosted-acceptance-closure-and-final-qa) records the evidence and remaining Milestone 8 requirements.

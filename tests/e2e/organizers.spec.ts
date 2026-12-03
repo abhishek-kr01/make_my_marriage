@@ -187,12 +187,15 @@ test("two organizers share the same dashboard and access ends on removal", async
     await recipient
       .getByRole("button", { name: "Create account and accept" })
       .click();
+    const weddingHeading = recipient.getByRole("heading", {
+      name: "Aarav & Meera",
+      exact: true,
+    });
     await expect(recipient).toHaveURL(/\/dashboard$/);
+    await expect(weddingHeading).toBeVisible();
     await recipient.reload();
     await expect(recipient).toHaveURL(/\/dashboard$/);
-    await expect(
-      recipient.getByRole("heading", { name: "Aarav & Meera", exact: true }),
-    ).toBeVisible();
+    await expect(weddingHeading).toBeVisible();
     for (const actor of [page, recipient]) {
       expect(
         (await (await actor.request.get("/api/v1/auth/me")).json()).data
@@ -200,13 +203,16 @@ test("two organizers share the same dashboard and access ends on removal", async
       ).toBe(weddingId);
       expect((await actor.request.get("/api/v1/dashboard")).status()).toBe(200);
     }
+    await recipient.goto("about:blank");
     await recipientContext.clearCookies({ name: "mmm_access" });
     const refresh = recipient.waitForResponse((response) =>
       response.url().endsWith("/api/v1/auth/refresh"),
     );
-    await recipient.reload();
+    // Restoration owns the follow-up navigation after the initial visit commits.
+    await recipient.goto("/dashboard", { waitUntil: "commit" });
     expect((await refresh).status()).toBe(200);
     await expect(recipient).toHaveURL(/\/dashboard$/);
+    await expect(weddingHeading).toBeVisible();
     await recipient.goto(mail.link);
     await expect(
       recipient.getByRole("heading", {
@@ -215,12 +221,17 @@ test("two organizers share the same dashboard and access ends on removal", async
     ).toBeVisible();
     await recipient.getByRole("link", { name: "Open workspace" }).click();
     await expect(recipient).toHaveURL(/\/dashboard$/);
-    expect(
-      (
-        await recipient.request.post("/api/v1/auth/logout", mutation(origin))
-      ).status(),
-    ).toBe(204);
-    await recipient.goto("/login");
+    await expect(weddingHeading).toBeVisible();
+    await recipient
+      .locator("summary")
+      .filter({ hasText: "Organizer account for Planning Manager" })
+      .click();
+    const logout = recipient.waitForResponse((response) =>
+      response.url().endsWith("/api/v1/auth/logout"),
+    );
+    await recipient.getByRole("button", { name: "Sign out" }).click();
+    expect((await logout).status()).toBe(204);
+    await expect(recipient).toHaveURL(/\/login$/);
     await recipient.getByLabel("Email").fill(email);
     await recipient
       .getByLabel("Password", { exact: true })
@@ -329,7 +340,12 @@ test("two organizers share the same dashboard and access ends on removal", async
         )
       ).status(),
     ).toBe(200);
-    await recipient.reload();
+    await recipient.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(
+      recipient
+        .locator("summary")
+        .filter({ hasText: "Organizer account for Planning Manager" }),
+    ).toBeVisible();
     expect(
       (
         await page.request.patch(
@@ -363,7 +379,9 @@ test("two organizers share the same dashboard and access ends on removal", async
     );
     await expect(printedSchedule).toHaveURL(/\/welcome$/);
     await printedSchedule.close();
-    await recipient.reload();
+    // Restoring focus can itself redirect a revoked organizer.
+    await recipient.bringToFront();
+    await recipient.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(recipient).toHaveURL(/\/welcome$/);
     await withDatabase(async (db) => {
       const tasks = db.collection("tasks");

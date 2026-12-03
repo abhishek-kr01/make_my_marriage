@@ -17,11 +17,11 @@ Each slice updates the relevant domain schema or indexes, API contract, accessib
 
 ## Milestone 7 — Hosted Acceptance
 
-Keep Milestone 7 open until a read-only audit confirms that the eight disposable accounts, four weddings, scoped child records, and matching lifecycle jobs are gone after automatic processing. Confirm the recorded R2 prefixes remain empty and no fixture membership crosses into another wedding. Reuse the completed organizer, guest, Resend, R2, and YouTube acceptance evidence. [Hosted acceptance record](PRODUCTION_READINESS.md#milestone-7-hosted-acceptance)
+**Complete.** The 3 December read-only hosted audit confirmed that all eight disposable accounts, four weddings, scoped child records, and matching lifecycle jobs were gone after automatic processing. All 24 recorded R2 prefixes were empty and no fixture membership crossed into another wedding. [Hosted acceptance record](PRODUCTION_READINESS.md#3-december-2026-hosted-acceptance-closure-and-final-qa)
 
 ## Milestone 8 — Final Quality Assurance & Project Completion
 
-**Approved and in progress.** Milestone 8 runs in parallel with the outstanding Milestone 7 cleanup verification. Use the existing isolated automated fixtures, scoped hosted checks and the protected release workflow. Reuse evidence applicable to the deployed version.
+**Approved and in progress.** Hosted acceptance is complete. Reuse the current deployed baseline and isolated fixture evidence. Remaining completion requirements are policy and ownership-conflict approval and rehearsal, support-channel verification, real-device and screen-reader checks, and final CI and handoff approval. [Latest readiness checkpoint](PRODUCTION_READINESS.md#3-december-2026-hosted-acceptance-closure-and-final-qa)
 
 | Priority   | Work                                                        | Acceptance criteria                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ---------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -13,8 +13,6 @@ const supportedTypes: Record<string, string> = {
   catering: "catering_service",
   florist: "florist",
   florists: "florist",
-  photographer: "photographer",
-  photography: "photographer",
   beauty: "beauty_salon",
   "makeup and styling": "beauty_salon",
   transport: "car_rental",
@@ -42,11 +40,17 @@ const responseSchema = z.object({
           .url({ protocol: /^https$/ })
           .optional()
           .catch(undefined),
-        googleMapsUri: z
-          .url({ protocol: /^https$/, hostname: /^maps\.google\.com$/ })
-          .optional()
-          .catch(undefined),
-        attributions: z.array(z.object({ provider: z.string() })).optional(),
+        attributions: z
+          .array(
+            z.object({
+              provider: z.string(),
+              providerUri: z
+                .url({ protocol: /^https$/ })
+                .optional()
+                .catch(undefined),
+            }),
+          )
+          .optional(),
       }),
     )
     .max(20)
@@ -61,7 +65,7 @@ export async function searchPlaces(
   input: PlaceSearchInput,
   location: NonNullable<PlaceSearchInput["location"]>,
 ) {
-  const key = process.env.GOOGLE_PLACES_API_KEY;
+  const key = process.env.GOOGLE_PLACES_API_KEY?.trim();
   if (!key)
     throw new AuthError(
       503,
@@ -72,7 +76,10 @@ export async function searchPlaces(
     location.latitude !== undefined && location.longitude !== undefined
       ? { latitude: location.latitude, longitude: location.longitude }
       : undefined;
-  const type = supportedTypes[input.category.toLowerCase()];
+  const category = input.category.toLowerCase();
+  const type = Object.hasOwn(supportedTypes, category)
+    ? supportedTypes[category]
+    : undefined;
   const nearby = !!(type && center && !input.keyword);
   const circle = { center, radius: input.radiusMeters };
   const city = [location.city, location.district, location.state]
@@ -85,7 +92,12 @@ export async function searchPlaces(
         locationRestriction: { circle },
       }
     : {
-        textQuery: [input.keyword, input.category, city && "in " + city]
+        // An explicit city in the query can override Google's coordinate bias.
+        textQuery: [
+          input.keyword,
+          input.category,
+          !center && city && "in " + city,
+        ]
           .filter(Boolean)
           .join(" "),
         pageSize: 20,
@@ -100,7 +112,6 @@ export async function searchPlaces(
     "userRatingCount",
     "internationalPhoneNumber",
     "websiteUri",
-    "googleMapsUri",
     "attributions",
   ];
   try {
@@ -110,6 +121,7 @@ export async function searchPlaces(
       {
         method: "POST",
         cache: "no-store",
+        redirect: "error",
         signal: AbortSignal.timeout(6500),
         headers: {
           "Content-Type": "application/json",
@@ -121,7 +133,13 @@ export async function searchPlaces(
         body: JSON.stringify(body),
       },
     );
-    if (!response.ok) throw new Error("Places request failed");
+    if (!response.ok) {
+      // Keep provider messages, credentials and location queries out of logs.
+      console.warn("Google Places search rejected", {
+        status: response.status,
+      });
+      throw new Error("Places request failed");
+    }
     const { places } = responseSchema.parse(await response.json());
     const results: PlaceResult[] = places.map((place) => ({
       placeId: place.id,
@@ -133,8 +151,22 @@ export async function searchPlaces(
       reviewCount: place.userRatingCount,
       phone: place.internationalPhoneNumber,
       websiteUrl: place.websiteUri,
-      mapsUrl: place.googleMapsUri,
+      mapsUrl:
+        "https://www.google.com/maps/search/?" +
+        new URLSearchParams({
+          api: "1",
+          query: place.location
+            ? `${place.location.latitude},${place.location.longitude}`
+            : [place.displayName.text, place.formattedAddress]
+                .filter(Boolean)
+                .join(", "),
+          query_place_id: place.id,
+        }),
       attributions: place.attributions?.map(({ provider }) => provider),
+      attributionLinks: place.attributions?.flatMap(
+        ({ provider, providerUri }) =>
+          providerUri ? [{ provider, url: providerUri }] : [],
+      ),
     }));
     return {
       results,

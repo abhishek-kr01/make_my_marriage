@@ -51,7 +51,13 @@ Use `WEBSITE_E2E=1` for website regressions or `MEDIA_E2E=1` for shared media re
 
 Apply migration `008-settings-operations` before using lifecycle jobs. Use the protected recurring job endpoint to finish account and wedding deletion. The application immediately restricts access before cleanup begins. Confirm hosted job scheduling, recovery and retention policy before enabling real weddings.
 
-Set a server-only `GOOGLE_PLACES_API_KEY` restricted to Places API (New) to enable discovery. Manual vendor management works without it. `SUPPORT_EMAIL` optionally enables an email link on the support page. Abuse reports go to the operator queue.
+`SUPPORT_EMAIL` optionally enables an email link on the support page. Abuse reports go to the operator queue.
+
+### Google Places vendor discovery
+
+1. In Google Cloud, select the project that owns the key, link an active billing account, and enable **Places API (New)**. In **APIs & Services → Credentials**, restrict the key to **Places API (New)** only. Set conservative per-method quotas for Text Search and Nearby Search and configure a billing alert if desired. Requests that include phone, ratings and websites can use higher-priced SKUs. [Google setup](https://developers.google.com/maps/documentation/places/web-service/get-api-key) · [Usage and billing](https://developers.google.com/maps/documentation/places/web-service/usage-and-billing)
+2. For local use, set `GOOGLE_PLACES_API_KEY` in the ignored `.env` and restart the app. For hosted use, set the same variable name as a sensitive **Production** variable in the existing Vercel project. It takes effect on the next approved production deployment. Keep keys server-only. Use separate local and hosted keys where practical. Server-side calls use outbound IP restrictions where stable IPs are available. Website/referrer restrictions are for browser keys. Default Vercel egress uses dynamic IPs. On the existing setup, use a dedicated production key restricted to Places API (New) and keep Google quotas conservative. [Key restrictions](https://developers.google.com/maps/api-security-best-practices) · [Vercel egress](https://vercel.com/academy/optimize-your-vercel-account/backend-egress)
+3. As an authorized organizer, open **Discover vendors**, search a category in a city or near an event, and save a vendor using your own business name. The app saves your entered vendor details and the Place ID. Google result details are displayed for the search without being stored in wedding records. Each search requests at most 20 results, with a timeout and per-wedding and application-wide request limits. Manual vendor management remains available if discovery is disabled or Google is unavailable.
 
 Platform operator accounts are provisioned out of band. Operators use `/platform` to start a separate short-lived session by confirming their password. Ordinary wedding Admins cannot enter the operator console.
 

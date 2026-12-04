@@ -10,5 +10,8 @@ export const POST = endpoint(async (request) => {
     request.cookies.get(accessCookie)?.value,
   );
   const input = await parseInput(request, placeSearchInput);
-  return NextResponse.json({ data: await discoverVendors(identity, input) });
+  return NextResponse.json(
+    { data: await discoverVendors(identity, input) },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
 });

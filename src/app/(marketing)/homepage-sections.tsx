@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 
 import { HomeBrand } from "./home-brand";
@@ -19,6 +20,7 @@ const themes = [
     description:
       "Champagne accents, a framed monogram, and an Indian-inspired ceremony layout.",
     style: "border-accent/60 bg-accent/15 text-primary-hover",
+    photo: "ceremony",
     monogram: "A&M",
     intro: "14 JANUARY 2027 · UDAIPUR",
     previewLinks: ["Mehendi · 12 Jan", "Wedding · 14 Jan"],
@@ -29,6 +31,7 @@ const themes = [
     description:
       "Clean lines, generous whitespace, and a schedule that is easy to scan.",
     style: "border-border bg-background text-foreground",
+    photo: "stationery",
     monogram: "AM",
     intro: "14.01.2027 · UDAIPUR",
     previewLinks: ["Schedule", "Venue & Directions", "RSVP"],
@@ -39,6 +42,7 @@ const themes = [
     description:
       "Soft rose tones and an editorial layout for a romantic invitation.",
     style: "border-primary/20 bg-primary-tint text-primary-hover",
+    photo: "mehendi",
     monogram: "",
     intro: "Save the date",
     previewLinks: ["Ceremonies", "Livestream", "RSVP"],
@@ -395,6 +399,7 @@ function WebsiteTemplates() {
             name,
             description,
             style,
+            photo,
             monogram,
             intro,
             event,
@@ -412,6 +417,15 @@ function WebsiteTemplates() {
                     <span className="size-2 rounded-full bg-border" />
                   </span>
                   /w/aarav-meera
+                </div>
+                <div className="relative aspect-[2/1] border-b">
+                  <Image
+                    src={`/wedding-editorial/${photo}.webp`}
+                    alt=""
+                    fill
+                    sizes="(min-width: 1440px) 390px, (min-width: 768px) 30vw, (min-width: 480px) 85vw, 90vw"
+                    className="object-cover"
+                  />
                 </div>
                 <div
                   className={`flex min-h-44 flex-col justify-center p-3 lg:min-h-48 lg:p-4 ${name === "Modern Minimal" ? "text-left" : "text-center"}`}
@@ -534,7 +548,7 @@ function GalleryPreview() {
         <div className="rounded-2xl border bg-card p-4 sm:p-6">
           <h3 className="text-xl font-semibold">Private wedding gallery</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Sample albums from Aarav and Meera’s wedding
+            Illustrated sample albums from Aarav and Meera’s wedding
           </p>
           <ul
             aria-label="Sample album names"
@@ -568,20 +582,23 @@ function GalleryPreview() {
           </div>
           <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              ["Mehendi", "24 sample photos", "bg-album-mehendi"],
-              ["Haldi", "18 sample photos", "bg-album-haldi"],
-              ["Sangeet", "32 sample photos", "bg-album-sangeet"],
-              ["Ceremony", "46 sample photos", "bg-album-ceremony"],
-            ].map(([name, count, color]) => (
+              ["Mehendi", "24 sample photos", "mehendi"],
+              ["Haldi", "18 sample photos", "haldi"],
+              ["Sangeet", "32 sample photos", "sangeet"],
+              ["Ceremony", "46 sample photos", "ceremony"],
+            ].map(([name, count, photo]) => (
               <li
                 key={name}
                 className="overflow-hidden rounded-md border bg-background"
               >
-                <div
-                  aria-hidden="true"
-                  className={"grid aspect-[4/3] place-items-center " + color}
-                >
-                  <span className="size-10 rounded-full border border-primary/55 bg-card/55 sm:size-12" />
+                <div className="relative aspect-[4/3] bg-secondary">
+                  <Image
+                    src={`/wedding-editorial/${photo}.webp`}
+                    alt=""
+                    fill
+                    sizes="(min-width: 1440px) 205px, (min-width: 1024px) 15vw, (min-width: 640px) 23vw, 43vw"
+                    className="object-cover"
+                  />
                 </div>
                 <div className="p-2.5 text-sm">
                   <p className="font-semibold">{name}</p>

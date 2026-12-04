@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import { WeddingWebsiteView } from "@/features/websites/wedding-website-view";
 import { defaultSections, websiteThemes } from "@/shared/contracts/websites";
@@ -8,6 +9,12 @@ const themePaths = {
   ROYAL_TRADITIONAL: "/website-themes/royal-traditional",
   MODERN_MINIMAL: "/website-themes/modern-minimal",
   FLORAL_ROMANCE: "/website-themes/floral-romance",
+} as const;
+
+const samplePhotos = {
+  ROYAL_TRADITIONAL: { name: "ceremony", shape: "rounded-t-4xl rounded-b-lg" },
+  MODERN_MINIMAL: { name: "stationery", shape: "" },
+  FLORAL_ROMANCE: { name: "mehendi", shape: "rounded-2xl" },
 } as const;
 
 const pathKey = (previewUrl: string) => previewUrl.split("/").at(-1)!;
@@ -37,10 +44,25 @@ export function generateStaticParams() {
 }
 export default async function Preview({ params }: Props) {
   const theme = await previewTheme(params);
+  const photo = samplePhotos[theme.key];
   return (
     <main className="min-h-dvh">
       <WeddingWebsiteView
         today="2026-11-28"
+        sampleCover={
+          <div
+            className={`relative mt-6 aspect-[2/1] max-w-2xl overflow-hidden border border-[var(--site-border)] bg-[var(--site-surface)] ${photo.shape} ${theme.key === "MODERN_MINIMAL" ? "" : "mx-auto"}`}
+          >
+            <Image
+              src={`/wedding-editorial/${photo.name}.webp`}
+              alt=""
+              fill
+              sizes="(min-width: 800px) 672px, (min-width: 480px) 84vw, 78vw"
+              className="object-cover"
+              loading="eager"
+            />
+          </div>
+        }
         site={{
           slug: "theme-preview",
           theme: theme.key,

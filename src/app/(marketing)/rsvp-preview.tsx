@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 
 export function RsvpPreview() {
@@ -26,6 +27,15 @@ export function RsvpPreview() {
           <p className="rounded-full bg-primary-tint px-2 py-0.5 text-primary-hover">
             No account required
           </p>
+        </div>
+        <div className="relative mt-3 aspect-[3/1] overflow-hidden rounded-md border bg-background">
+          <Image
+            src="/wedding-editorial/stationery.webp"
+            alt=""
+            fill
+            sizes="(min-width: 640px) 300px, (min-width: 420px) 330px, 78vw"
+            className="object-cover"
+          />
         </div>
         <div className="mt-4 text-center">
           <p className="text-sm text-muted-foreground">

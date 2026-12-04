@@ -72,11 +72,13 @@ export function WeddingWebsiteView({
   site,
   rsvpAction,
   children,
+  sampleCover,
   today,
 }: {
   site: PublicWebsite;
   rsvpAction?: ReactNode;
   children?: ReactNode;
+  sampleCover?: ReactNode;
   today?: string;
 }) {
   const style = themeStyles[site.theme];
@@ -126,17 +128,18 @@ export function WeddingWebsiteView({
               {displayWeddingDate(site.weddingDate)}
             </p>
           )}
-          {site.heroUrl && (
-            <div
-              role="img"
-              aria-label="Wedding cover"
-              className={
-                "mt-6 aspect-video max-w-2xl rounded-lg bg-cover bg-center" +
-                centered
-              }
-              style={{ backgroundImage: `url("${site.heroUrl}")` }}
-            />
-          )}
+          {sampleCover ??
+            (site.heroUrl && (
+              <div
+                role="img"
+                aria-label="Wedding cover"
+                className={
+                  "mt-6 aspect-video max-w-2xl rounded-lg bg-cover bg-center" +
+                  centered
+                }
+                style={{ backgroundImage: `url("${site.heroUrl}")` }}
+              />
+            ))}
           {site.welcomeMessage && (
             <p
               className={

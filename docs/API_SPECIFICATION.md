@@ -491,7 +491,8 @@ type VendorInput = {businessName:string;category:string;contactPerson?:string;ph
 type VendorDTO = Revisioned & VendorInput & {eventIds:Id[];status:VendorStatus;currency:'INR';source:'MANUAL'|'GOOGLE_PLACES'};
 type PlaceSearchInput = {category:string;keyword?:string;location?:LocationDTO;eventId?:Id;radiusMeters?:Int};
 type PlaceResult = {placeId:string;name:string;address?:string;latitude?:number;longitude?:number;
-  rating?:number;reviewCount?:Int;phone?:string;websiteUrl?:string;mapsUrl?:string;attributions?:string[]};
+  rating?:number;reviewCount?:Int;phone?:string;websiteUrl?:string;mapsUrl?:string;attributions?:string[];
+  attributionLinks?:{provider:string;url:string}[]};
 ```
 
 | Method | Path | Access | Input / query | Success / response |

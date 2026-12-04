@@ -335,7 +335,7 @@ export async function writePlanning<K extends PlanningKind>(
         typeof patch.googlePlaceId === "string"
       ) {
         if (
-          !process.env.GOOGLE_PLACES_API_KEY ||
+          !process.env.GOOGLE_PLACES_API_KEY?.trim() ||
           !/^[A-Za-z\d_-]{1,255}$/.test(patch.googlePlaceId)
         )
           throw invalidPlanning(

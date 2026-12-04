@@ -3,8 +3,9 @@
 import { notify } from "@/components/notifications";
 
 import { useState, type FormEvent } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { MapPin, Search } from "lucide-react";
 import { GuestDialog } from "@/features/guests/guest-dialog";
 import { mediaRequest } from "@/features/media/media-client";
 import { primary, secondary } from "@/features/organizers/organizer-client";
@@ -25,7 +26,10 @@ export function VendorDiscovery({
   city?: string;
   events: { id: string; name: string }[];
 }) {
-  const [matches, setMatches] = useState<PlaceResult[]>();
+  const [searchResult, setSearchResult] = useState<{
+    category: string;
+    matches: PlaceResult[];
+  }>();
   const [category, setCategory] = useState(categories[0]);
   const [selected, setSelected] = useState<PlaceResult>();
   const [busy, setBusy] = useState(false);
@@ -38,6 +42,7 @@ export function VendorDiscovery({
   }>();
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState("");
+  const matches = searchResult?.matches;
 
   async function run(work: () => Promise<void>) {
     setError("");
@@ -88,7 +93,7 @@ export function VendorDiscovery({
     const fields = new FormData(event.currentTarget);
     const customCity = cityInput.trim();
     const keyword = String(fields.get("keyword") ?? "").trim();
-    setMatches(undefined);
+    setSearchResult(undefined);
     void run(async () => {
       const result = await mediaRequest<{ data: { results: PlaceResult[] } }>(
         "/api/v1/vendors/discovery/search",
@@ -106,7 +111,7 @@ export function VendorDiscovery({
           radiusMeters: Number(fields.get("radius")),
         },
       );
-      setMatches(result.data.results);
+      setSearchResult({ category, matches: result.data.results });
     });
   }
   function shortlist(event: FormEvent<HTMLFormElement>) {
@@ -213,7 +218,7 @@ export function VendorDiscovery({
           <div className="flex flex-wrap gap-2 sm:col-span-2">
             <button className={primary}>
               <Search size={18} aria-hidden="true" />
-              {busy ? "Searching…" : "Search vendors"}
+              Search vendors
             </button>
             <button
               type="button"
@@ -244,16 +249,28 @@ export function VendorDiscovery({
           </p>
         )}
         <p className="mt-3 text-sm text-muted-foreground">
-          City and keyword searches may return results outside the selected
-          radius.
+          Some searches, including Photography, may return vendors outside the
+          selected radius.
         </p>
       </form>
+      {busy && !selected && <p role="status">Searching for vendors…</p>}
       {matches && (
         <section className="space-y-3">
           <h2 className="section-title">Results</h2>
-          <p className="text-sm font-semibold">Google Maps</p>
+          {!!matches.length && (
+            <Image
+              src="/google-maps-attribution.svg"
+              alt="Google Maps"
+              width={98}
+              height={18}
+              className="m-2.5"
+              unoptimized
+            />
+          )}
           {!matches.length && (
-            <p className="workspace-card">No vendors matched this search.</p>
+            <p className="workspace-card" role="status">
+              No vendors matched this search.
+            </p>
           )}
           <div className="record-grid">
             {matches.map((row) => (
@@ -270,9 +287,31 @@ export function VendorDiscovery({
                   </p>
                 )}
                 {row.attributions?.length ? (
-                  <p className="text-sm text-muted-foreground">
-                    {row.attributions.join(" · ")}
-                  </p>
+                  <ul
+                    className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground"
+                    aria-label="Data attribution"
+                  >
+                    {[...new Set(row.attributions)].flatMap((provider) => {
+                      const urls = new Set(
+                        row.attributionLinks
+                          ?.filter((link) => link.provider === provider)
+                          .map((link) => link.url),
+                      );
+                      if (!urls.size) return <li key={provider}>{provider}</li>;
+                      return [...urls].map((url) => (
+                        <li key={JSON.stringify([provider, url])}>
+                          <a
+                            href={url}
+                            className="underline"
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {provider}
+                          </a>
+                        </li>
+                      ));
+                    })}
+                  </ul>
                 ) : null}
                 <div className="flex flex-wrap gap-2">
                   {row.phone && (
@@ -300,7 +339,8 @@ export function VendorDiscovery({
                       target="_blank"
                       rel="noreferrer"
                     >
-                      Google Maps
+                      <MapPin size={16} aria-hidden="true" />
+                      View on Google Maps
                     </a>
                   )}
                   <button
@@ -337,7 +377,11 @@ export function VendorDiscovery({
             </label>
             <label className="block text-sm font-medium">
               Category
-              <select name="category" defaultValue={category} className={field}>
+              <select
+                name="category"
+                defaultValue={searchResult?.category}
+                className={field}
+              >
                 {categories.map((value) => (
                   <option key={value}>{value}</option>
                 ))}

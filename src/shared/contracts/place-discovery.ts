@@ -29,4 +29,5 @@ export type PlaceResult = {
   websiteUrl?: string;
   mapsUrl?: string;
   attributions?: string[];
+  attributionLinks?: { provider: string; url: string }[];
 };

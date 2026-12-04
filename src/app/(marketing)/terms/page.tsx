@@ -26,6 +26,24 @@ export default function TermsPage() {
         own terms.
       </p>
       <p>
+        Vendor discovery includes Google Maps features and content. Your use of
+        those features and content is subject to the current{" "}
+        <a
+          className="text-primary underline"
+          href="https://maps.google.com/help/terms_maps/"
+        >
+          Google Maps End User Additional Terms of Service
+        </a>{" "}
+        and the current{" "}
+        <a
+          className="text-primary underline"
+          href="https://policies.google.com/privacy"
+        >
+          Google Privacy Policy
+        </a>
+        .
+      </p>
+      <p>
         See the{" "}
         <Link className="text-primary underline" href="/privacy">
           Privacy notice

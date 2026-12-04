@@ -28,6 +28,18 @@ export default function PrivacyPage() {
         Cloudflare R2 stores media, and Resend delivers email. Opening a wedding
         livestream can load content from YouTube.
       </p>
+      <p>
+        When you search for vendors, we send your search and selected location
+        to Google Maps. If you choose to use your current location, the search
+        uses approximate coordinates. See the{" "}
+        <a
+          className="text-primary underline"
+          href="https://policies.google.com/privacy"
+        >
+          Google Privacy Policy
+        </a>
+        .
+      </p>
       <h2 className="section-title">Access, retention and deletion</h2>
       <p>
         Authorized organizers can export the reports available to them. We keep
